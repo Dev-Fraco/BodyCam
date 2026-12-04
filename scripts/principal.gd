@@ -132,16 +132,19 @@ func _montar_ambiente() -> void:
 	sol.light_color = Color(1.0, 0.95, 0.88)
 	sol.shadow_enabled = true
 	add_child(sol)
+	# céu HDRI real (CC0, Poly Haven): dá a luz de fundo e os reflexos do ambiente
+	var ceu := PanoramaSkyMaterial.new()
+	ceu.panorama = load("res://assets/ceu/kloofendal_48d_partly_cloudy_puresky_1k.hdr")
 	var sky := Sky.new()
-	sky.sky_material = ProceduralSkyMaterial.new()
+	sky.sky_material = ceu
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_density = 0.004
+	env.fog_density = 0.0015
 	env.fog_light_color = Color(0.7, 0.72, 0.75)
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
