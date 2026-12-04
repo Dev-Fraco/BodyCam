@@ -45,6 +45,13 @@ func iniciar() -> void:
 	_comecar_compra()
 
 
+## Nome e preço de um item da compra, para o menu (texto no desktop, botões no celular).
+static func rotulo_compra(item: StringName) -> String:
+	if item == &"colete":
+		return "Colete   $%d" % PRECO_COLETE
+	return "%s   $%d" % [String(Arma.CATALOGO[item]["nome"]), int(Arma.CATALOGO[item]["preco"])]
+
+
 func comprar(c: Combatente, item: StringName) -> bool:
 	if fase != Fase.COMPRA or not c.vivo:
 		return false

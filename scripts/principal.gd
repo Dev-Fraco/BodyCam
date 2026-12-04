@@ -6,6 +6,7 @@ var mapa: Mapa
 var partida: Partida
 var jogador: Jogador
 var bodycam: BodycamVisual
+var toque: ControlesToque
 var bots: Array[Bot] = []
 
 
@@ -33,8 +34,14 @@ func _ready() -> void:
 	partida.morte.connect(bodycam.registrar_morte)
 	partida.partida_terminou.connect(_ao_terminar)
 	jogador.acertou.connect(bodycam.marca_acerto)
+	toque = ControlesToque.new()
+	toque.jogador = jogador
+	toque.bodycam = bodycam
+	add_child(toque)
 	partida.iniciar()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# no celular não há mouse para capturar; no desktop, captura como antes
+	if not toque.ativo:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _process(_delta: float) -> void:
@@ -64,7 +71,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		return
 	if evento.is_action_pressed(&"comprar"):
 		var aberto: bool = not bodycam._menu.visible
-		bodycam.mostrar_menu(aberto, _texto_menu() if aberto else "")
+		# no celular o menu são os botões do toque; o texto ao centro ficaria por cima deles
+		bodycam.mostrar_menu(aberto, _texto_menu() if aberto and not toque.ativo else "")
 		return
 	if not bodycam._menu.visible:
 		return
@@ -89,16 +97,7 @@ func _criar_bot(nome_bot: String, time: int, indice: int) -> void:
 func _texto_menu() -> String:
 	var linhas := PackedStringArray(["COMPRA", ""])
 	for i in Partida.ITENS_COMPRA.size():
-		var item: StringName = Partida.ITENS_COMPRA[i]
-		var nome: String
-		var preco: int
-		if item == &"colete":
-			nome = "Colete"
-			preco = Partida.PRECO_COLETE
-		else:
-			nome = String(Arma.CATALOGO[item]["nome"])
-			preco = int(Arma.CATALOGO[item]["preco"])
-		linhas.append("%d   %s   $%d" % [i + 1, nome, preco])
+		linhas.append("%d   %s" % [i + 1, Partida.rotulo_compra(Partida.ITENS_COMPRA[i])])
 	return "\n".join(linhas)
 
 

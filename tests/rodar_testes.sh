@@ -14,6 +14,7 @@ TESTES=(
 	teste_combate
 	teste_bodycam
 	teste_partida
+	teste_toque
 )
 
 FALHAS=0

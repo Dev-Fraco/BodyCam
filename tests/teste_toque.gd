@@ -1,0 +1,186 @@
+extends SceneTree
+## Teste (headless) dos controles de toque: manda toques de verdade pelo Input e vê o que acontece no jogador.
+## Um dedo no joystick anda, arrastar na metade direita gira o olhar, os botões atiram, recarregam, pulam, agacham,
+## correm (com o joystick ao mesmo tempo) e compram pelo menu. Com o toque desligado, nada chega ao jogo.
+
+var _falhas := 0
+
+
+func _check(nome: String, ok: bool, info: String = "") -> void:
+	print(("OK    " if ok else "FALHA ") + nome + ("" if info == "" else "  [" + info + "]"))
+	if not ok:
+		_falhas += 1
+
+
+func _quadros(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+## Fator entre a janela (em pixels, onde chega o toque) e a área lógica do jogo (onde ficam os botões).
+## No celular é o próprio esticamento da tela; no headless a janela é pequena e o fator é grande.
+func _escala() -> Vector2:
+	return Vector2(root.size) / root.get_visible_rect().size
+
+
+## Os toques chegam em coordenadas da janela, como no celular: o teste fala em coordenadas lógicas e converte.
+func _toca(indice: int, pos: Vector2, pressionado: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = indice
+	ev.position = pos * _escala()
+	ev.pressed = pressionado
+	Input.parse_input_event(ev)
+
+
+func _arrasta(indice: int, pos: Vector2, rel: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = indice
+	ev.position = pos * _escala()
+	ev.relative = rel * _escala()
+	Input.parse_input_event(ev)
+
+
+## Aperta e solta um botão (ou um item do menu) com um dedo.
+func _toca_botao(toque, indice: int, acao: StringName) -> void:
+	var pos: Vector2 = toque.posicao_do_botao(acao)
+	_toca(indice, pos, true)
+	await _quadros(2)
+	_toca(indice, pos, false)
+	await _quadros(2)
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	_check("no desktop o toque fica desligado", not ControlesToque.dispositivo_de_toque())
+	var cena: PackedScene = load("res://scenes/principal.tscn")
+	var p = cena.instantiate()
+	root.add_child(p)
+	await _quadros(3)
+	var toque = p.toque
+	toque.ativo = true  # o teste roda no desktop: liga o toque à mão
+	await _quadros(2)
+	var jogador = p.jogador
+	jogador.dinheiro = 2000
+
+	var tela: Vector2 = root.get_visible_rect().size
+	var todos_cabem := true
+	for acao in [&"comprar", &"atirar", &"mirar", &"recarregar", &"correr", &"agachar", &"pular"]:
+		var c: Vector2 = toque.posicao_do_botao(acao)
+		if c.x < 0.0 or c.y < 0.0 or c.x > tela.x or c.y > tela.y:
+			todos_cabem = false
+	_check("os botões cabem na tela", todos_cabem, "tela %s" % tela)
+
+	# compra pelo toque, ainda na fase de compra
+	await _toca_botao(toque, 0, &"comprar")
+	_check("botão COMPRA abre o menu", p.bodycam.menu_aberto())
+	await _toca_botao(toque, 1, &"compra_1")
+	_check("toque no item 1 compra a SMG", jogador.arma.id == &"smg" and jogador.dinheiro == 750,
+		"%s, $%d" % [jogador.arma.id, jogador.dinheiro])
+	await _toca_botao(toque, 0, &"comprar")
+	_check("botão COMPRA fecha o menu", not p.bodycam.menu_aberto())
+
+	# rodada ao vivo; os bots ficam parados para o teste mexer só no jogador
+	p.partida.tempo = 0.0
+	await _quadros(2)
+	_check("depois da compra começa a rodada ao vivo", p.partida.fase == p.partida.Fase.AO_VIVO)
+	for b in p.bots:
+		b.liberar(false)
+
+	# joystick: um dedo para a frente anda para a frente
+	var inicio: Vector3 = jogador.global_position
+	var jc: Vector2 = toque.centro_do_joystick()
+	_toca(2, jc + Vector2(0.0, -70.0), true)
+	await _quadros(30)
+	_toca(2, jc + Vector2(0.0, -70.0), false)
+	var andado: Vector3 = jogador.global_position - inicio
+	andado.y = 0.0
+	var frente: Vector3 = -jogador.global_transform.basis.z
+	frente.y = 0.0
+	_check("joystick para cima anda para a frente", andado.dot(frente.normalized()) > 0.5,
+		"%.2f m" % andado.dot(frente.normalized()))
+	await _quadros(15)
+	var velocidade := Vector2(jogador.velocity.x, jogador.velocity.z).length()
+	_check("soltar o joystick para o jogador", velocidade < 0.2, "%.2f m/s" % velocidade)
+
+	# arrastar na metade direita gira o olhar pelo tamanho do arrasto
+	var yaw0: float = jogador.rotation.y
+	var ponto := Vector2(1000.0, 200.0)
+	_toca(3, ponto, true)
+	await _quadros(1)
+	_arrasta(3, ponto + Vector2(60.0, 0.0), Vector2(60.0, 0.0))
+	await _quadros(1)
+	_toca(3, ponto + Vector2(60.0, 0.0), false)
+	await _quadros(2)
+	var giro: float = jogador.rotation.y - yaw0
+	var esperado: float = -60.0 * ControlesToque.SENSIBILIDADE_TOQUE * Jogador.SENSIBILIDADE
+	_check("arrastar na direita gira o olhar", absf(giro - esperado) < 0.01,
+		"giro %.3f, esperado %.3f" % [giro, esperado])
+
+	# ATIRAR segurado dispara a SMG (automática)
+	var municao0: int = jogador.arma.municao
+	var pos_atirar: Vector2 = toque.posicao_do_botao(&"atirar")
+	_toca(4, pos_atirar, true)
+	await _quadros(20)
+	_toca(4, pos_atirar, false)
+	await _quadros(2)
+	_check("botão ATIRAR dispara", jogador.arma.municao < municao0,
+		"%d -> %d" % [municao0, jogador.arma.municao])
+
+	# RECARREGAR começa a recarga (a pente não está cheia depois dos tiros)
+	await _toca_botao(toque, 5, &"recarregar")
+	_check("botão RECARREGAR começa a recarga", jogador.arma.recarregando())
+
+	# PULAR tira o jogador do chão
+	var y0: float = jogador.global_position.y
+	_toca(6, toque.posicao_do_botao(&"pular"), true)
+	await _quadros(2)
+	_toca(6, toque.posicao_do_botao(&"pular"), false)
+	var alto := 0.0
+	for i in 12:
+		await physics_frame
+		alto = maxf(alto, jogador.global_position.y - y0)
+	_check("botão PULAR pula", alto > 0.2, "%.2f m" % alto)
+	# espera pousar: no ar o controle de direção é mais fraco, e o teste de corrida precisa do chão
+	for i in 120:
+		if jogador.is_on_floor() and jogador.global_position.y < 0.05:
+			break
+		await physics_frame
+
+	# AGACHAR segura o agachamento e solta levanta
+	var pos_agachar: Vector2 = toque.posicao_do_botao(&"agachar")
+	_toca(7, pos_agachar, true)
+	await _quadros(3)
+	_check("botão AGACHAR agacha", jogador.agachado)
+	_toca(7, pos_agachar, false)
+	await _quadros(3)
+	_check("soltar AGACHAR levanta", not jogador.agachado)
+
+	# dois dedos: CORRER no botão e o joystick para a frente ao mesmo tempo
+	var pos_correr: Vector2 = toque.posicao_do_botao(&"correr")
+	_toca(8, pos_correr, true)
+	_toca(9, jc + Vector2(0.0, -95.0), true)
+	await _quadros(30)
+	var correndo := Vector2(jogador.velocity.x, jogador.velocity.z).length()
+	_check("correr com o joystick ao mesmo tempo acelera", correndo > 4.5, "%.2f m/s" % correndo)
+	_toca(9, jc + Vector2(0.0, -95.0), false)
+	_toca(8, pos_correr, false)
+	await _quadros(4)
+
+	# com o toque desligado, nada chega ao jogo
+	toque.ativo = false
+	_toca(11, pos_atirar, true)
+	await _quadros(2)
+	_check("com o toque desligado, o toque não aperta nada", not Input.is_action_pressed(&"atirar"))
+	_toca(11, pos_atirar, false)
+	toque.ativo = true
+
+	print("")
+	if _falhas == 0:
+		print("TESTES DO TOQUE PASSARAM")
+	else:
+		print("FALHAS: %d" % _falhas)
+	quit(1 if _falhas > 0 else 0)

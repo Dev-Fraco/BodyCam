@@ -111,6 +111,10 @@ func mostrar_menu(aberto: bool, linhas: String = "") -> void:
 	_menu.text = linhas
 
 
+func menu_aberto() -> bool:
+	return _menu.visible
+
+
 func _montar() -> void:
 	var filtro := ColorRect.new()
 	filtro.set_anchors_preset(Control.PRESET_FULL_RECT)

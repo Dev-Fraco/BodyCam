@@ -59,8 +59,13 @@ func _ready() -> void:
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mov := evento as InputEventMouseMotion
-		rotation.y -= mov.relative.x * SENSIBILIDADE
-		olhos.rotation.x = clampf(olhos.rotation.x - mov.relative.y * SENSIBILIDADE, -LIMITE_OLHAR, LIMITE_OLHAR)
+		girar(mov.relative.x, mov.relative.y)
+
+
+## Gira o olhar por um deslocamento em pixels. Serve ao mouse e ao arrasto na tela (que tem a sua própria sensibilidade).
+func girar(dx: float, dy: float) -> void:
+	rotation.y -= dx * SENSIBILIDADE
+	olhos.rotation.x = clampf(olhos.rotation.x - dy * SENSIBILIDADE, -LIMITE_OLHAR, LIMITE_OLHAR)
 
 
 func _physics_process(delta: float) -> void:

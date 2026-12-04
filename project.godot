@@ -5,14 +5,24 @@ config_version=5
 [application]
 
 config/name="Bodycam"
-config/features=PackedStringArray("4.6")
+config/features=PackedStringArray("4.6", "Mobile")
 run/main_scene="res://scenes/principal.tscn"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/handheld/orientation=4
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+
+; o toque não vira clique do mouse: senão cada arrasto giraria o olhar duas vezes
+pointing/emulate_mouse_from_touch=false
 
 [rendering]
 
 renderer/rendering_method="mobile"
+; texturas comprimidas para o celular (ETC2/ASTC): o export Android exige isso com o renderizador mobile
+textures/vram_compression/import_etc2_astc=true
