@@ -1,0 +1,42 @@
+class_name Controles
+extends RefCounted
+## Teclas do jogo, registradas em código para o projeto não depender de editar o project.godot à mão.
+
+static var _registrado := false
+
+
+static func registrar() -> void:
+	if _registrado:
+		return
+	_registrado = true
+	_tecla(&"andar_frente", KEY_W)
+	_tecla(&"andar_tras", KEY_S)
+	_tecla(&"andar_esq", KEY_A)
+	_tecla(&"andar_dir", KEY_D)
+	_tecla(&"pular", KEY_SPACE)
+	_tecla(&"agachar", KEY_CTRL)
+	_tecla(&"correr", KEY_SHIFT)
+	_tecla(&"recarregar", KEY_R)
+	_tecla(&"comprar", KEY_B)
+	_tecla(&"visao_noturna", KEY_N)
+	_tecla(&"sair", KEY_ESCAPE)
+	_botao(&"atirar", MOUSE_BUTTON_LEFT)
+	_botao(&"mirar", MOUSE_BUTTON_RIGHT)
+	for i in 3:
+		_tecla(StringName("compra_%d" % (i + 1)), KEY_1 + i)
+
+
+static func _tecla(nome: StringName, codigo: int) -> void:
+	if not InputMap.has_action(nome):
+		InputMap.add_action(nome)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = codigo as Key
+	InputMap.action_add_event(nome, ev)
+
+
+static func _botao(nome: StringName, botao: MouseButton) -> void:
+	if not InputMap.has_action(nome):
+		InputMap.add_action(nome)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = botao
+	InputMap.action_add_event(nome, ev)

@@ -1,0 +1,18 @@
+; Bodycam: protótipo de mata-mata em equipe, em primeira pessoa com câmera corporal.
+; Godot 4.6, renderizador mobile (o mesmo do Android).
+config_version=5
+
+[application]
+
+config/name="Bodycam"
+config/features=PackedStringArray("4.6")
+run/main_scene="res://scenes/principal.tscn"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+
+renderer/rendering_method="mobile"

@@ -1,0 +1,148 @@
+extends Node3D
+## Cena principal: ambiente, mapa, jogador, bots, partida e a câmera corporal (BodycamVisual).
+## Azul: o jogador e quatro bots. Laranja: cinco bots. Mata-mata por rodada, como em um jogo de tiro tático.
+
+var mapa: Mapa
+var partida: Partida
+var jogador: Jogador
+var bodycam: BodycamVisual
+var bots: Array[Bot] = []
+
+
+func _ready() -> void:
+	Controles.registrar()
+	_montar_ambiente()
+	mapa = Mapa.new()
+	add_child(mapa)
+	mapa.construir()
+	partida = Partida.new()
+	add_child(partida)
+	partida.definir_nascimentos(0, mapa.nascimento_azul)
+	partida.definir_nascimentos(1, mapa.nascimento_laranja)
+	jogador = Jogador.new()
+	jogador.configurar("Você", 0)
+	add_child(jogador)
+	partida.adicionar(jogador)
+	for i in 4:
+		_criar_bot("Azul %d" % (i + 2), 0, i)
+	for i in 5:
+		_criar_bot("Laranja %d" % (i + 1), 1, i + 4)
+	bodycam = BodycamVisual.new()
+	add_child(bodycam)
+	partida.fase_mudou.connect(_ao_mudar_fase)
+	partida.morte.connect(bodycam.registrar_morte)
+	partida.partida_terminou.connect(_ao_terminar)
+	jogador.acertou.connect(bodycam.marca_acerto)
+	partida.iniciar()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _process(_delta: float) -> void:
+	bodycam.atualizar({
+		"vida": jogador.vida,
+		"colete": jogador.colete,
+		"arma": jogador.arma.nome,
+		"municao": jogador.arma.municao,
+		"reserva": jogador.arma.reserva,
+		"recarregando": jogador.arma.recarregando(),
+		"dinheiro": jogador.dinheiro,
+		"rodada": partida.rodada,
+		"fase": int(partida.fase),
+		"tempo": partida.tempo,
+		"placar": partida.placar,
+		"vivo": jogador.vivo,
+		"abertura": jogador.abertura_mira(),
+	})
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventMouseButton and evento.is_pressed() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+	if evento.is_action_pressed(&"sair"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	if evento.is_action_pressed(&"comprar"):
+		var aberto: bool = not bodycam._menu.visible
+		bodycam.mostrar_menu(aberto, _texto_menu() if aberto else "")
+		return
+	if not bodycam._menu.visible:
+		return
+	for i in Partida.ITENS_COMPRA.size():
+		if evento.is_action_pressed(StringName("compra_%d" % (i + 1))):
+			var item: StringName = Partida.ITENS_COMPRA[i]
+			var ok: bool = partida.comprar(jogador, item)
+			bodycam.aviso("Comprado" if ok else "Sem dinheiro ou fora da compra", 1.5)
+			return
+
+
+func _criar_bot(nome_bot: String, time: int, indice: int) -> void:
+	var b := Bot.new()
+	b.configurar(nome_bot, time)
+	b.configurar_personalidade(0.35 + 0.1 * float(indice % 5), 0.3 + 0.1 * float(indice % 4))
+	b.pontos_patrulha = mapa.pontos_patrulha
+	add_child(b)
+	partida.adicionar(b)
+	bots.append(b)
+
+
+func _texto_menu() -> String:
+	var linhas := PackedStringArray(["COMPRA", ""])
+	for i in Partida.ITENS_COMPRA.size():
+		var item: StringName = Partida.ITENS_COMPRA[i]
+		var nome: String
+		var preco: int
+		if item == &"colete":
+			nome = "Colete"
+			preco = Partida.PRECO_COLETE
+		else:
+			nome = String(Arma.CATALOGO[item]["nome"])
+			preco = int(Arma.CATALOGO[item]["preco"])
+		linhas.append("%d   %s   $%d" % [i + 1, nome, preco])
+	return "\n".join(linhas)
+
+
+func _ao_mudar_fase(f: int) -> void:
+	match f:
+		Partida.Fase.COMPRA:
+			bodycam.aviso("Compra  ·  rodada %d" % partida.rodada, 2.0)
+		Partida.Fase.AO_VIVO:
+			bodycam.aviso("Ao vivo", 1.5)
+		Partida.Fase.FIM_DA_RODADA:
+			bodycam.aviso(_texto_vencedor(), 3.0)
+
+
+func _texto_vencedor() -> String:
+	var v: int = partida.vencedor_da_rodada
+	if v == 0:
+		return "Azul vence a rodada"
+	if v == 1:
+		return "Laranja vence a rodada"
+	return "Ninguém sobreviveu"
+
+
+func _ao_terminar(vencedor: int) -> void:
+	bodycam.aviso("Fim de partida  ·  %s" % ("Azul" if vencedor == 0 else "Laranja"), 60.0)
+
+
+func _montar_ambiente() -> void:
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
+	sol.light_energy = 1.3
+	sol.light_color = Color(1.0, 0.95, 0.88)
+	sol.shadow_enabled = true
+	add_child(sol)
+	var sky := Sky.new()
+	sky.sky_material = ProceduralSkyMaterial.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_density = 0.004
+	env.fog_light_color = Color(0.7, 0.72, 0.75)
+	var ambiente := WorldEnvironment.new()
+	ambiente.environment = env
+	add_child(ambiente)

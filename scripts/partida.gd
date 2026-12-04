@@ -1,0 +1,161 @@
+class_name Partida
+extends Node
+## Regras de rodada, no estilo mata-mata por equipe: compra, rodada ao vivo, fim da rodada e nova rodada.
+## Time 0 (Azul) defende: se o tempo acaba com as duas equipes vivas, o Azul vence. Time 1 (Laranja) ataca.
+
+signal fase_mudou(fase: int)
+signal morte(quem: String, causa: String, arma_nome: String, na_cabeca: bool)
+signal partida_terminou(vencedor: int)
+
+enum Fase { COMPRA, AO_VIVO, FIM_DA_RODADA, FIM_DE_PARTIDA }
+
+const TEMPO_COMPRA := 10.0
+const TEMPO_RODADA := 115.0
+const TEMPO_FIM := 5.0
+const VITORIAS_PARA_GANHAR := 6
+const PREMIO_VITORIA := 3250
+const PREMIO_DERROTA := 1400
+const PREMIO_ABATE := 300
+const PRECO_COLETE := 650
+const ITENS_COMPRA: Array[StringName] = [&"smg", &"rifle", &"colete"]
+
+var fase: Fase = Fase.COMPRA
+var tempo := TEMPO_COMPRA
+var rodada := 1
+var placar: Array[int] = [0, 0]
+var combatentes: Array[Combatente] = []
+var nascimentos: Array = [[], []]
+var vencedor_da_rodada := -1
+var ativa := false
+
+
+func adicionar(c: Combatente) -> void:
+	combatentes.append(c)
+	c.morreu.connect(_ao_morrer)
+
+
+func definir_nascimentos(time: int, pontos: Array[Vector3]) -> void:
+	nascimentos[time] = pontos
+
+
+func iniciar() -> void:
+	ativa = true
+	rodada = 1
+	placar = [0, 0]
+	_comecar_compra()
+
+
+func comprar(c: Combatente, item: StringName) -> bool:
+	if fase != Fase.COMPRA or not c.vivo:
+		return false
+	var preco: int
+	if item == &"colete":
+		preco = PRECO_COLETE
+	elif item != &"pistola" and Arma.CATALOGO.has(item):
+		preco = int(Arma.CATALOGO[item]["preco"])
+	else:
+		return false
+	if c.dinheiro < preco:
+		return false
+	c.dinheiro -= preco
+	if item == &"colete":
+		c.colete = 100.0
+	else:
+		c.arma = Arma.new(item)
+	return true
+
+
+func _physics_process(delta: float) -> void:
+	if not ativa:
+		return
+	tempo -= delta
+	match fase:
+		Fase.COMPRA:
+			if tempo <= 0.0:
+				_comecar_rodada()
+		Fase.AO_VIVO:
+			var vivos: Array[int] = _vivos_por_time()
+			if vivos[0] == 0 or vivos[1] == 0:
+				var vencedor := -1
+				if vivos[0] > 0:
+					vencedor = 0
+				elif vivos[1] > 0:
+					vencedor = 1
+				_acabar_rodada(vencedor)
+			elif tempo <= 0.0:
+				_acabar_rodada(0)
+		Fase.FIM_DA_RODADA:
+			if tempo <= 0.0:
+				_proxima_rodada()
+
+
+func _comecar_compra() -> void:
+	vencedor_da_rodada = -1
+	var contagem: Array[int] = [0, 0]
+	for c in combatentes:
+		var pontos: Array = nascimentos[c.time]
+		var p: Vector3 = pontos[contagem[c.time] % pontos.size()]
+		contagem[c.time] += 1
+		# o time azul nasce a oeste olhando para o leste; o laranja, a leste olhando para o oeste
+		c.reviver(p, -PI * 0.5 if c.time == 0 else PI * 0.5)
+		c.liberar(false)
+		if c is Bot:
+			_comprar_bot(c as Bot)
+	_mudar(Fase.COMPRA, TEMPO_COMPRA)
+
+
+func _comecar_rodada() -> void:
+	_mudar(Fase.AO_VIVO, TEMPO_RODADA)
+	for c in combatentes:
+		c.liberar(true)
+
+
+func _acabar_rodada(vencedor: int) -> void:
+	vencedor_da_rodada = vencedor
+	if vencedor >= 0:
+		placar[vencedor] += 1
+	for c in combatentes:
+		c.dinheiro += PREMIO_VITORIA if c.time == vencedor else PREMIO_DERROTA
+		c.liberar(false)
+	_mudar(Fase.FIM_DA_RODADA, TEMPO_FIM)
+
+
+func _proxima_rodada() -> void:
+	if placar[0] >= VITORIAS_PARA_GANHAR or placar[1] >= VITORIAS_PARA_GANHAR:
+		_mudar(Fase.FIM_DE_PARTIDA, 0.0)
+		partida_terminou.emit(0 if placar[0] > placar[1] else 1)
+		return
+	rodada += 1
+	_comecar_compra()
+
+
+func _comprar_bot(b: Bot) -> void:
+	if b.dinheiro >= 2700:
+		comprar(b, &"rifle")
+	elif b.dinheiro >= 1250:
+		comprar(b, &"smg")
+	if b.colete <= 0.0 and b.dinheiro >= PRECO_COLETE:
+		comprar(b, &"colete")
+
+
+func _mudar(nova: Fase, t: float) -> void:
+	fase = nova
+	tempo = t
+	fase_mudou.emit(int(nova))
+
+
+func _vivos_por_time() -> Array[int]:
+	var v: Array[int] = [0, 0]
+	for c in combatentes:
+		if c.vivo:
+			v[c.time] += 1
+	return v
+
+
+func _ao_morrer(quem: Combatente, causa: Combatente, arma_nome: String, na_cabeca: bool) -> void:
+	var causa_nome := ""
+	if causa != null and causa != quem:
+		causa_nome = causa.nome
+		if causa.time != quem.time:
+			causa.dinheiro += PREMIO_ABATE
+	morte.emit(quem.nome, causa_nome, arma_nome, na_cabeca)
