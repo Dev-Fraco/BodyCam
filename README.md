@@ -78,7 +78,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda dez testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (mira livre, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) e os projéteis (queda, cruz, clarão e rastro). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda dez testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) e os projéteis (queda, cruz, clarão e rastro). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -165,7 +165,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, recuo, precisão, pente, preço).
 - `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
 - `scripts/bot.gd`: visão, reação e tiro dos bots (as balas são lançadas com `Projeteis.lancar`).
-- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`), o clarão do tiro (`TEMPO_CLARAO`) e o laser (`_atualizar_laser()`).
+- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`) e o laser (`_atualizar_laser()`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira, direção do cano e a simulação completa usada pelo laser e pelos testes.
 - `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` instancia o modelo da casa com colisão triangular, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).

@@ -18,9 +18,6 @@ const FOV_MIRA := 62.0
 const LIMITE_OLHAR := 1.45
 const POSICAO_ARMA := Vector3(0.22, -0.2, -0.42)
 const POSICAO_MIRA := Vector3(0.1, -0.15, -0.34)
-## Mira livre: a cruz e a arma se mexem dentro desta zona (rad) antes de a câmera girar. Sem entrada, voltam ao centro.
-const ZONA_MIRA_LIVRE := Vector2(0.075, 0.055)
-const RETORNO_MIRA_LIVRE := 5.0
 const COR_LASER := Color(1.0, 0.1, 0.08)
 ## Comprimento do passo (m): curto e lento agachado ou mirando; normal andando; longo correndo.
 const PASSO_TATICO := 0.55
@@ -67,8 +64,6 @@ var _material_clarao: StandardMaterial3D
 var _tamanho_clarao := 0.2
 var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
-## Mira livre (rad): quanto a cruz está deslocada do centro da câmera. Ela absorve o primeiro pedaço do giro.
-var mira_livre := Vector2.ZERO
 var _laser: MeshInstance3D
 
 
@@ -108,18 +103,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 ## Gira o olhar por um deslocamento em pixels. Serve ao mouse e ao arrasto na tela (que tem a sua própria sensibilidade).
-## A mira livre absorve o primeiro pedaço do giro (a cruz e a arma se mexem dentro da zona); só o que passa da zona
-## gira a câmera.
+## O giro é direto: a câmera vira o tanto que o movimento pediu, e para quando o movimento para.
 func girar(dx: float, dy: float) -> void:
 	var delta := Vector2(-dx, -dy) * SENSIBILIDADE
-	var livre := mira_livre + delta
-	var dentro := Vector2(
-		clampf(livre.x, -ZONA_MIRA_LIVRE.x, ZONA_MIRA_LIVRE.x),
-		clampf(livre.y, -ZONA_MIRA_LIVRE.y, ZONA_MIRA_LIVRE.y))
-	var excesso := livre - dentro
-	mira_livre = dentro
-	rotation.y += excesso.x
-	olhos.rotation.x = clampf(olhos.rotation.x + excesso.y, -LIMITE_OLHAR, LIMITE_OLHAR)
+	rotation.y += delta.x
+	olhos.rotation.x = clampf(olhos.rotation.x + delta.y, -LIMITE_OLHAR, LIMITE_OLHAR)
 
 
 func _physics_process(delta: float) -> void:
@@ -158,7 +146,6 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	corpo.visible = false
 	_arma_visual.visible = true
 	_recuo_visual = 0.0
-	mira_livre = Vector2.ZERO
 	_tremor = 0.0
 	_clarao_t = 0.0
 	_clarao.visible = false
@@ -266,8 +253,6 @@ func _atualizar_visual(delta: float) -> void:
 		_queda = minf(_queda, velocity.y)
 	_afundamento = lerpf(_afundamento, 0.0, minf(1.0, 6.0 * delta))
 	_tremor = maxf(0.0, _tremor - delta * 5.0)
-	# a mira livre volta ao centro quando o jogador para de girar
-	mira_livre = mira_livre.lerp(Vector2.ZERO, minf(1.0, RETORNO_MIRA_LIVRE * delta))
 	_recuo_visual = lerpf(_recuo_visual, 0.0, minf(1.0, 14.0 * delta))
 	# o clarão do tiro: a luz e a marca na boca do cano apagam juntas, em 0,06 s
 	_clarao_t = maxf(0.0, _clarao_t - delta)
@@ -296,24 +281,18 @@ func _atualizar_visual(delta: float) -> void:
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
 	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, 0.0, _recuo_visual * 0.06)
 	_arma_visual.position = _arma_visual.position.lerp(destino, minf(1.0, 16.0 * delta))
-	# a arma aponta para a mira livre: ela se mexe antes da câmera
-	_arma_visual.rotation = Vector3(_recuo_visual * 0.12 + mira_livre.y, mira_livre.x, passada * 0.025 * _movimento * _intensidade)
+	# a arma acompanha o recuo e a passada; o giro vem da câmera
+	_arma_visual.rotation = Vector3(_recuo_visual * 0.12, 0.0, passada * 0.025 * _movimento * _intensidade)
 
 
-## A base da mira: a da câmera, desviada pela mira livre. A cruz (e a bala) vão para onde ela aponta.
+## A base da mira é a da câmera. A cruz (e a bala) vão para onde ela aponta.
 func _base_de_mira() -> Basis:
-	return camera.global_transform.basis * Basis.from_euler(Vector3(mira_livre.y, mira_livre.x, 0.0))
+	return camera.global_transform.basis
 
 
-## Para onde a mira aponta agora, com a mira livre.
+## Para onde a mira aponta agora.
 func direcao_de_mira() -> Vector3:
 	return (_base_de_mira() * Vector3(0.0, 0.0, -1.0)).normalized()
-
-
-## Onde a mira livre cai na tela, em metades da altura a partir do centro (x para a direita, y para baixo).
-func mira_na_tela() -> Vector2:
-	var meia := tan(deg_to_rad(camera.fov) * 0.5)
-	return Vector2(-tan(mira_livre.x), -tan(mira_livre.y)) / meia
 
 
 ## Cria o clarão do cano: um quad com a textura do clarão, aditivo (a luz soma, não cobre). Fica escondido até o tiro.
@@ -389,7 +368,7 @@ func _criar_laser() -> void:
 	add_child(_laser)
 
 
-## Laser tático: com a mira no peito, a marca vermelha fica onde a bala acertaria (o raio sai da câmera pela mira livre).
+## Laser tático: com a mira no peito, a marca vermelha fica onde a bala acertaria (o raio sai da câmera, na direção da mira).
 ## A marca cresce com a distância para continuar visível de longe.
 func _atualizar_laser() -> void:
 	if not (mirando and vivo):

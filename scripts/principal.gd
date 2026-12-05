@@ -65,7 +65,6 @@ func _process(_delta: float) -> void:
 		"placar": partida.placar,
 		"vivo": jogador.vivo,
 		"abertura": jogador.abertura_mira(),
-		"mira_tela": jogador.mira_na_tela(),
 	})
 
 

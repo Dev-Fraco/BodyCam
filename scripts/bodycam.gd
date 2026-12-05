@@ -33,11 +33,9 @@ class Mira extends Control:
 	var abertura := 6.0
 	var acerto := 0.0
 	var cabeca := false
-	## Onde a mira está, em metades da altura da tela a partir do centro (a mira livre desloca a cruz).
-	var deslocamento := Vector2.ZERO
 
 	func _draw() -> void:
-		var c: Vector2 = size * 0.5 + deslocamento * size.y * 0.5
+		var c: Vector2 = size * 0.5
 		var cor := Color(1.0, 1.0, 1.0, 0.85)
 		if acerto > 0.0:
 			cor = Color(1.0, 0.25, 0.2, 1.0) if cabeca else Color(1.0, 1.0, 1.0, 1.0)
@@ -84,7 +82,6 @@ func atualizar(d: Dictionary) -> void:
 	_placar.text = "AZUL  %d  :  %d  LARANJA" % [int(placar[0]), int(placar[1])]
 	_status.text = "" if bool(d["vivo"]) else "ELIMINADO  ·  aguarde a próxima rodada"
 	_mira.abertura = 4.0 + float(d["abertura"]) * 600.0
-	_mira.deslocamento = d.get("mira_tela", Vector2.ZERO)
 
 
 func aviso(texto: String, duracao: float) -> void:
