@@ -8,6 +8,9 @@ const COR_REC := Color(1.0, 0.22, 0.18)
 const COR_DESTAQUE := Color(1.0, 0.82, 0.25)
 
 var _filtro_mat: ShaderMaterial
+## o desfoque de movimento mede a câmera que o jogador segue (seguir) e manda o arrasto para o filtro
+var _desfoque := DesfoqueMovimento.new()
+var _camera: Camera3D
 var _rec: Label
 var _relogio: Label
 var _info: Label
@@ -60,6 +63,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_tempo += delta
 	_filtro_mat.set_shader_parameter("tempo", _tempo)
+	_atualizar_desfoque(delta)
 	_rec.modulate.a = 1.0 if fmod(_tempo, 1.2) < 0.8 else 0.25
 	_relogio.text = Time.get_datetime_string_from_system().replace("T", "   ")
 	if _aviso_t > 0.0:
@@ -71,6 +75,24 @@ func _process(delta: float) -> void:
 	_mira.cabeca = _acerto_cabeca
 	_mira.queue_redraw()
 	_posicionar_caixas()
+
+
+## A câmera que o desfoque de movimento acompanha (a do jogador): cada quadro mede quanto ela girou e andou.
+func seguir(camera: Camera3D) -> void:
+	_camera = camera
+
+
+## Manda para o filtro o arrasto da imagem, medido na câmera do jogador. Parado, a imagem fica nítida.
+func _atualizar_desfoque(delta: float) -> void:
+	if not is_instance_valid(_camera) or not _camera.is_inside_tree():
+		return
+	var tela := get_viewport().get_visible_rect().size
+	var aspecto := tela.x / maxf(tela.y, 1.0)
+	_desfoque.atualizar(_camera, delta, aspecto)
+	_filtro_mat.set_shader_parameter("arrasto", _desfoque.arrasto)
+	_filtro_mat.set_shader_parameter("zoom_arrasto", _desfoque.zoom)
+	_filtro_mat.set_shader_parameter("giro_arrasto", _desfoque.giro)
+	_filtro_mat.set_shader_parameter("aspecto", aspecto)
 
 
 ## O bloco editável de um id (rec, relogio, placar, vida, municao), para o editor do HUD medir e arrastar.

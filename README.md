@@ -20,6 +20,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Passos:** a cada passo, um som do piso sob o pé (concreto, grama ou cascalho), em volume baixo (andando, entre −20 e −14 dB; ao pousar, −12 dB). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
 - **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar. A arma também se mexe na recarga: desce até a altura do quadril, gira um pouco para trocar o pente e sobe de volta, no tempo de recarga de cada arma (`Arma.progresso_recarga`, `_atualizar_visual()` em `scripts/jogador.gd`). É uma animação feita por código, não um modelo animado.
+- **Desfoque de movimento:** a imagem borra conforme a câmera se mexe: virar, andar, correr, saltar, cair e o balanço do corpo. A cada quadro, `scripts/desfoque_movimento.gd` mede o giro e o deslocamento da câmera do jogador e converte isso no quanto a imagem anda durante uma exposição de 1/30 s (câmera de pouca luz). O filtro (`shaders/bodycam.gdshader`) esfrega a imagem nessa direção, com oito amostras por pixel. Parado, a imagem fica nítida.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
 - **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e portas, e o interior fica escuro (tonemap ACES no ambiente, `_montar_ambiente()` em `scripts/principal.gd`).
 
@@ -141,6 +142,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 ## Ainda falta
 
 - **Casa de um andar:** não tem escada nem segundo andar (o kit não traz escada). Não há árvores.
+- **Desfoque só da câmera:** os bots e outros objetos que se mexem sozinhos não borram. O desfoque vem do movimento da câmera; para borrar cada objeto seria preciso um buffer de vetores de movimento.
 - **Som de vidro quebrando:** não há. A janela quebra só com o som do disparo.
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
 
@@ -158,7 +160,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem e de arma.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, os arbustos, a casa, o balanço, a animação de recarga e o som dos disparos não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, os arbustos, a casa, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
 - **Mira no peito:** a Glock e o AK-47 usam a mesma posição e o mesmo zoom (`POSICAO_MIRA`, `FOV_MIRA`), sem calibração por arma.
 - **Ícone do app:** usa o padrão do Godot.
 

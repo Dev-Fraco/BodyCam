@@ -40,6 +40,7 @@ func _ready() -> void:
 		_criar_bot("Laranja %d" % (i + 1), 1, i + 4)
 	bodycam = BodycamVisual.new()
 	add_child(bodycam)
+	bodycam.seguir(jogador.camera)
 	partida.fase_mudou.connect(_ao_mudar_fase)
 	partida.morte.connect(bodycam.registrar_morte)
 	partida.partida_terminou.connect(_ao_terminar)

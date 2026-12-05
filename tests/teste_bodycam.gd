@@ -57,6 +57,63 @@ func _run() -> void:
 	bc.marca_acerto(true)
 	_check("marca de acerto na cabeça fica ativa", bc._acerto_t > 0.0 and bc._acerto_cabeca)
 
+	# desfoque de movimento: parado não borra; girar, andar e saltar borram na medida do movimento; um salto de posição
+	# (nascimento, início de rodada) não borra
+	var cam := Camera3D.new()
+	cam.fov = 70.0
+	root.add_child(cam)
+	var dt := 1.0 / 60.0
+	var aspecto := 16.0 / 9.0
+	var f_v := 0.5 / tan(deg_to_rad(70.0) * 0.5)
+	var f_u := f_v / aspecto
+	var d := DesfoqueMovimento.new()
+	for i in 60:
+		cam.global_transform = Transform3D.IDENTITY
+		d.atualizar(cam, dt, aspecto)
+	_check("parado: nenhum arrasto", d.arrasto.length() < 0.0001 and absf(d.zoom) < 0.0001, str(d.arrasto))
+
+	d = DesfoqueMovimento.new()
+	var yaw := 0.0
+	for i in 120:
+		yaw += 2.0 * dt
+		cam.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		d.atualizar(cam, dt, aspecto)
+	var esperado_giro := 2.0 * f_u * DesfoqueMovimento.OBTURADOR
+	_check("girar para a esquerda a 2 rad/s: a imagem anda para a direita, na medida",
+		d.arrasto.x > 0.0 and absf(d.arrasto.x - esperado_giro) < esperado_giro * 0.05,
+		"%f esperado %f" % [d.arrasto.x, esperado_giro])
+
+	d = DesfoqueMovimento.new()
+	for i in 120:
+		cam.global_transform = Transform3D(Basis(), Vector3(2.0 * dt * i, 0.0, 0.0))
+		d.atualizar(cam, dt, aspecto)
+	var esperado_lado := -(2.0 / DesfoqueMovimento.PROFUNDIDADE) * f_u * DesfoqueMovimento.OBTURADOR
+	_check("andar para a direita a 2 m/s: a imagem anda para a esquerda, na medida",
+		absf(d.arrasto.x - esperado_lado) < absf(esperado_lado) * 0.05, "%f esperado %f" % [d.arrasto.x, esperado_lado])
+
+	d = DesfoqueMovimento.new()
+	for i in 120:
+		cam.global_transform = Transform3D(Basis(), Vector3(0.0, 0.0, -3.0 * dt * i))
+		d.atualizar(cam, dt, aspecto)
+	var esperado_zoom := (3.0 / DesfoqueMovimento.PROFUNDIDADE) * DesfoqueMovimento.OBTURADOR
+	_check("andar para a frente a 3 m/s: a imagem se abre a partir do centro, na medida",
+		absf(d.zoom - esperado_zoom) < esperado_zoom * 0.05, "%f esperado %f" % [d.zoom, esperado_zoom])
+
+	cam.global_transform = Transform3D(Basis(), Vector3(500.0, 0.0, 0.0))
+	d.atualizar(cam, dt, aspecto)
+	_check("um salto de posição (nascimento, início de rodada) não borra",
+		d.arrasto.length() == 0.0 and d.zoom == 0.0 and d.giro == 0.0)
+
+	# a câmera do jogador é seguida pelo BodycamVisual: o filtro recebe o arrasto do quadro
+	bc.seguir(cam)
+	cam.global_transform = Transform3D(Basis(), Vector3.ZERO)
+	bc._process(dt)
+	cam.global_transform = Transform3D(Basis(Vector3.UP, 0.02), Vector3.ZERO)
+	bc._process(dt)
+	_check("o filtro recebe o arrasto da câmera seguida",
+		bc._filtro_mat.get_shader_parameter("arrasto") == bc._desfoque.arrasto and bc._desfoque.arrasto.x > 0.0,
+		str(bc._filtro_mat.get_shader_parameter("arrasto")))
+
 	print("")
 	if _falhas == 0:
 		print("TESTES DA CÂMERA CORPORAL PASSARAM")
