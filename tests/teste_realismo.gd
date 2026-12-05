@@ -109,8 +109,10 @@ func _testa_mapa(p) -> void:
 			marcadas += 1
 			zonas[String(no.get_meta("superficie"))] = no.global_position
 	_check("o mapa tem exatamente duas lajes de superfície", marcadas == 2, str(marcadas))
-	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(Vector3(-50.0, 0.01, 26.0)) < 0.05)
-	_check("a laje de cascalho fica no leste", zonas.has("cascalho") and zonas["cascalho"].distance_to(Vector3(48.0, 0.01, 20.0)) < 0.05)
+	var grama := Vector3(Mapa.ZONA_GRAMA.get_center().x, 0.01, Mapa.ZONA_GRAMA.get_center().y)
+	var cascalho := Vector3(Mapa.ZONA_CASCALHO.get_center().x, 0.01, Mapa.ZONA_CASCALHO.get_center().y)
+	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(grama) < 0.05)
+	_check("a laje de cascalho fica no nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(cascalho) < 0.05)
 	var campos := 0
 	for c in p.mapa.get_children():
 		if c is Grama:
@@ -118,38 +120,38 @@ func _testa_mapa(p) -> void:
 	_check("há um campo de grama no mapa", campos == 1, str(campos))
 
 
-## Cenário completo: casa, armazém e quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
+## Cenário completo: a casa de dois andares e o quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
 ## navegação e são alcançáveis a partir do lado azul.
 func _testa_cenario(p) -> void:
 	var mapa: Mapa = p.mapa
 	var regiao: NavigationRegion3D = mapa.regiao
-	var casa := Rect2(-48.0, -34.0, 28.0, 22.0)
-	var armazem := Rect2(8.0, -38.0, 38.0, 28.0)
-	var na_casa := 0
-	var na_armazem := 0
-	var teto_casa := false
-	var teto_armazem := false
+	var casa: Node3D = regiao.get_node_or_null("Casa")
+	var malhas_com_colisao := 0
+	var no_andar_de_cima := 0
+	var no_teto := 0
+	if casa != null:
+		for mi in mapa._malhas(casa):
+			for f in mi.get_children():
+				if f is StaticBody3D:
+					malhas_com_colisao += 1
+					break
+			if mi.global_position.y > 6.0:
+				no_andar_de_cima += 1
+			if mi.global_position.y > 10.0:
+				no_teto += 1
 	var com_modelo := 0
 	for no in regiao.get_children():
 		if not (no is StaticBody3D):
 			continue
-		var pos: Vector3 = no.global_position
-		var xz := Vector2(pos.x, pos.z)
-		if casa.has_point(xz):
-			na_casa += 1
-			teto_casa = teto_casa or pos.y > 2.9
-		if armazem.has_point(xz):
-			na_armazem += 1
-			teto_armazem = teto_armazem or pos.y > 5.5
 		for f in no.get_children():
 			if not (f is CollisionShape3D or f is MeshInstance3D):
 				com_modelo += 1
 				break
-	_check("a casa tem paredes e divisórias (colisores)", na_casa >= 8, str(na_casa))
-	_check("o armazém tem paredes, colunas e carga (colisores)", na_armazem >= 12, str(na_armazem))
-	_check("a casa tem teto", teto_casa)
-	_check("o armazém tem teto parcial", teto_armazem)
-	_check("o cenário tem objetos reais (modelos de Poly Haven)", com_modelo >= 25, str(com_modelo))
+	_check("a casa de dois andares está no mapa, com colisão nas paredes e no piso", malhas_com_colisao >= 100, str(malhas_com_colisao))
+	_check("a casa tem andar de cima (piso e paredes acima de 6 m)", no_andar_de_cima >= 20, str(no_andar_de_cima))
+	_check("a casa tem telhado", no_teto >= 3, str(no_teto))
+	_check("a casa tem cama quebrada e poltrona caída", casa != null and casa.find_child("Cama_quebrada", true, false) != null and casa.find_child("Poltrona_caida", true, false) != null)
+	_check("o cenário tem objetos reais (barreiras e caixas militares)", com_modelo >= 4, str(com_modelo))
 
 	await _fisica(10)
 	var nav: RID = regiao.get_navigation_map()
@@ -186,16 +188,18 @@ func _testa_jogador(p) -> void:
 	_check("o AK-47 na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
 
 	# superfície sob o pé: grama, cascalho e concreto
-	j.global_position = Vector3(-50.0, 1.0, 26.0)
+	var centro_grama := Mapa.ZONA_GRAMA.get_center()
+	j.global_position = Vector3(centro_grama.x, 1.0, centro_grama.y)
 	await _fisica(40)
 	_check("em cima da grama, o piso é grama", j._superficie_sob_pe() == "grama", j._superficie_sob_pe())
 	var antes: int = j.passos_dados
 	j._dar_passo()
 	_check("um passo na grama conta e guarda o piso", j.passos_dados == antes + 1 and j.superficie == "grama")
-	j.global_position = Vector3(48.0, 1.0, 20.0)
+	var centro_cascalho := Mapa.ZONA_CASCALHO.get_center()
+	j.global_position = Vector3(centro_cascalho.x, 1.0, centro_cascalho.y)
 	await _fisica(40)
 	_check("em cima do cascalho, o piso é cascalho", j._superficie_sob_pe() == "cascalho", j._superficie_sob_pe())
-	j.global_position = Vector3(5.0, 1.0, 8.0)
+	j.global_position = Vector3(-10.0, 1.0, -10.0)
 	await _fisica(40)
 	_check("no concreto, o piso é concreto", j._superficie_sob_pe() == "concreto", j._superficie_sob_pe())
 

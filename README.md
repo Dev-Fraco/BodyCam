@@ -37,13 +37,12 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 ## O cenário
 
-Um quintal de 120 × 80 m, com muro em volta, e três áreas:
+Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com muro em volta e terreno ondulado. O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, na casa, nos nascimentos e na borda.
 
-- **Casa** a noroeste: quatro cômodos (sala, quarto, cozinha e banheiro), com divisórias de madeira, portas entre os cômodos, janelas quebradas e teto. Móveis: armário, carrinho, estante, contêiner e caixa.
-- **Armazém abandonado** a nordeste: salão de 38 × 28 m, com teto só na metade oeste (o resto está aberto para o céu), entrada larga a oeste, duas portas de enrolar fechadas no lado sul, escritório no canto nordeste e colunas de concreto. Dentro, contêineres, estantes, carrinhos e caixas.
-- **Quintal:** barreiras de concreto, caixas militares, contêineres e uma cerca de arame.
-- **Pisos:** grama no canto sudoeste e cascalho a leste; o passo muda de som em cada uma.
-- **Nascimentos:** azul a oeste, laranja a leste. Os pontos de patrulha dos bots ficam dentro da casa, do armazém e do quintal, e o teste confere que todos são alcançáveis a partir do nascimento azul.
+- **Casa de dois andares no centro:** modelo CC0 com escada externa, varanda, janelas, portas, piso de madeira e ladrilho, paredes de madeira e pedra e mobília. Parte da mobília está quebrada: cama tombada, poltrona caída, mesa de centro inclinada e estante no chão. A casa tem escala real (1:1); o que encolhe é o campo.
+- **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
+- **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
+- **Nascimentos:** azul a oeste, laranja a leste. Os pontos de patrulha ficam fora da casa, e o teste confere que todos são alcançáveis a partir do nascimento azul.
 
 ## Som dos disparos
 
@@ -53,7 +52,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 - **Distância:** até 20 m o volume segue 1/d. De 20 a 100 m cai mais 12 dB, em curva suave. O passa-baixa abre até 20 m e fecha até 1,2 kHz aos 100 m; os graves somem entre 20 e 50 m.
 - **Direção e panorâmica:** a panorâmica vem do `AudioStreamPlayer3D`. Volume e filtros são calculados aqui, porque o cone de emissão do Godot não atenua com a atenuação desligada. O tiro cai até 10 dB quando o ouvinte está atrás da arma (fora de 60° da direção do tiro).
 - **Oclusão:** cada parede entre a arma e a câmera (até duas) baixa 7 dB e abafa os agudos.
-- **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto, casa pequena, galpão com teto e galpão aberto. Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
+- **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto e casa pequena. O perfil é escolhido pela área em que o ouvinte está (`Mapa.CASA`). Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
 - **Saturação do microfone:** um tiro a menos de 5 m satura um compressor e uma distorção. O efeito cai a 37% em 0,45 s e some em cerca de 2 s. Nunca fica permanente.
 - **Vozes:** 24 no computador, 10 no Android (qualidade "baixa"). Quando faltam vozes, um tiro mais forte e mais perto toma a voz de um som menos importante. Tiro além do alcance da arma ou abaixo de −60 dB não toca.
 - **Variações:** duas gravações por camada, sem repetir a última; ±2% de tom e ±1 dB por camada.
@@ -82,22 +81,35 @@ Tudo abaixo é **CC0** (domínio público).
 | High Poly Glock-18 (sem textura própria, com `Glock.png`) | OpenGameArt | a Glock na mão (`assets/modelos/armas/glock18.glb`) |
 | High Poly AK-47 | OpenGameArt | o AK-47 na mão, sem textura (`assets/modelos/armas/ak47.glb`) |
 
-**Cenário (modelos, [Poly Haven](https://polyhaven.com))**
+**Casa de dois andares (CC0)**
 
 | Asset | Usado para |
 |---|---|
-| `concrete_road_barrier` | barreira de concreto (quintal) |
-| `old_military_crate`, `wooden_military_crate` | caixas militares (armazém e quintal) |
-| `plastic_container`, `industrial_pastic_container` | contêineres |
-| `industrial_storage_cart`, `worn_metal_rack`, `modern_wooden_cabinet` | carrinhos, estantes e armário (casa e armazém) |
-| `rollershutter_door` | portas de enrolar do armazém |
-| `modular_chainlink_fence` | cerca de arame (quintal) |
+| `casa_dois_andares/casa_dois_andares.glb` | a casa inteira (paredes, escada, varanda, telhado, portas, janelas e mobília), montada a partir de *Two Story House*, de 13black_cat69 (OpenGameArt, CC0). Ver `assets/modelos/casa_dois_andares/LICENCA.md` |
+
+**Mobília e objetos (CC0, [Poly Haven](https://polyhaven.com)), colocados dentro da casa**
+
+| Asset | Usado para |
+|---|---|
+| `old_bed_frame` | cama (quebrada, tombada) |
+| `ClassicNightstand_01`, `painted_wooden_cabinet_02` | criado-mudo e guarda-roupa |
+| `sofa_02`, `ArmChair_01`, `coffee_table_round_01` | sofá, poltrona caída e mesa de centro tombada |
+| `dining_table`, `dining_chair_02` | mesa e cadeiras da sala de jantar |
+| `electric_stove`, `drawer_cabinet`, `Shelf_01` | fogão, gaveteiro e estante caída |
+| `cardboard_box_01` | caixas de papelão |
+
+**Quintal (CC0, Poly Haven)**
+
+| Asset | Usado para |
+|---|---|
+| `concrete_road_barrier` | barreira de concreto |
+| `old_military_crate` | caixa militar |
 
 **Texturas e céu (Poly Haven)**
 
 | Asset | Usado para |
 |---|---|
-| `aerial_grass_rock` | piso de grama (PBR: cor, normal, rugosidade) |
+| `aerial_grass_rock` | piso de grama e terreno (PBR: cor, normal, rugosidade) |
 | `bicolour_gravel` | piso de cascalho (PBR) |
 | `concrete_floor_02`, `concrete_wall_001`, `brick_wall_001`, `brown_planks_03` | pisos e paredes (PBR) |
 | `kloofendal_48d_partly_cloudy_puresky` | céu (HDRI) |
@@ -116,12 +128,15 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 
 ## Ainda falta
 
+- **Escada interior e vidro nas janelas:** o modelo da casa não tem. A escada que existe é a externa.
+- **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
+
 - **Glock 19:** o pedido era a G19, mas não há modelo CC0 baixável daqui. O jogo usa a **Glock 18**, que é da mesma família (a G18 tem tiro seletivo; no jogo ela é semiautomática, como a G19). Se você baixar um modelo de G19 CC0 pelo navegador, ele pode entrar no lugar da G18 (`MODELOS_ARMA` em `scripts/jogador.gd`).
 - **Tiro de 9 mm:** é uma Walther PPQ 9 mm, não uma Glock. A diferença é pequena, mas existe.
 - **Ciclo do fuzil:** o ferrolho do AK é um cock de espingarda, como substituto.
 - **AK-47 sem textura:** o modelo tem cor única.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
-- **Casa e armazém:** montados com blocos e objetos reais; não são modelos de prédio.
+- **Casa:** o modelo é CC0, mas tem janelas sem vidro e não tem escada interior: a escada que existe é a externa. A mobília é parte do modelo e parte de objetos CC0 do Poly Haven, e a parte quebrada é posicionada à mão.
 - **Multiplayer.** Não há código de rede. O som dos disparos já está pensado para ele (ver *Som dos disparos*): o que viajaria pela rede é o evento do tiro, nunca o áudio.
 - **Armas do pedido de áudio:** o pedido citava M4, SCAR, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que só tem Glock e AK-47. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
@@ -137,7 +152,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
 - `scripts/bot.gd`: visão, reação e tiro dos bots.
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento e ponta do cano); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`) e o laser (`_atualizar_laser()`).
-- `scripts/mapa.gd`: o cenário. `_casa()`, `_armazem()` e `_quintal()` montam cada área; `OBJETOS` tem os modelos com a colisão medida; `ZONA_GRAMA` e `ZONA_CASCALHO` marcam os pisos; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
+- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` instancia o modelo da casa com colisão triangular, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) e as camadas de cada tiro (`CAMADAS_TIRO`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
 - `scripts/grama.gd` e `shaders/grama.gdshader`: o campo de grama e o vento.

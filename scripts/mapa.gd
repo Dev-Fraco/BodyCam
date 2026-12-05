@@ -1,28 +1,33 @@
 class_name Mapa
 extends Node3D
-## Cenário completo de treino: um quintal de 120 × 80 m com uma casa de quatro cômodos, um armazém abandonado (salão,
-## escritório, colunas, contêineres e estantes), barreiras, caixas e uma cerca. Chão, paredes e objetos têm colisão e
-## entram na malha de navegação dos bots. Os nascimentos ficam nas laterais: azul a oeste, laranja a leste.
-## Há duas zonas de piso com superfície diferente (grama e cascalho): o passo do jogador muda de som em cada uma.
+## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, uma casa real de dois
+## andares no centro (CC0, com escada, janelas, portas, piso e mobília, parte quebrada), paredes, caixas e coberturas.
+## Terreno, casa, paredes e caixas têm colisão e entram na malha de navegação dos bots. Os nascimentos ficam nas pontas:
+## azul a oeste, laranja a leste. Há duas zonas de piso com superfície diferente (grama e cascalho): o passo do jogador
+## muda de som em cada uma.
 
+const ESCALA_MAPA := 0.7
+## Medidas do campo antes da redução (90 × 50 m). Só as distâncias do layout encolhem; a altura das paredes, as caixas e os
+## modelos mantêm o tamanho real.
+const ARENA_X_ORIGINAL := 90.0
+const ARENA_Z_ORIGINAL := 50.0
+const LIMITE_X := ARENA_X_ORIGINAL * 0.5 * ESCALA_MAPA
+const LIMITE_Z := ARENA_Z_ORIGINAL * 0.5 * ESCALA_MAPA
 const ALTURA_PAREDE := 3.0
 const ESPESSURA := 0.5
-const ESPESSURA_CASA := 0.3
-const ESPESSURA_DIVISORIA := 0.2
-const ALTURA_ARMAZEM := 6.0
-const LIMITE_X := 60.0
-const LIMITE_Z := 40.0
+## Relevo: ondulações suaves por ruído, sem subir nas zonas de piso, na casa, nas pontas e na borda da arena.
+const ALTURA_RELEVO := 1.4
+const FREQUENCIA_RELEVO := 0.035
+const SEMENTE_RELEVO := 1407
+const ALCANCE_TRANSICAO := 4.0
 ## Tipos de material: cada um vira um StandardMaterial3D com texturas PBR reais (CC0, Poly Haven) em mapeamento triplanar.
 ## "arquivos" é [difusa, normal, rugosidade, canal da rugosidade (0 = vermelho, 1 = verde do pacote ARM)].
-const TIPO_CHAO := "chao"
 const TIPO_PAREDE := "parede"
 const TIPO_CAIXA := "caixa"
 const TIPO_BLOCO := "bloco"
 const TIPO_GRAMA := "grama"
 const TIPO_CASCALHO := "cascalho"
 const MATERIAIS := {
-	"chao": {"pasta": "concrete_floor_02", "escala": 0.2,
-		"arquivos": ["concrete_floor_02_diff.jpg", "concrete_floor_02_normal.jpg", "concrete_floor_02_rough.jpg", 0]},
 	"parede": {"pasta": "brick_wall_001", "escala": 0.3,
 		"arquivos": ["brick_wall_001_diff.jpg", "brick_wall_001_normal.jpg", "brick_wall_001_rough.jpg", 0]},
 	"caixa": {"pasta": "brown_planks_03", "escala": 0.6,
@@ -34,57 +39,43 @@ const MATERIAIS := {
 	"cascalho": {"pasta": "bicolour_gravel", "escala": 0.5,
 		"arquivos": ["textures/bicolour_gravel_diff_1k.jpg", "textures/bicolour_gravel_nor_gl_1k.jpg", "textures/bicolour_gravel_arm_1k.jpg", 1]},
 }
-## Zonas de piso em metros (x, z): a grama é o canto sudoeste do quintal; o cascalho, o leste.
-const ZONA_GRAMA := Rect2(-58.0, 18.0, 16.0, 16.0)
-const ZONA_CASCALHO := Rect2(40.0, 14.0, 16.0, 12.0)
-## Áreas fechadas do cenário (em x e z): a casa, o armazém inteiro e a parte do armazém com teto (oeste). Quem precisa
-## saber se um ponto está dentro de uma delas (o som, por exemplo) usa estas constantes.
-const CASA := Rect2(-48.0, -34.0, 28.0, 22.0)
-const ARMAZEM := Rect2(8.0, -38.0, 38.0, 28.0)
-const TETO_ARMAZEM := Rect2(8.0, -38.0, 28.0, 28.0)
-## Objetos reais do Poly Haven (CC0). "tamanho" e "centro" vêm da medição do modelo em escala 1:1, no eixo do Godot
-## (Y para cima). A colisão de cada objeto fica no mesmo lugar do modelo.
-const OBJETOS := {
-	"armario": {"cena": "res://assets/modelos/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
-		"tamanho": Vector3(2.44, 0.68, 0.52), "centro": Vector3(0.0, 0.34, -0.01)},
-	"carrinho": {"cena": "res://assets/modelos/industrial_storage_cart/industrial_storage_cart_1k.gltf",
-		"tamanho": Vector3(1.603, 1.377, 1.103), "centro": Vector3(0.0, 0.691, 0.0)},
-	"estante": {"cena": "res://assets/modelos/worn_metal_rack/worn_metal_rack_1k.gltf",
-		"tamanho": Vector3(0.915, 1.9, 0.6), "centro": Vector3(-0.002, 0.95, 0.0)},
-	"contentor": {"cena": "res://assets/modelos/plastic_container/plastic_container_1k.gltf",
-		"tamanho": Vector3(0.895, 0.43, 0.626), "centro": Vector3(0.0, 0.215, 0.0)},
-	"contentor_pequeno": {"cena": "res://assets/modelos/industrial_pastic_container/industrial_pastic_container_1k.gltf",
-		"tamanho": Vector3(0.476, 0.423, 0.631), "centro": Vector3(0.001, 0.212, -0.001)},
-	"caixa_madeira": {"cena": "res://assets/modelos/wooden_military_crate/wooden_military_crate_1k.gltf",
-		"tamanho": Vector3(1.242, 0.465, 0.52), "centro": Vector3(0.0, 0.232, 0.0)},
-	"caixa_militar": {"cena": "res://assets/modelos/old_military_crate/old_military_crate_1k.gltf",
-		"tamanho": Vector3(1.82, 0.30, 0.98), "centro": Vector3(0.0, 0.15, -0.18)},
-	"barreira": {"cena": "res://assets/modelos/concrete_road_barrier/concrete_road_barrier_1k.gltf",
-		"tamanho": Vector3(1.55, 0.84, 0.64), "centro": Vector3(0.0, 0.41, 0.02)},
-	"porta_enrolar": {"cena": "res://assets/modelos/rollershutter_door/rollershutter_door_1k.gltf",
-		"tamanho": Vector3(3.08, 2.4, 0.3), "centro": Vector3(1.0, 1.2, 0.149)},
-	"cerca": {"cena": "res://assets/modelos/modular_chainlink_fence/modular_chainlink_fence_1k.gltf",
-		"tamanho": Vector3(8.115, 2.523, 1.16), "centro": Vector3(-1.983, 1.261, -0.5)},
-}
+## Zonas de piso em metros (x, z), já reduzidas: a grama é o canto sudoeste; o cascalho, o nordeste.
+const ZONA_GRAMA := Rect2(-32.0 * ESCALA_MAPA, 8.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA)
+const ZONA_CASCALHO := Rect2(18.0 * ESCALA_MAPA, -23.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 10.0 * ESCALA_MAPA)
+## A casa (CC0, Blender → glTF) fica no centro do mapa, com a origem no centro do corpo de pedra. A entrada da escada
+## fica do lado de +Z. CASA é a área das paredes, em x e z: quem precisa saber se um ponto está dentro (o som) usa esta área.
+const MODELO_CASA := "res://assets/modelos/casa_dois_andares/casa_dois_andares.glb"
+const CASA := Rect2(-4.6, -7.9, 9.2, 15.8)
+## Área plana sob a casa, com a escada e a varanda (folga de uma parte da casa para o terreno não subir por baixo dela).
+const ZONA_CASA_PLANA := Rect2(-7.0, -13.0, 16.0, 26.0)
+## Coberturas reais (Poly Haven, CC0). O tamanho e o centro da colisão vêm da medição do modelo em escala 1:1.
+const MODELO_BARREIRA := "res://assets/modelos/concrete_road_barrier/concrete_road_barrier_1k.gltf"
+const TAMANHO_BARREIRA := Vector3(1.55, 0.84, 0.64)
+const CENTRO_BARREIRA := Vector3(0.0, 0.41, 0.02)
+const MODELO_CAIXA_MILITAR := "res://assets/modelos/old_military_crate/old_military_crate_1k.gltf"
+const TAMANHO_CAIXA_MILITAR := Vector3(1.82, 0.30, 0.98)
+const CENTRO_CAIXA_MILITAR := Vector3(0.0, 0.15, -0.18)
 
 var regiao: NavigationRegion3D
+var _ruido: FastNoiseLite
+## Zonas que ficam planas: a terra não sobe nelas (a laje de grama, a de cascalho, a casa e as pontas de nascimento).
+var _zonas_planas: Array[Rect2] = [
+	ZONA_GRAMA, ZONA_CASCALHO, ZONA_CASA_PLANA,
+	Rect2(-LIMITE_X, -LIMITE_Z, 5.0, ARENA_Z_ORIGINAL * ESCALA_MAPA),
+	Rect2(LIMITE_X - 5.0, -LIMITE_Z, 5.0, ARENA_Z_ORIGINAL * ESCALA_MAPA),
+]
 var pontos_patrulha: Array[Vector3] = [
-	# quintal
-	Vector3(-12.0, 0.0, -4.0), Vector3(-2.0, 0.0, -20.0), Vector3(0.0, 0.0, 12.0), Vector3(-14.0, 0.0, 12.0),
-	Vector3(-30.0, 0.0, -4.0), Vector3(-40.0, 0.0, 6.0), Vector3(24.0, 0.0, 4.0), Vector3(48.0, 0.0, 2.0),
-	Vector3(-36.0, 0.0, 28.0),
-	# casa
-	Vector3(-44.0, 0.0, -30.0), Vector3(-42.0, 0.0, -17.0), Vector3(-27.0, 0.0, -29.0), Vector3(-27.0, 0.0, -19.0),
-	# armazém
-	Vector3(18.0, 0.0, -18.0), Vector3(30.0, 0.0, -30.0), Vector3(42.0, 0.0, -32.0), Vector3(20.0, 0.0, -34.0),
+	Vector3(-17.5, 0.0, -14.0), Vector3(-3.5, 0.0, -14.0), Vector3(3.5, 0.0, -14.0), Vector3(17.5, 0.0, -14.0),
+	Vector3(-17.5, 0.0, 14.0), Vector3(-3.5, 0.0, 14.0), Vector3(3.5, 0.0, 14.0), Vector3(17.5, 0.0, 14.0),
+	Vector3(-14.0, 0.0, 0.0), Vector3(14.0, 0.0, 0.0), Vector3(-9.0, 0.0, -7.0), Vector3(9.0, 0.0, 7.0),
 ]
 var nascimento_azul: Array[Vector3] = [
-	Vector3(-54.0, 0.0, -8.0), Vector3(-54.0, 0.0, -3.0), Vector3(-54.0, 0.0, 2.0),
-	Vector3(-54.0, 0.0, 7.0), Vector3(-54.0, 0.0, 12.0),
+	Vector3(-28.0, 0.0, -14.0), Vector3(-28.0, 0.0, -9.8), Vector3(-28.0, 0.0, -5.6),
+	Vector3(-28.0, 0.0, -1.4), Vector3(-28.0, 0.0, 2.8),
 ]
 var nascimento_laranja: Array[Vector3] = [
-	Vector3(54.0, 0.0, -8.0), Vector3(54.0, 0.0, -3.0), Vector3(54.0, 0.0, 2.0),
-	Vector3(54.0, 0.0, 7.0), Vector3(54.0, 0.0, 12.0),
+	Vector3(28.0, 0.0, -14.0), Vector3(28.0, 0.0, -9.8), Vector3(28.0, 0.0, -5.6),
+	Vector3(28.0, 0.0, -1.4), Vector3(28.0, 0.0, 2.8),
 ]
 
 
@@ -98,12 +89,16 @@ func construir() -> void:
 	malha_nav.cell_size = 0.25
 	regiao.navigation_mesh = malha_nav
 	add_child(regiao)
-	_bloco(Vector3(0.0, -0.25, 0.0), Vector3(LIMITE_X * 2.0, 0.5, LIMITE_Z * 2.0), TIPO_CHAO)
+	_ruido = FastNoiseLite.new()
+	_ruido.seed = SEMENTE_RELEVO
+	_ruido.frequency = FREQUENCIA_RELEVO
+	_ruido.fractal_octaves = 3
+	_terreno()
 	_zona(ZONA_GRAMA, TIPO_GRAMA, "grama")
 	_zona(ZONA_CASCALHO, TIPO_CASCALHO, "cascalho")
 	_perimetro()
+	_divisorias()
 	_casa()
-	_armazem()
 	_quintal()
 	# campo de grama sobre a zona (instancing: um campo inteiro numa chamada de desenho)
 	var grama := Grama.new()
@@ -113,133 +108,125 @@ func construir() -> void:
 	regiao.bake_navigation_mesh(false)
 
 
+## Altura do terreno no ponto (x, z): ruído suave, zero nas zonas planas e perto da borda da arena.
+func altura_do_terreno(x: float, z: float) -> float:
+	var fator := 1.0
+	for r in _zonas_planas:
+		var d := _distancia_ao_retangulo(Vector2(x, z), r)
+		fator = minf(fator, clampf(d / ALCANCE_TRANSICAO, 0.0, 1.0))
+	var borda := minf(LIMITE_X - absf(x), LIMITE_Z - absf(z))
+	fator = minf(fator, clampf(borda / ALCANCE_TRANSICAO, 0.0, 1.0))
+	return _ruido.get_noise_2d(x, z) * ALTURA_RELEVO * fator
+
+
+## Normal do terreno no ponto (x, z), pela inclinação do relevo (diferença central em 1 m).
+func _normal_do_terreno(x: float, z: float) -> Vector3:
+	var hx := altura_do_terreno(x + 0.5, z) - altura_do_terreno(x - 0.5, z)
+	var hz := altura_do_terreno(x, z + 0.5) - altura_do_terreno(x, z - 0.5)
+	return Vector3(-hx, 1.0, -hz).normalized()
+
+
+func _distancia_ao_retangulo(p: Vector2, r: Rect2) -> float:
+	var dx := maxf(r.position.x - p.x, p.x - r.end.x)
+	var dz := maxf(r.position.y - p.y, p.y - r.end.y)
+	return Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length()
+
+
+## O terreno é uma malha de 1 m com colisão de triângulos: os bots e o jogador andam sobre ele e a navegação o lê.
+func _terreno() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(_material(TIPO_GRAMA))
+	var nx := int(LIMITE_X * 2.0)
+	var nz := int(LIMITE_Z * 2.0)
+	for i in nx:
+		for j in nz:
+			var x0 := -LIMITE_X + float(i)
+			var x1 := x0 + 1.0
+			var z0 := -LIMITE_Z + float(j)
+			var z1 := z0 + 1.0
+			var a := Vector3(x0, altura_do_terreno(x0, z0), z0)
+			var b := Vector3(x1, altura_do_terreno(x1, z0), z0)
+			var c := Vector3(x1, altura_do_terreno(x1, z1), z1)
+			var d := Vector3(x0, altura_do_terreno(x0, z1), z1)
+			# ordem horária vista de cima: é a face da frente em Godot (o raio de cima e a navegação a enxergam)
+			for v in [a, b, d, b, c, d]:
+				st.set_normal(_normal_do_terreno(v.x, v.z))
+				st.add_vertex(v)
+	var malha := st.commit()
+	var corpo := StaticBody3D.new()
+	var colisor := CollisionShape3D.new()
+	var forma := malha.create_trimesh_shape()
+	forma.backface_collision = true
+	colisor.shape = forma
+	corpo.add_child(colisor)
+	var mi := MeshInstance3D.new()
+	mi.mesh = malha
+	corpo.add_child(mi)
+	regiao.add_child(corpo)
+
+
 func _perimetro() -> void:
-	_parede(Vector2(-LIMITE_X, -LIMITE_Z), Vector2(LIMITE_X, -LIMITE_Z), ALTURA_PAREDE, ESPESSURA, TIPO_BLOCO)
-	_parede(Vector2(-LIMITE_X, LIMITE_Z), Vector2(LIMITE_X, LIMITE_Z), ALTURA_PAREDE, ESPESSURA, TIPO_BLOCO)
-	_parede(Vector2(-LIMITE_X, -LIMITE_Z), Vector2(-LIMITE_X, LIMITE_Z), ALTURA_PAREDE, ESPESSURA, TIPO_BLOCO)
-	_parede(Vector2(LIMITE_X, -LIMITE_Z), Vector2(LIMITE_X, LIMITE_Z), ALTURA_PAREDE, ESPESSURA, TIPO_BLOCO)
+	var altura_meia: float = ALTURA_PAREDE * 0.5
+	_bloco(Vector3(0.0, altura_meia, -LIMITE_Z), Vector3(LIMITE_X * 2.0, ALTURA_PAREDE, ESPESSURA), TIPO_PAREDE)
+	_bloco(Vector3(0.0, altura_meia, LIMITE_Z), Vector3(LIMITE_X * 2.0, ALTURA_PAREDE, ESPESSURA), TIPO_PAREDE)
+	_bloco(Vector3(-LIMITE_X, altura_meia, 0.0), Vector3(ESPESSURA, ALTURA_PAREDE, LIMITE_Z * 2.0), TIPO_PAREDE)
+	_bloco(Vector3(LIMITE_X, altura_meia, 0.0), Vector3(ESPESSURA, ALTURA_PAREDE, LIMITE_Z * 2.0), TIPO_PAREDE)
 
 
-## Casa de quatro cômodos: sala e quarto a oeste, cozinha e banheiro a leste. Entrada pela face leste (cozinha).
-## Janelas quebradas (vãos altos), portas de 2 m entre os cômodos.
+## Divisórias com uma passagem no meio (z entre -3,5 e 3,5 m), nas posições 15 m × 0,7 (x = ±10,5).
+func _divisorias() -> void:
+	var altura_meia: float = ALTURA_PAREDE * 0.5
+	var x := 15.0 * ESCALA_MAPA
+	var zc := 15.0 * ESCALA_MAPA
+	var comprimento := 20.0 * ESCALA_MAPA
+	_bloco(Vector3(-x, altura_meia, -zc), Vector3(ESPESSURA, ALTURA_PAREDE, comprimento), TIPO_PAREDE)
+	_bloco(Vector3(-x, altura_meia, zc), Vector3(ESPESSURA, ALTURA_PAREDE, comprimento), TIPO_PAREDE)
+	_bloco(Vector3(x, altura_meia, -zc), Vector3(ESPESSURA, ALTURA_PAREDE, comprimento), TIPO_PAREDE)
+	_bloco(Vector3(x, altura_meia, zc), Vector3(ESPESSURA, ALTURA_PAREDE, comprimento), TIPO_PAREDE)
+
+
+## A casa de dois andares (modelo real, CC0). Cada malha ganha colisão triangular, para as paredes, as escadas e a mobília
+## barrarem o caminho do jeito que aparecem.
 func _casa() -> void:
-	var x0 := CASA.position.x
-	var x1 := CASA.end.x
-	var z0 := CASA.position.y
-	var z1 := CASA.end.y
-	# fachada de tijolo
-	_parede(Vector2(x0, z0), Vector2(x1, z0), ALTURA_PAREDE, ESPESSURA_CASA, TIPO_PAREDE,
-		[Vector4(4.0, 7.0, 1.0, 2.0), Vector4(16.0, 19.0, 1.0, 2.0)])
-	_parede(Vector2(x0, z1), Vector2(x1, z1), ALTURA_PAREDE, ESPESSURA_CASA, TIPO_PAREDE,
-		[Vector4(4.0, 7.0, 1.0, 2.0), Vector4(14.0, 16.0, 0.0, 2.4)])
-	_parede(Vector2(x1, z0), Vector2(x1, z1), ALTURA_PAREDE, ESPESSURA_CASA, TIPO_PAREDE,
-		[Vector4(6.0, 7.6, 0.0, 2.4)])
-	_parede(Vector2(x0, z0), Vector2(x0, z1), ALTURA_PAREDE, ESPESSURA_CASA, TIPO_PAREDE,
-		[Vector4(8.0, 11.0, 1.0, 2.0)])
-	# divisórias de madeira
-	_parede(Vector2(-34.0, z0), Vector2(-34.0, z1), ALTURA_PAREDE, ESPESSURA_DIVISORIA, TIPO_CAIXA,
-		[Vector4(5.0, 7.0, 0.0, 2.4), Vector4(15.0, 17.0, 0.0, 2.4)])
-	_parede(Vector2(x0, -22.0), Vector2(-34.0, -22.0), ALTURA_PAREDE, ESPESSURA_DIVISORIA, TIPO_CAIXA,
-		[Vector4(6.0, 8.0, 0.0, 2.4)])
-	_parede(Vector2(-34.0, -22.0), Vector2(x1, -22.0), ALTURA_PAREDE, ESPESSURA_DIVISORIA, TIPO_CAIXA,
-		[Vector4(8.0, 10.0, 0.0, 2.4)])
-	# piso de tábua e teto de concreto
-	_bloco(Vector3((x0 + x1) * 0.5, 0.01, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.02, z1 - z0), TIPO_CAIXA)
-	_bloco(Vector3((x0 + x1) * 0.5, ALTURA_PAREDE + 0.1, (z0 + z1) * 0.5), Vector3(x1 - x0 + 0.4, 0.2, z1 - z0 + 0.4), TIPO_BLOCO)
-	# móveis
-	_objeto("armario", Vector3(-27.0, 0.0, -33.55), 0.0)
-	_objeto("carrinho", Vector3(-41.0, 0.0, -28.0), 0.0)
-	_objeto("estante", Vector3(-47.45, 0.0, -18.0), PI * 0.5)
-	_objeto("contentor", Vector3(-44.0, 0.0, -14.0), 0.0)
-	_objeto("caixa_madeira", Vector3(-27.0, 0.0, -17.0), 0.0)
+	var cena: PackedScene = load(MODELO_CASA)
+	var casa: Node3D = cena.instantiate()
+	casa.name = "Casa"
+	regiao.add_child(casa)
+	for mi in _malhas(casa):
+		mi.create_trimesh_collision()
 
 
-## Armazém abandonado: um salão de 38 × 28 m com teto parcial (o resto está aberto), entrada larga a oeste, portas de
-## enrolar fechadas ao sul e um escritório a nordeste. Colunas, contêineres, estantes e caixas no piso.
-func _armazem() -> void:
-	var x0 := ARMAZEM.position.x
-	var x1 := ARMAZEM.end.x
-	var z0 := ARMAZEM.position.y
-	var z1 := ARMAZEM.end.y
-	_parede(Vector2(x0, z0), Vector2(x1, z0), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO,
-		[Vector4(12.0, 14.0, 2.5, 4.0), Vector4(24.0, 26.0, 2.5, 4.0), Vector4(34.0, 36.0, 2.5, 4.0)])
-	_parede(Vector2(x1, z0), Vector2(x1, z1), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO)
-	# parede sul com dois vãos de 3 m para as portas de enrolar
-	_parede(Vector2(x0, z1), Vector2(x1, z1), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO,
-		[Vector4(6.46, 9.54, 0.0, 2.4), Vector4(15.46, 18.54, 0.0, 2.4)])
-	_parede(Vector2(x0, z0), Vector2(x0, z1), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO,
-		[Vector4(11.0, 19.0, 0.0, ALTURA_ARMAZEM)])
-	# teto parcial: sobre a metade oeste; a leste está aberta
-	_bloco(Vector3(22.0, ALTURA_ARMAZEM + 0.15, -24.0), Vector3(28.0, 0.3, 28.0), TIPO_BLOCO)
-	# escritório a nordeste, com porta
-	_parede(Vector2(36.0, z0), Vector2(36.0, -28.0), ALTURA_ARMAZEM, ESPESSURA_DIVISORIA, TIPO_CAIXA,
-		[Vector4(4.5, 6.5, 0.0, 2.4)])
-	_parede(Vector2(36.0, -28.0), Vector2(x1, -28.0), ALTURA_ARMAZEM, ESPESSURA_DIVISORIA, TIPO_CAIXA)
-	# colunas de concreto
-	for p in [Vector3(16.0, 3.0, -16.0), Vector3(16.0, 3.0, -30.0), Vector3(28.0, 3.0, -16.0), Vector3(28.0, 3.0, -30.0)]:
-		_bloco(p, Vector3(0.6, ALTURA_ARMAZEM, 0.6), TIPO_BLOCO)
-	# portas de enrolar fechadas, encaixadas nos vãos da parede sul (x 14,5–17,5 e 23,5–26,5)
-	_objeto("porta_enrolar", Vector3(15.0, 0.0, z1 - 0.25), 0.0)
-	_objeto("porta_enrolar", Vector3(24.0, 0.0, z1 - 0.25), 0.0)
-	# carga e estantes
-	_objeto("contentor", Vector3(13.5, 0.0, -34.0), 0.0)
-	_objeto("contentor_pequeno", Vector3(13.5, 0.0, -32.5), 0.0)
-	_objeto("carrinho", Vector3(20.0, 0.0, -21.0), 0.0)
-	_objeto("carrinho", Vector3(30.0, 0.0, -12.2), PI * 0.5)
-	_objeto("estante", Vector3(22.0, 0.0, -27.0), 0.0)
-	_objeto("estante", Vector3(34.0, 0.0, -22.0), PI * 0.5)
-	_objeto("caixa_madeira", Vector3(38.0, 0.0, -16.0), 0.0)
-	_objeto("caixa_madeira", Vector3(40.0, 0.0, -22.0), 0.0)
-	_objeto("caixa_madeira", Vector3(42.0, 0.0, -14.0), 0.0)
-	_objeto("caixa_militar", Vector3(26.0, 0.0, -34.0), 0.0)
-	_objeto("caixa_militar", Vector3(44.0, 0.0, -20.0), PI * 0.5)
-	_objeto("armario", Vector3(42.0, 0.0, -36.0), PI * 0.5)
+func _malhas(no: Node) -> Array[MeshInstance3D]:
+	var achadas: Array[MeshInstance3D] = []
+	if no is MeshInstance3D:
+		achadas.append(no)
+	for filho in no.get_children():
+		achadas.append_array(_malhas(filho))
+	return achadas
 
 
-## Quintal: barreiras e caixas para cobrir o caminho entre a casa e o armazém, contêineres ao sul do galpão e uma cerca.
+## Quintal: blocos grandes nas pontas, caixas e coberturas espalhadas, fora da casa.
 func _quintal() -> void:
-	_objeto("barreira", Vector3(-8.0, 0.0, -2.0), 0.0)
-	_objeto("barreira", Vector3(2.0, 0.0, 8.0), PI * 0.5)
-	_objeto("barreira", Vector3(-30.0, 0.0, 10.0), 0.0)
-	_objeto("caixa_militar", Vector3(-14.0, 0.0, 14.0), 0.0)
-	_objeto("caixa_militar", Vector3(-4.0, 0.0, 20.0), PI * 0.5)
-	_objeto("contentor", Vector3(14.0, 0.0, -6.0), 0.0)
-	_objeto("contentor", Vector3(15.0, 0.0, -6.0), 0.0)
-	_objeto("contentor_pequeno", Vector3(30.0, 0.0, -6.0), 0.0)
-	_objeto("caixa_madeira", Vector3(-22.0, 0.0, 30.0), 0.0)
-	_objeto("cerca", Vector3(6.0, 0.0, 33.0), 0.0)
+	var s := ESCALA_MAPA
+	# blocos de concreto nas pontas, com 1,5 m de folga até os nascimentos (x = ±28)
+	_bloco(Vector3(-23.5, 1.0, 0.0), Vector3(6.0, 2.0, 4.0), TIPO_BLOCO)
+	_bloco(Vector3(23.5, 1.0, 0.0), Vector3(6.0, 2.0, 4.0), TIPO_BLOCO)
+	_bloco(Vector3(-18.9, 0.6, -7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
+	_bloco(Vector3(-18.9, 0.6, 7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
+	_bloco(Vector3(18.9, 0.6, -7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
+	_bloco(Vector3(18.9, 0.6, 7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
+	_bloco(Vector3(-10.0, 0.6, 12.0), Vector3(3.0, 1.2, 2.0), TIPO_CAIXA)
+	_bloco(Vector3(10.0, 0.6, -12.0), Vector3(3.0, 1.2, 2.0), TIPO_CAIXA)
+	# coberturas reais, com colisão do tamanho do modelo
+	_prop(MODELO_BARREIRA, Vector3(-22.0 * s, 0.0, -18.0 * s), 0.0, TAMANHO_BARREIRA, CENTRO_BARREIRA)
+	_prop(MODELO_BARREIRA, Vector3(22.0 * s, 0.0, 18.0 * s), PI * 0.5, TAMANHO_BARREIRA, CENTRO_BARREIRA)
+	_prop(MODELO_CAIXA_MILITAR, Vector3(-26.0, 0.0, 12.6), 0.0, TAMANHO_CAIXA_MILITAR, CENTRO_CAIXA_MILITAR)
+	_prop(MODELO_CAIXA_MILITAR, Vector3(14.0, 0.0, 4.5), PI * 0.5, TAMANHO_CAIXA_MILITAR, CENTRO_CAIXA_MILITAR)
 
 
-func _objeto(nome: String, pos: Vector3, giro: float) -> void:
-	var cfg: Dictionary = OBJETOS[nome]
-	_prop(String(cfg["cena"]), pos, giro, cfg["tamanho"], cfg["centro"])
-
-
-## Parede de a até b (em x, z), de altura fixa, com vãos. Cada vão é Vector4(início, fim, peitoril, topo), em metros
-## ao longo da parede. Peitoril 0 é porta (vão até o chão). Se o topo for menor que a altura, sobra uma verga em cima.
-func _parede(a: Vector2, b: Vector2, altura: float, espessura: float, tipo: String, vaos: Array = []) -> void:
-	var d := b - a
-	var comprimento := d.length()
-	var direcao := d / comprimento
-	var giro := atan2(-direcao.y, direcao.x)
-	var ordenados := vaos.duplicate()
-	ordenados.sort_custom(func(p, q): return p.x < q.x)
-	var t := 0.0
-	for v in ordenados:
-		_trecho(a, direcao, giro, t, v.x, 0.0, altura, espessura, tipo)
-		if v.z > 0.0:
-			_trecho(a, direcao, giro, v.x, v.y, 0.0, v.z, espessura, tipo)
-		if v.w < altura:
-			_trecho(a, direcao, giro, v.x, v.y, v.w, altura, espessura, tipo)
-		t = v.y
-	_trecho(a, direcao, giro, t, comprimento, 0.0, altura, espessura, tipo)
-
-
-func _trecho(a: Vector2, direcao: Vector2, giro: float, t0: float, t1: float, y0: float, y1: float, espessura: float, tipo: String) -> void:
-	if t1 - t0 <= 0.001 or y1 - y0 <= 0.001:
-		return
-	var meio := a + direcao * ((t0 + t1) * 0.5)
-	_caixa(Vector3(meio.x, (y0 + y1) * 0.5, meio.y), Vector3(t1 - t0, y1 - y0, espessura), giro, tipo)
+func _bloco(pos: Vector3, tamanho: Vector3, tipo: String) -> StaticBody3D:
+	return _caixa(pos, tamanho, 0.0, tipo)
 
 
 ## Uma caixa de colisão com a malha do material do tipo, no lugar e com o giro dados.
@@ -260,10 +247,6 @@ func _caixa(pos: Vector3, tamanho: Vector3, giro: float, tipo: String) -> Static
 	bloco.add_child(mi)
 	regiao.add_child(bloco)
 	return bloco
-
-
-func _bloco(pos: Vector3, tamanho: Vector3, tipo: String) -> StaticBody3D:
-	return _caixa(pos, tamanho, 0.0, tipo)
 
 
 ## Uma laje fina de piso com a superfície marcada: o passo do jogador lê esse nome para escolher o som.

@@ -43,8 +43,6 @@ const PERFIS := {
 	"aberto": {"sala": 0.05, "amortecimento": 0.9, "wet": 0.02, "predelay_ms": 0.0},
 	"casa_pequena": {"sala": 0.35, "amortecimento": 0.5, "wet": 0.22, "predelay_ms": 4.0},
 	"casa_grande": {"sala": 0.6, "amortecimento": 0.45, "wet": 0.3, "predelay_ms": 8.0},
-	"galpao": {"sala": 0.8, "amortecimento": 0.35, "wet": 0.35, "predelay_ms": 12.0},
-	"galpao_aberto": {"sala": 0.6, "amortecimento": 0.6, "wet": 0.12, "predelay_ms": 6.0},
 	"concreto": {"sala": 0.55, "amortecimento": 0.15, "wet": 0.38, "predelay_ms": 8.0},
 	"corredor": {"sala": 0.4, "amortecimento": 0.3, "wet": 0.3, "predelay_ms": 10.0},
 	"tunel": {"sala": 0.92, "amortecimento": 0.1, "wet": 0.5, "predelay_ms": 25.0},
@@ -329,8 +327,6 @@ func _ganho_direcao(v: Dictionary) -> float:
 
 func _zonas_do_mapa() -> Array:
 	return [
-		{"area": Mapa.TETO_ARMAZEM, "perfil": "galpao"},
-		{"area": Mapa.ARMAZEM, "perfil": "galpao_aberto"},
 		{"area": Mapa.CASA, "perfil": "casa_pequena"},
 	]
 

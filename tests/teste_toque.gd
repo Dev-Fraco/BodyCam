@@ -41,12 +41,16 @@ func _arrasta(indice: int, pos: Vector2, rel: Vector2) -> void:
 
 
 ## Aperta e solta um botão (ou um item do menu) com um dedo.
+## Um toque de botão: os eventos de entrada são entregues no quadro de processamento, por isso a espera é por esse quadro
+## (no quadro de física, com a cena pesada, dois quadros de física podem passar antes da entrega).
 func _toca_botao(toque, indice: int, acao: StringName) -> void:
 	var pos: Vector2 = toque.posicao_do_botao(acao)
 	_toca(indice, pos, true)
-	await _quadros(2)
+	for i in 3:
+		await process_frame
 	_toca(indice, pos, false)
-	await _quadros(2)
+	for i in 3:
+		await process_frame
 
 
 func _initialize() -> void:
