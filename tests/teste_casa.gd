@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste (headless) da casa modular e do campo: os cômodos têm portas abertas, cada janela é uma vidraça que quebra com
-## tiro (a bala atravessa e segue), os cômodos se ligam pelo navmesh, a recarga tem progresso e o campo tem grama e arbustos.
+## tiro (a bala atravessa e segue), os cômodos se ligam pelo navmesh, a recarga tem progresso e o campo tem arbustos.
 
 var _falhas := 0
 
@@ -118,17 +118,13 @@ func _run() -> void:
 		str(arma.progresso_recarga(2.1)))
 	_check("no fim da recarga, o progresso é 1", is_equal_approx(arma.progresso_recarga(1.0 + 2.2), 1.0))
 
-	# o chão: grama por todo o terreno (fora da casa) e arbustos espalhados
-	var laminas := 0
+	# o campo: arbustos espalhados pelo terreno
 	var arbustos := 0
 	for no in mapa.get_children():
-		if no is Grama:
-			laminas += (no as Grama).quantidade()
 		if no is Vegetacao:
 			for mmi in no.get_children():
 				if mmi is MultiMeshInstance3D:
 					arbustos += (mmi as MultiMeshInstance3D).multimesh.instance_count
-	_check("o campo tem grama por todo o terreno (mais de 6 mil laminas)", laminas > 6000, str(laminas))
 	_check("há arbustos espalhados pelo campo (mais de 30)", arbustos > 30, str(arbustos))
 
 	print("")

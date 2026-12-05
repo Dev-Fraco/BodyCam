@@ -54,7 +54,7 @@ Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão ante
 
 - **Casa de um andar no centro (16 × 14 m):** seis cômodos (sala, cozinha, banheiro, quarto, escritório e um corredor no meio), montados com o kit modular Interior Kit v1 (paredes, portas, janelas e mobília). Todas as portas ficam abertas, encostadas na parede; a folha tem colisão própria na camada 4 (`Balistica.CAMADA_PORTA`), que bloqueia o passo e a bala mas não entra no navmesh. As vidraças quebram com tiro. A planta é a tabela `LINHAS` em `scripts/casa_modular.gd`. A casa tem escala real (1:1); o que encolhe é o campo.
 - **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
-- **Chão vivo:** grama cobre o campo inteiro, fora da casa e das zonas de piso (cerca de 8 mil lâminas, em `scripts/grama.gd`), e 35 arbustos de Poly Haven espalhados por cima (`scripts/vegetacao.gd`). Não há árvores.
+- **Vegetação:** 35 arbustos de Poly Haven (CC0) espalhados pelo campo (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
 - **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
 - **Nascimentos:** azul a oeste, laranja a leste. Alguns pontos de patrulha ficam dentro da casa (sala, cozinha, quarto e corredor); o teste confere que o navmesh liga o corredor a todos os cômodos.
 
@@ -82,7 +82,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda doze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, cruz, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e vegetação). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda doze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, cruz, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -137,7 +137,7 @@ Tudo abaixo é **CC0** (domínio público).
 | passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
 | estalo, corpo e cauda dos disparos (derivados dos dois tiros de cada arma, por filtros, com `tools/gerar_camadas_tiros.py`) | os tiros acima | camadas dos disparos (`assets/sons/tiros/camadas/`) |
 
-A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/grama.gd`, `shaders/grama.gdshader`). Os arbustos (`scripts/vegetacao.gd`) também são MultiMesh, um por modelo.
+Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 
 ## Ainda falta
 
@@ -159,7 +159,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem. A arma tem animação de recarga só no AK-47 (a do modelo); a Glock segue com a animação feita por código.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, os arbustos, a casa, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, a casa, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
 - **Mira no peito:** a Glock usa `POSICAO_MIRA` e o AK-47 tem a sua (`mira` em `MODELOS_ARMA`, calculada pela geometria do modelo); os dois usam o mesmo zoom (`FOV_MIRA`). A mira e a boca do cano do AK-47 (`ponta`, de onde saem o clarão e a bala) ainda precisam ser conferidas em jogo: a captura de tela não bateu exatamente com a previsão da geometria.
 - **Ícone do app:** usa o padrão do Godot.
 
@@ -174,7 +174,6 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/casa_modular.gd`: a casa. `LINHAS` é a planta, com um símbolo por módulo (S parede, J janela, D porta aberta, E porta que abre para o outro lado) e `MOVEIS` é a mobília. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m e célula vertical de 0,1 m: com a grade padrão de 0,25 m, o lintel das portas fechava a passagem.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
-- `scripts/grama.gd` e `shaders/grama.gdshader`: o campo de grama e o vento.
 - `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe).
 - `scripts/toque.gd`: o joystick, o arrasto para olhar e os botões do celular. Posição e tamanho vêm do `LayoutHud`.
 - `scripts/layout_hud.gd`: o layout do HUD no celular. Cada bloco e botão tem âncora (esquerda, meio ou direita; topo, meio ou base), deslocamento e escala, e é salvo em `user://layout_hud.cfg`. `PADRAO` é o layout de fábrica.

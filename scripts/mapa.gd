@@ -1,7 +1,7 @@
 class_name Mapa
 extends Node3D
 ## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, uma casa de um andar com
-## seis cômodos no centro (CasaModular: kit modular CC0, portas abertas, janelas que quebram), grama, arbustos, paredes,
+## seis cômodos no centro (CasaModular: kit modular CC0, portas abertas, janelas que quebram), arbustos, paredes,
 ## caixas e coberturas.
 ## Terreno, casa, paredes e caixas têm colisão e entram na malha de navegação dos bots. Os nascimentos ficam nas pontas:
 ## azul a oeste, laranja a leste. Há duas zonas de piso com superfície diferente (grama e cascalho): o passo do jogador
@@ -111,21 +111,7 @@ func construir() -> void:
 	_divisorias()
 	_casa()
 	_quintal()
-	# grama: a zona de grama (mais densa) e o resto do campo, fora da casa e das zonas de piso (instancing: um campo por
-	# chamada de desenho), com arbustos por cima
-	var zona := Grama.new()
-	zona.area = ZONA_GRAMA.size
-	zona.position = Vector3(ZONA_GRAMA.get_center().x, 0.02, ZONA_GRAMA.get_center().y)
-	zona.altura = Callable(self, "altura_do_terreno")
-	add_child(zona)
-	var campo := Grama.new()
-	campo.area = Vector2(LIMITE_X * 2.0, LIMITE_Z * 2.0)
-	campo.densidade = 4.0
-	campo.semente = 11
-	campo.altura = Callable(self, "altura_do_terreno")
-	var fora: Array[Rect2] = [Rect2(-8.6, -7.6, 17.2, 15.2), ZONA_GRAMA, ZONA_CASCALHO]
-	campo.excluir = fora
-	add_child(campo)
+	# arbustos espalhados pelo campo
 	var arbustos := Vegetacao.new()
 	add_child(arbustos)
 	arbustos.construir(self)

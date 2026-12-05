@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); o campo de grama (instancing); as
+## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); as
 ## lajes de superfície e o cenário (casa, armazém e quintal) com a malha de navegação; o balanço da câmera (passo
 ## tático, andar e correr); o modelo da arma na mão e o olho de peixe.
 
@@ -80,27 +80,6 @@ func _testa_sons() -> void:
 		and cascalho[0] is AudioStreamOggVorbis)
 
 
-func _testa_grama() -> void:
-	var g := Grama.new()
-	g.area = Vector2(14.0, 14.0)
-	g.densidade = 9.0
-	root.add_child(g)
-	await process_frame
-	_check("grama: 9 lâminas por metro quadrado (1764 em 14×14 m)", g.quantidade() == 1764, str(g.quantidade()))
-	var mmi: MultiMeshInstance3D = g.get_child(0)
-	_check("a grama é uma malha instanciada (MultiMesh)", mmi.multimesh.instance_count == 1764 and mmi.multimesh.mesh is ArrayMesh)
-	_check("a grama usa o shader de vento", mmi.material_override is ShaderMaterial and mmi.material_override.shader.resource_path == "res://shaders/grama.gdshader")
-	var dentro := true
-	for i in mmi.multimesh.instance_count:
-		var o: Vector3 = mmi.multimesh.get_instance_transform(i).origin
-		if absf(o.x) > 7.0 or absf(o.z) > 7.0:
-			dentro = false
-			break
-	_check("todas as lâminas ficam dentro da área", dentro)
-	_check("o shader de grama tem vento e rajada", _tem_uniforme(load("res://shaders/grama.gdshader"), "vento") and _tem_uniforme(load("res://shaders/grama.gdshader"), "rajada"))
-	g.queue_free()
-
-
 func _testa_mapa(p) -> void:
 	var zonas := {}
 	var marcadas := 0
@@ -113,11 +92,6 @@ func _testa_mapa(p) -> void:
 	var cascalho := Vector3(Mapa.ZONA_CASCALHO.get_center().x, 0.01, Mapa.ZONA_CASCALHO.get_center().y)
 	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(grama) < 0.05)
 	_check("a laje de cascalho fica no nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(cascalho) < 0.05)
-	var campos := 0
-	for c in p.mapa.get_children():
-		if c is Grama:
-			campos += 1
-	_check("há campos de grama no mapa (a zona e o campo inteiro)", campos >= 2, str(campos))
 
 
 ## Cenário completo: a casa de dois andares e o quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
@@ -282,7 +256,6 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_testa_sons()
-	await _testa_grama()
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	root.add_child(p)
