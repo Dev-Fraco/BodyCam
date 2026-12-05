@@ -4,6 +4,8 @@ extends CharacterBody3D
 ## Use configurar() antes de add_child(): a cor do corpo depende do time.
 
 signal morreu(quem: Combatente, causa: Combatente, arma_nome: String, na_cabeca: bool)
+## Um tiro saiu desta arma. O evento (ver Acustica.novo_evento) é tocado pelo som dos disparos.
+signal disparou(evento: Dictionary)
 
 const VIDA_MAXIMA := 100.0
 const MULTIPLICADOR_CABECA := 4.0

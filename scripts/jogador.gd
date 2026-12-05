@@ -57,7 +57,6 @@ var _recuo_visual := 0.0
 var _arma_visual: Node3D
 var _modelo_id: StringName = &""
 var _luz_cano: OmniLight3D
-var _som_tiro: AudioStreamPlayer3D
 var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
 ## Mira livre (rad): quanto a cruz está deslocada do centro da câmera. Ela absorve o primeiro pedaço do giro.
@@ -85,8 +84,6 @@ func _ready() -> void:
 	_luz_cano.omni_range = 4.0
 	_luz_cano.light_energy = 0.0
 	_arma_visual.add_child(_luz_cano)
-	_som_tiro = AudioStreamPlayer3D.new()
-	camera.add_child(_som_tiro)
 	_som_mecanico = AudioStreamPlayer.new()
 	add_child(_som_mecanico)
 	_som_passo = AudioStreamPlayer.new()
@@ -215,7 +212,7 @@ func disparar() -> void:
 	_tremor = minf(1.0, _tremor + 0.6)
 	_recuo_visual = 1.0
 	_luz_cano_t = 0.05
-	_tocar(_som_tiro, Sons.tiro_ak47() if arma.id == &"ak47" else Sons.tiro_9mm())
+	disparou.emit(Acustica.novo_evento(get_instance_id(), origem, direcao, arma.id, true))
 	var r: Dictionary = Balistica.atirar(self, origem, direcao)
 	var alvo: Variant = r["alvo"]
 	if alvo is Combatente:

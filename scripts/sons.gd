@@ -17,6 +17,36 @@ const PASSOS := {
 ## arquivos repete os seus.
 const PASSO_VARIANTES := 6
 
+## Camadas de cada disparo, por arma. Cada camada tem uma lista de gravações (takes): o Acustica sorteia uma a cada tiro,
+## evitando repetir a última. "explosao" é a gravação inteira; "crack", "corpo" e "cauda" são geradas por
+## tools/gerar_camadas_tiros.py a partir das mesmas gravações. "ganho_db" é o nível da camada em relação à gravação.
+## "potencia" é o peso da arma na saturação do microfone e na prioridade das vozes; "alcance" é a distância máxima
+## em que o tiro ainda é tocado (acima disso o som é cortado).
+const CAMADAS_TIRO := {
+	&"glock": {
+		"potencia": 0.8,
+		"alcance": 160.0,
+		"camadas": {
+			"explosao": {"arquivos": ["tiros/tiro_9mm.ogg", "tiros/tiro_9mm_perto.ogg"], "ganho_db": -4.0},
+			"crack": {"arquivos": ["tiros/camadas/glock_a_crack.ogg", "tiros/camadas/glock_b_crack.ogg"], "ganho_db": -3.0},
+			"corpo": {"arquivos": ["tiros/camadas/glock_a_corpo.ogg", "tiros/camadas/glock_b_corpo.ogg"], "ganho_db": -2.0},
+			"cauda": {"arquivos": ["tiros/camadas/glock_a_cauda.ogg", "tiros/camadas/glock_b_cauda.ogg"], "ganho_db": -9.0},
+		},
+	},
+	&"ak47": {
+		"potencia": 1.0,
+		"alcance": 220.0,
+		"camadas": {
+			"explosao": {"arquivos": ["tiros/tiro_ak47.ogg", "tiros/tiro_ak47_perto.ogg"], "ganho_db": -4.0},
+			"crack": {"arquivos": ["tiros/camadas/ak47_a_crack.ogg", "tiros/camadas/ak47_b_crack.ogg"], "ganho_db": -3.0},
+			"corpo": {"arquivos": ["tiros/camadas/ak47_a_corpo.ogg", "tiros/camadas/ak47_b_corpo.ogg"], "ganho_db": -2.0},
+			"cauda": {"arquivos": ["tiros/camadas/ak47_a_cauda.ogg", "tiros/camadas/ak47_b_cauda.ogg"], "ganho_db": -9.0},
+		},
+	},
+}
+## Ordem em que as camadas são tocadas (todas no mesmo instante: o estalo já vem alinhado nas gravações).
+const ORDEM_CAMADAS := ["explosao", "crack", "corpo", "cauda"]
+
 static var _cache := {}
 
 
@@ -76,10 +106,27 @@ static func passo(superficie: String, variante: int) -> AudioStream:
 	return _carregar(String(lista[variante % lista.size()]))
 
 
+## Tabela de camadas de uma arma (a Glock se a arma não estiver na tabela, para nunca faltar som).
+static func camadas_do_tiro(arma: StringName) -> Dictionary:
+	return CAMADAS_TIRO.get(arma, CAMADAS_TIRO[&"glock"])
+
+
+## Uma gravação de uma camada de tiro. "variante" é o índice do take.
+static func arquivo_camada(arma: StringName, camada: String, variante: int) -> AudioStream:
+	var c: Dictionary = camadas_do_tiro(arma)["camadas"][camada]
+	var lista: Array = c["arquivos"]
+	return _carregar(String(lista[variante % lista.size()]))
+
+
 ## Carrega os sons antes de o jogo precisar: o primeiro tiro e o primeiro passo não travam o quadro.
 static func preparar() -> void:
 	tiro_9mm()
 	tiro_ak47()
+	for arma in CAMADAS_TIRO:
+		for camada in ORDEM_CAMADAS:
+			var n: int = CAMADAS_TIRO[arma]["camadas"][camada]["arquivos"].size()
+			for v in n:
+				arquivo_camada(arma, camada, v)
 	recarga_pistola()
 	recarga_fuzil()
 	ferrolho()

@@ -6,6 +6,7 @@ var mapa: Mapa
 var partida: Partida
 var jogador: Jogador
 var bodycam: BodycamVisual
+var acustica: Acustica
 var toque: ControlesToque
 var bots: Array[Bot] = []
 
@@ -24,6 +25,11 @@ func _ready() -> void:
 	jogador.configurar("Você", 0)
 	add_child(jogador)
 	partida.adicionar(jogador)
+	# o som dos disparos: a câmera do jogador é quem ouve; cada tiro (do jogador ou dos bots) chega como evento
+	acustica = Acustica.new()
+	add_child(acustica)
+	acustica.definir_ouvinte(jogador.camera)
+	jogador.disparou.connect(acustica.tocar_disparo)
 	for i in 4:
 		_criar_bot("Azul %d" % (i + 2), 0, i)
 	for i in 5:
@@ -91,6 +97,7 @@ func _criar_bot(nome_bot: String, time: int, indice: int) -> void:
 	b.configurar_personalidade(0.35 + 0.1 * float(indice % 5), 0.3 + 0.1 * float(indice % 4))
 	b.pontos_patrulha = mapa.pontos_patrulha
 	add_child(b)
+	b.disparou.connect(acustica.tocar_disparo)
 	partida.adicionar(b)
 	bots.append(b)
 

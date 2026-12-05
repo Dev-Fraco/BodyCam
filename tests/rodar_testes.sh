@@ -17,6 +17,7 @@ TESTES=(
 	teste_toque
 	teste_realismo
 	teste_mira
+	teste_acustica
 )
 
 FALHAS=0

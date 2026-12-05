@@ -37,6 +37,11 @@ const MATERIAIS := {
 ## Zonas de piso em metros (x, z): a grama é o canto sudoeste do quintal; o cascalho, o leste.
 const ZONA_GRAMA := Rect2(-58.0, 18.0, 16.0, 16.0)
 const ZONA_CASCALHO := Rect2(40.0, 14.0, 16.0, 12.0)
+## Áreas fechadas do cenário (em x e z): a casa, o armazém inteiro e a parte do armazém com teto (oeste). Quem precisa
+## saber se um ponto está dentro de uma delas (o som, por exemplo) usa estas constantes.
+const CASA := Rect2(-48.0, -34.0, 28.0, 22.0)
+const ARMAZEM := Rect2(8.0, -38.0, 38.0, 28.0)
+const TETO_ARMAZEM := Rect2(8.0, -38.0, 28.0, 28.0)
 ## Objetos reais do Poly Haven (CC0). "tamanho" e "centro" vêm da medição do modelo em escala 1:1, no eixo do Godot
 ## (Y para cima). A colisão de cada objeto fica no mesmo lugar do modelo.
 const OBJETOS := {
@@ -118,10 +123,10 @@ func _perimetro() -> void:
 ## Casa de quatro cômodos: sala e quarto a oeste, cozinha e banheiro a leste. Entrada pela face leste (cozinha).
 ## Janelas quebradas (vãos altos), portas de 2 m entre os cômodos.
 func _casa() -> void:
-	var x0 := -48.0
-	var x1 := -20.0
-	var z0 := -34.0
-	var z1 := -12.0
+	var x0 := CASA.position.x
+	var x1 := CASA.end.x
+	var z0 := CASA.position.y
+	var z1 := CASA.end.y
 	# fachada de tijolo
 	_parede(Vector2(x0, z0), Vector2(x1, z0), ALTURA_PAREDE, ESPESSURA_CASA, TIPO_PAREDE,
 		[Vector4(4.0, 7.0, 1.0, 2.0), Vector4(16.0, 19.0, 1.0, 2.0)])
@@ -152,10 +157,10 @@ func _casa() -> void:
 ## Armazém abandonado: um salão de 38 × 28 m com teto parcial (o resto está aberto), entrada larga a oeste, portas de
 ## enrolar fechadas ao sul e um escritório a nordeste. Colunas, contêineres, estantes e caixas no piso.
 func _armazem() -> void:
-	var x0 := 8.0
-	var x1 := 46.0
-	var z0 := -38.0
-	var z1 := -10.0
+	var x0 := ARMAZEM.position.x
+	var x1 := ARMAZEM.end.x
+	var z0 := ARMAZEM.position.y
+	var z1 := ARMAZEM.end.y
 	_parede(Vector2(x0, z0), Vector2(x1, z0), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO,
 		[Vector4(12.0, 14.0, 2.5, 4.0), Vector4(24.0, 26.0, 2.5, 4.0), Vector4(34.0, 36.0, 2.5, 4.0)])
 	_parede(Vector2(x1, z0), Vector2(x1, z1), ALTURA_ARMAZEM, ESPESSURA, TIPO_BLOCO)

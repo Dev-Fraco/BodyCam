@@ -45,13 +45,31 @@ Um quintal de 120 × 80 m, com muro em volta, e três áreas:
 - **Pisos:** grama no canto sudoeste e cascalho a leste; o passo muda de som em cada uma.
 - **Nascimentos:** azul a oeste, laranja a leste. Os pontos de patrulha dos bots ficam dentro da casa, do armazém e do quintal, e o teste confere que todos são alcançáveis a partir do nascimento azul.
 
+## Som dos disparos
+
+Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). Cada tiro, do jogador ou de um bot, sai como um evento (`Acustica.novo_evento`) e vira camadas, tocadas em vozes reutilizadas:
+
+- **Camadas:** explosão (a própria gravação do tiro), estalo (o transiente), corpo (o grave) e cauda (o eco). As três últimas são geradas pelo `tools/gerar_camadas_tiros.py` a partir das gravações da arma, em `assets/sons/tiros/camadas/`. Para gerar de novo: `python3 tools/gerar_camadas_tiros.py` (precisa de numpy e ffmpeg).
+- **Distância:** até 20 m o volume segue 1/d. De 20 a 100 m cai mais 12 dB, em curva suave. O passa-baixa abre até 20 m e fecha até 1,2 kHz aos 100 m; os graves somem entre 20 e 50 m.
+- **Direção e panorâmica:** a panorâmica vem do `AudioStreamPlayer3D`. Volume e filtros são calculados aqui, porque o cone de emissão do Godot não atenua com a atenuação desligada. O tiro cai até 10 dB quando o ouvinte está atrás da arma (fora de 60° da direção do tiro).
+- **Oclusão:** cada parede entre a arma e a câmera (até duas) baixa 7 dB e abafa os agudos.
+- **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto, casa pequena, galpão com teto e galpão aberto. Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
+- **Saturação do microfone:** um tiro a menos de 5 m satura um compressor e uma distorção. O efeito cai a 37% em 0,45 s e some em cerca de 2 s. Nunca fica permanente.
+- **Vozes:** 24 no computador, 10 no Android (qualidade "baixa"). Quando faltam vozes, um tiro mais forte e mais perto toma a voz de um som menos importante. Tiro além do alcance da arma ou abaixo de −60 dB não toca.
+- **Variações:** duas gravações por camada, sem repetir a última; ±2% de tom e ±1 dB por camada.
+- **Multiplayer (só desenho, sem rede):** o id do tiro impede tocar o mesmo tiro duas vezes. Em rede, só o evento viajaria, e cada cliente tocaria o som com as gravações locais. Nenhum arquivo de áudio é transmitido.
+- **Ajustes:** `AJUSTES_PADRAO` em `scripts/acustica.gd` (ganho, distância de referência, piso audível, graves, saturação, reverberação, oclusão, panorâmica, direção). Por arma, `CAMADAS_TIRO` em `scripts/sons.gd` (potência, alcance e ganho de cada camada).
+- **Debug:** F3 mostra as vozes, a distância, o volume, os cortes, o perfil, as paredes e a saturação do último tiro.
+
+**Medido** por `tests/teste_acustica.gd`, que grava a mistura do próprio Godot (três rodadas completas no computador de desenvolvimento): de 5 m para 20 m o tiro caiu 12,6 dB (previsto 12,0); a cauda no galpão com teto ficou 15,3 a 17,0 dB acima do pátio aberto; a diferença entre quem está na frente e atrás da arma foi de 8,8 a 10,1 dB; uma parede no meio deu 5,6 a 7,8 dB; a panorâmica chegou a 6,4 dB entre os ouvidos. Custo de atualizar as vozes: 107 µs por quadro com 24 vozes (uma medição). No celular nada disso foi medido.
+
 ## Testes
 
 ```
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda oito testes headless (armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque e o realismo: sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), e a mira (mira livre, laser, cruz no HUD, lente e ambiente). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda nove testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (mira livre, laser, cruz no HUD, lente e ambiente) e o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -92,6 +110,7 @@ Tudo abaixo é **CC0** (domínio público).
 | tiro de AK-47 | The Free Firearm Sound Library, OpenGameArt | tiro do AK-47 |
 | carregador de pistola, carregador de fuzil, ferrolho (cock de espingarda) | pacotes de recarga, OpenGameArt | recargas e ciclo do AK |
 | passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
+| estalo, corpo e cauda dos disparos (derivados dos dois tiros de cada arma, por filtros, com `tools/gerar_camadas_tiros.py`) | os tiros acima | camadas dos disparos (`assets/sons/tiros/camadas/`) |
 
 A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/grama.gd`, `shaders/grama.gdshader`).
 
@@ -103,9 +122,12 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **AK-47 sem textura:** o modelo tem cor única.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
 - **Casa e armazém:** montados com blocos e objetos reais; não são modelos de prédio.
-- **Multiplayer.**
+- **Multiplayer.** Não há código de rede. O som dos disparos já está pensado para ele (ver *Som dos disparos*): o que viajaria pela rede é o evento do tiro, nunca o áudio.
+- **Armas do pedido de áudio:** o pedido citava M4, SCAR, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que só tem Glock e AK-47. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
+- **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
+- **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem e de arma.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama e o balanço não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, o balanço e o som dos disparos não foram avaliados num celular.
 - **Mira no peito:** a Glock e o AK-47 usam a mesma posição e o mesmo zoom (`POSICAO_MIRA`, `FOV_MIRA`), sem calibração por arma.
 - **Ícone do app:** usa o padrão do Godot.
 
@@ -116,7 +138,8 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/bot.gd`: visão, reação e tiro dos bots.
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento e ponta do cano); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`) e o laser (`_atualizar_laser()`).
 - `scripts/mapa.gd`: o cenário. `_casa()`, `_armazem()` e `_quintal()` montam cada área; `OBJETOS` tem os modelos com a colisão medida; `ZONA_GRAMA` e `ZONA_CASCALHO` marcam os pisos; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
-- `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`).
+- `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) e as camadas de cada tiro (`CAMADAS_TIRO`).
+- `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
 - `scripts/grama.gd` e `shaders/grama.gdshader`: o campo de grama e o vento.
 - `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe).
 - `scripts/toque.gd`: o joystick, o arrasto para olhar e os botões do celular (posição e tamanho).
