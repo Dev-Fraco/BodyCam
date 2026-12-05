@@ -64,7 +64,7 @@ func _run() -> void:
 	toque.ativo = true  # o teste roda no desktop: liga o toque à mão
 	await _quadros(2)
 	var jogador = p.jogador
-	jogador.dinheiro = 2000
+	jogador.dinheiro = 3000
 
 	var tela: Vector2 = root.get_visible_rect().size
 	var todos_cabem := true
@@ -78,7 +78,7 @@ func _run() -> void:
 	await _toca_botao(toque, 0, &"comprar")
 	_check("botão COMPRA abre o menu", p.bodycam.menu_aberto())
 	await _toca_botao(toque, 1, &"compra_1")
-	_check("toque no item 1 compra a SMG", jogador.arma.id == &"smg" and jogador.dinheiro == 750,
+	_check("toque no item 1 compra o AK-47", jogador.arma.id == &"ak47" and jogador.dinheiro == 300,
 		"%s, $%d" % [jogador.arma.id, jogador.dinheiro])
 	await _toca_botao(toque, 0, &"comprar")
 	_check("botão COMPRA fecha o menu", not p.bodycam.menu_aberto())

@@ -1,6 +1,7 @@
 extends SceneTree
-## Teste (headless) do realismo: sons de tiro, recarga e passo; o campo de grama (instancing); as lajes de superfície
-## do mapa; o balanço da câmera (passo tático, andar e correr); o modelo da arma na mão e o olho de peixe.
+## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); o campo de grama (instancing); as
+## lajes de superfície e o cenário (casa, armazém e quintal) com a malha de navegação; o balanço da câmera (passo
+## tático, andar e correr); o modelo da arma na mão e o olho de peixe.
 
 var _falhas := 0
 
@@ -40,14 +41,6 @@ func _balanco(j, velocidade: float, segundos: float) -> float:
 	return alto - baixo
 
 
-func _pico(s: AudioStreamWAV) -> int:
-	var dados: PackedByteArray = s.data
-	var pico := 0
-	for i in range(0, dados.size(), 2):
-		pico = maxi(pico, absi(dados.decode_s16(i)))
-	return pico
-
-
 func _conta_malhas(no: Node) -> int:
 	var n := 1 if no is MeshInstance3D else 0
 	for c in no.get_children():
@@ -63,24 +56,28 @@ func _tem_uniforme(sh: Shader, nome: String) -> bool:
 
 
 func _testa_sons() -> void:
-	var nomes := ["tiro 9mm", "tiro de fuzil", "recarga de carregador", "recarga de ferrolho"]
-	var sons: Array = [Sons.tiro_9mm(), Sons.tiro_rifle(), Sons.recarga_carregador(), Sons.recarga_ferrolho()]
+	var nomes := ["tiro 9 mm", "tiro de AK-47", "recarga de pistola", "recarga de fuzil", "ferrolho"]
+	var sons: Array = [Sons.tiro_9mm(), Sons.tiro_ak47(), Sons.recarga_pistola(), Sons.recarga_fuzil(), Sons.ferrolho()]
 	for i in sons.size():
-		var s: AudioStreamWAV = sons[i]
-		_check("%s é 16 bits, mono, 44,1 kHz" % nomes[i], s.format == AudioStreamWAV.FORMAT_16_BITS and s.mix_rate == 44100 and not s.stereo)
-		_check("%s tem volume de sobra" % nomes[i], _pico(s) > 15000, str(_pico(s)))
-		_check("%s dura mais de 0,1 s" % nomes[i], s.data.size() > 2 * 4410, str(s.data.size()))
-	_check("o tiro de fuzil soa diferente do 9mm", sons[0].data != sons[1].data)
-	_check("a recarga de carregador soa diferente da de ferrolho", sons[2].data != sons[3].data)
+		var s: AudioStream = sons[i]
+		_check("%s é um OGG (gravação)" % nomes[i], s is AudioStreamOggVorbis)
+		_check("%s dura entre 0,3 e 3 s" % nomes[i], s.get_length() > 0.3 and s.get_length() < 3.0, "%.2f s" % s.get_length())
+	_check("o tiro de 9 mm e o do AK-47 são gravações diferentes", sons[0] != sons[1])
+	_check("a recarga de pistola e a de fuzil são diferentes", sons[2] != sons[3])
 
 	var concreto: Array = []
+	var grama: Array = []
 	var cascalho: Array = []
 	for v in Sons.PASSO_VARIANTES:
-		concreto.append(Sons.passo("concreto", v).data)
-		cascalho.append(Sons.passo("cascalho", v).data)
-	_check("o passo tem 3 variantes por piso", Sons.PASSO_VARIANTES == 3)
-	_check("as variantes de passo em concreto não são iguais", concreto[0] != concreto[1] and concreto[1] != concreto[2])
-	_check("passo em cascalho soa diferente do concreto", cascalho[0] != concreto[0] and cascalho[1] != concreto[1])
+		concreto.append(Sons.passo("concreto", v))
+		grama.append(Sons.passo("grama", v))
+		cascalho.append(Sons.passo("cascalho", v))
+	_check("o passo tem 6 variantes (3 de cada pé no concreto)", Sons.PASSO_VARIANTES == 6)
+	_check("no concreto, pé esquerdo e direito têm arquivos diferentes", concreto[0] != concreto[1] and concreto[1] != concreto[2])
+	_check("passo na grama soa diferente do concreto", grama[0] != concreto[0])
+	_check("passo no cascalho soa diferente do concreto e da grama", cascalho[0] != concreto[0] and cascalho[0] != grama[0])
+	_check("todos os passos são OGG", concreto[0] is AudioStreamOggVorbis and grama[0] is AudioStreamOggVorbis
+		and cascalho[0] is AudioStreamOggVorbis)
 
 
 func _testa_grama() -> void:
@@ -112,8 +109,8 @@ func _testa_mapa(p) -> void:
 			marcadas += 1
 			zonas[String(no.get_meta("superficie"))] = no.global_position
 	_check("o mapa tem exatamente duas lajes de superfície", marcadas == 2, str(marcadas))
-	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(Vector3(-25.0, 0.01, 15.0)) < 0.05)
-	_check("a laje de cascalho fica no canto nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(Vector3(25.0, 0.01, -18.0)) < 0.05)
+	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(Vector3(-50.0, 0.01, 26.0)) < 0.05)
+	_check("a laje de cascalho fica no leste", zonas.has("cascalho") and zonas["cascalho"].distance_to(Vector3(48.0, 0.01, 20.0)) < 0.05)
 	var campos := 0
 	for c in p.mapa.get_children():
 		if c is Grama:
@@ -121,22 +118,81 @@ func _testa_mapa(p) -> void:
 	_check("há um campo de grama no mapa", campos == 1, str(campos))
 
 
+## Cenário completo: casa, armazém e quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
+## navegação e são alcançáveis a partir do lado azul.
+func _testa_cenario(p) -> void:
+	var mapa: Mapa = p.mapa
+	var regiao: NavigationRegion3D = mapa.regiao
+	var casa := Rect2(-48.0, -34.0, 28.0, 22.0)
+	var armazem := Rect2(8.0, -38.0, 38.0, 28.0)
+	var na_casa := 0
+	var na_armazem := 0
+	var teto_casa := false
+	var teto_armazem := false
+	var com_modelo := 0
+	for no in regiao.get_children():
+		if not (no is StaticBody3D):
+			continue
+		var pos: Vector3 = no.global_position
+		var xz := Vector2(pos.x, pos.z)
+		if casa.has_point(xz):
+			na_casa += 1
+			teto_casa = teto_casa or pos.y > 2.9
+		if armazem.has_point(xz):
+			na_armazem += 1
+			teto_armazem = teto_armazem or pos.y > 5.5
+		for f in no.get_children():
+			if not (f is CollisionShape3D or f is MeshInstance3D):
+				com_modelo += 1
+				break
+	_check("a casa tem paredes e divisórias (colisores)", na_casa >= 8, str(na_casa))
+	_check("o armazém tem paredes, colunas e carga (colisores)", na_armazem >= 12, str(na_armazem))
+	_check("a casa tem teto", teto_casa)
+	_check("o armazém tem teto parcial", teto_armazem)
+	_check("o cenário tem objetos reais (modelos de Poly Haven)", com_modelo >= 25, str(com_modelo))
+
+	await _fisica(10)
+	var nav: RID = regiao.get_navigation_map()
+	var pontos: Array = []
+	pontos.append_array(mapa.nascimento_azul)
+	pontos.append_array(mapa.nascimento_laranja)
+	pontos.append_array(mapa.pontos_patrulha)
+	var fora: Array = []
+	for ponto in pontos:
+		# o navmesh fica um pouco acima do piso (y ≈ 0,5): confere a posição no plano e que o ponto não é telhado
+		var perto: Vector3 = NavigationServer3D.map_get_closest_point(nav, ponto)
+		if Vector2(perto.x, perto.z).distance_to(Vector2(ponto.x, ponto.z)) > 0.3 or perto.y > 1.0:
+			fora.append(ponto)
+	_check("nascimentos e pontos de patrulha estão sobre a malha de navegação", fora.is_empty(), str(fora))
+
+	var azul: Vector3 = mapa.nascimento_azul[0]
+	var inalcancaveis: Array = []
+	for ponto in mapa.pontos_patrulha:
+		var caminho: PackedVector3Array = NavigationServer3D.map_get_path(nav, azul, ponto, true)
+		if caminho.is_empty() or Vector2(caminho[caminho.size() - 1].x, caminho[caminho.size() - 1].z).distance_to(Vector2(ponto.x, ponto.z)) > 0.5:
+			inalcancaveis.append(ponto)
+	_check("todos os pontos de patrulha são alcançáveis a partir do nascimento azul", inalcancaveis.is_empty(), str(inalcancaveis))
+
+
 func _testa_jogador(p) -> void:
 	var j = p.jogador
-	# arma nova: o modelo da mão troca para o do fuzil
-	p.partida.comprar(j, &"rifle")
+	_check("a Glock é a arma inicial e está na mão", j.arma.id == &"glock" and j._modelo_id == &"glock")
+	_check("a Glock na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+
+	# arma nova: o modelo da mão troca para o do AK-47
+	p.partida.comprar(j, &"ak47")
 	await _fisica(3)
-	_check("depois de comprar o fuzil, a arma na mão é o fuzil", j._modelo_id == &"rifle" and j.arma.id == &"rifle")
-	_check("o fuzil na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	_check("depois de comprar o AK-47, a arma na mão é o AK-47", j._modelo_id == &"ak47" and j.arma.id == &"ak47")
+	_check("o AK-47 na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
 
 	# superfície sob o pé: grama, cascalho e concreto
-	j.global_position = Vector3(-25.0, 1.0, 15.0)
+	j.global_position = Vector3(-50.0, 1.0, 26.0)
 	await _fisica(40)
 	_check("em cima da grama, o piso é grama", j._superficie_sob_pe() == "grama", j._superficie_sob_pe())
 	var antes: int = j.passos_dados
 	j._dar_passo()
 	_check("um passo na grama conta e guarda o piso", j.passos_dados == antes + 1 and j.superficie == "grama")
-	j.global_position = Vector3(25.0, 1.0, -18.0)
+	j.global_position = Vector3(48.0, 1.0, 20.0)
 	await _fisica(40)
 	_check("em cima do cascalho, o piso é cascalho", j._superficie_sob_pe() == "cascalho", j._superficie_sob_pe())
 	j.global_position = Vector3(5.0, 1.0, 8.0)
@@ -209,6 +265,7 @@ func _run() -> void:
 	for b in p.bots:
 		b.liberar(false)
 	_testa_mapa(p)
+	await _testa_cenario(p)
 	await _testa_jogador(p)
 
 	print("")

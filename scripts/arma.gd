@@ -3,10 +3,10 @@ extends RefCounted
 ## Uma arma e o estado dela: munição, recarga, cadência e recuo. Os números são de jogo (ajustáveis no CATALOGO).
 ## Quem atira decide o resto (raio, dano, som): aqui só fica o que é da arma.
 
+## Duas armas: a Glock (pistola semiautomática, 9 mm, a arma inicial) e o AK-47 (fuzil automático, 7,62 × 39).
 const CATALOGO := {
-	&"pistola": {"nome": "Pistola", "dano": 34.0, "cadencia": 0.16, "pente": 13, "reserva": 39, "recarga": 2.2, "precisao": 0.010, "recuo": 0.035, "auto": false, "preco": 200},
-	&"smg": {"nome": "Submetralhadora", "dano": 26.0, "cadencia": 0.075, "pente": 30, "reserva": 90, "recarga": 2.3, "precisao": 0.018, "recuo": 0.030, "auto": true, "preco": 1250},
-	&"rifle": {"nome": "Rifle de assalto", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "recuo": 0.055, "auto": true, "preco": 2700},
+	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "recuo": 0.035, "auto": false, "preco": 200},
+	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "recuo": 0.055, "auto": true, "preco": 2700},
 }
 
 var id: StringName
@@ -26,8 +26,8 @@ var _tiros_seguidos := 0
 var _recarga_ate := -1.0
 
 
-func _init(arma_id: StringName = &"pistola") -> void:
-	id = arma_id if CATALOGO.has(arma_id) else &"pistola"
+func _init(arma_id: StringName = &"glock") -> void:
+	id = arma_id if CATALOGO.has(arma_id) else &"glock"
 	var d: Dictionary = CATALOGO[id]
 	nome = String(d["nome"])
 	dano = float(d["dano"])

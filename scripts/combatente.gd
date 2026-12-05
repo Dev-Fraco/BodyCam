@@ -37,7 +37,7 @@ func _ready() -> void:
 	collision_mask = Balistica.CAMADA_MUNDO
 	add_to_group(&"combatente")
 	if arma == null:
-		arma = Arma.new(&"pistola")
+		arma = Arma.new(&"glock")
 	_forma = CapsuleShape3D.new()
 	_forma.radius = RAIO
 	_forma.height = altura
@@ -92,7 +92,7 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	vida = VIDA_MAXIMA
 	colete = 0.0
 	agachado = false
-	arma = Arma.new(&"pistola")
+	arma = Arma.new(&"glock")
 	definir_altura(ALTURA_EM_PE)
 	global_position = posicao
 	rotation = Vector3(0.0, yaw, 0.0)

@@ -17,7 +17,7 @@ const PREMIO_VITORIA := 3250
 const PREMIO_DERROTA := 1400
 const PREMIO_ABATE := 300
 const PRECO_COLETE := 650
-const ITENS_COMPRA: Array[StringName] = [&"smg", &"rifle", &"colete"]
+const ITENS_COMPRA: Array[StringName] = [&"ak47", &"colete"]
 
 var fase: Fase = Fase.COMPRA
 var tempo := TEMPO_COMPRA
@@ -58,7 +58,7 @@ func comprar(c: Combatente, item: StringName) -> bool:
 	var preco: int
 	if item == &"colete":
 		preco = PRECO_COLETE
-	elif item != &"pistola" and Arma.CATALOGO.has(item):
+	elif item != &"glock" and Arma.CATALOGO.has(item):
 		preco = int(Arma.CATALOGO[item]["preco"])
 	else:
 		return false
@@ -138,9 +138,7 @@ func _proxima_rodada() -> void:
 
 func _comprar_bot(b: Bot) -> void:
 	if b.dinheiro >= 2700:
-		comprar(b, &"rifle")
-	elif b.dinheiro >= 1250:
-		comprar(b, &"smg")
+		comprar(b, &"ak47")
 	if b.colete <= 0.0 and b.dinheiro >= PRECO_COLETE:
 		comprar(b, &"colete")
 

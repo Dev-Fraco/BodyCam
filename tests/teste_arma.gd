@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste (headless) das armas: catálogo, cadência, recuo crescente, dispersão, recarga e preços.
+## Teste (headless) das armas: catálogo (Glock e AK-47), cadência, recuo crescente, dispersão, recarga e preços.
 
 var _falhas := 0
 
@@ -11,42 +11,49 @@ func _check(nome: String, ok: bool, info: String = "") -> void:
 
 
 func _initialize() -> void:
-	var smg := Arma.new(&"smg")
-	var pistola := Arma.new(&"pistola")
-	_check("SMG é automática e pistola não é", smg.auto and not pistola.auto)
-	_check("pistola começa com pente cheio", pistola.municao == 13, str(pistola.municao))
-	_check("catálogo: rifle custa 2700", Arma.CATALOGO[&"rifle"]["preco"] == 2700)
-	_check("arma desconhecida cai na pistola", Arma.new(&"bazuca").id == &"pistola")
+	var glock := Arma.new(&"glock")
+	var ak := Arma.new(&"ak47")
+	_check("o catálogo tem só a Glock e o AK-47", Arma.CATALOGO.size() == 2)
+	_check("a submetralhadora saiu do catálogo", not Arma.CATALOGO.has(&"smg"))
+	_check("AK-47 é automático e Glock não é", ak.auto and not glock.auto)
+	_check("Glock começa com pente cheio (17 tiros)", glock.municao == 17, str(glock.municao))
+	_check("catálogo: AK-47 custa 2700", Arma.CATALOGO[&"ak47"]["preco"] == 2700)
+	_check("a Glock é a arma inicial", Arma.new().id == &"glock")
+	_check("arma desconhecida cai na Glock", Arma.new(&"bazuca").id == &"glock")
 
-	_check("pode atirar no começo", pistola.pode_atirar(0.0))
-	pistola.registrar_tiro(0.0)
-	_check("cadência: não atira de novo logo depois", not pistola.pode_atirar(0.05))
-	_check("cadência: atira de novo depois do intervalo", pistola.pode_atirar(0.2))
+	_check("pode atirar no começo", glock.pode_atirar(0.0))
+	glock.registrar_tiro(0.0)
+	_check("cadência: não atira de novo logo depois", not glock.pode_atirar(0.05))
+	_check("cadência: atira de novo depois do intervalo", glock.pode_atirar(0.2))
 
-	var rifle := Arma.new(&"rifle")
-	var primeiro: Vector2 = rifle.registrar_tiro(0.0)
+	var primeiro: Vector2 = ak.registrar_tiro(0.0)
 	var decimo := Vector2.ZERO
 	for i in 9:
-		decimo = rifle.registrar_tiro(float(i + 1))
+		decimo = ak.registrar_tiro(float(i + 1))
 	_check("recuo sobe com tiros seguidos", decimo.x > primeiro.x, "%.4f > %.4f" % [decimo.x, primeiro.x])
-	rifle.parar()
-	var depois: Vector2 = rifle.registrar_tiro(20.0)
+	ak.parar()
+	var depois: Vector2 = ak.registrar_tiro(20.0)
 	_check("parar a rajada zera o recuo", is_equal_approx(depois.x, primeiro.x))
 
-	var parado: float = rifle.dispersao(0.0, false, false)
-	_check("andar aumenta a dispersão", rifle.dispersao(1.0, false, false) > parado)
-	_check("agachar reduz a dispersão", rifle.dispersao(0.0, true, false) < parado)
-	_check("mirar reduz a dispersão", rifle.dispersao(0.0, false, true) < parado)
+	var parado: float = ak.dispersao(0.0, false, false)
+	_check("andar aumenta a dispersão", ak.dispersao(1.0, false, false) > parado)
+	_check("agachar reduz a dispersão", ak.dispersao(0.0, true, false) < parado)
+	_check("mirar reduz a dispersão", ak.dispersao(0.0, false, true) < parado)
 
-	var r := Arma.new(&"rifle")
+	var r := Arma.new(&"ak47")
 	r.registrar_tiro(0.0)
 	var reserva_antes: int = r.reserva
-	_check("recarga começa com pente faltando", r.iniciar_recarga(2.0))
+	_check("recarga do AK começa com pente faltando", r.iniciar_recarga(2.0))
 	_check("não conclui a recarga antes do tempo", not r.concluir_recarga(3.0))
 	_check("conclui a recarga depois do tempo", r.concluir_recarga(20.0))
-	_check("recarga enche o pente", r.municao == 30, str(r.municao))
+	_check("recarga do AK enche o pente (30)", r.municao == 30, str(r.municao))
 	_check("recarga gasta da reserva", r.reserva == reserva_antes - 1, str(r.reserva))
 	_check("não recarrega com pente cheio", not r.iniciar_recarga(21.0))
+
+	var g := Arma.new(&"glock")
+	g.registrar_tiro(0.0)
+	_check("recarga da Glock enche o pente de 17", g.iniciar_recarga(1.0) and g.concluir_recarga(10.0) and g.municao == 17,
+		str(g.municao))
 
 	print("")
 	if _falhas == 0:

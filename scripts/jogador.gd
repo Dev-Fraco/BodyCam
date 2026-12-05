@@ -20,11 +20,14 @@ const POSICAO_MIRA := Vector3(0.0, -0.12, -0.3)
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
 const PASSO_CORRIDA := 1.5
-## Modelos de arma (Poly Haven, CC0, em escala real). Giro de PI/2 põe o cano para a frente (-Z).
-## "ponta" é onde a luz do cano acende. Arma sem modelo usa a peça de caixa.
+## Modelos de arma (CC0, em escala real, em metros): a Glock 18 e o AK-47 (OpenGameArt, "High Poly"). O cano aponta
+## para -Z, a frente da câmera: "giro" corrige a orientação de cada modelo; "deslocamento" afasta o modelo da câmera (a
+## coronha do AK, sem isso, entraria no plano próximo); "ponta" é onde a luz do cano acende, já com o deslocamento.
 const MODELOS_ARMA := {
-	&"pistola": {"cena": "res://assets/modelos/service_pistol/service_pistol_1k.gltf", "giro": PI * 0.5, "ponta": Vector3(0.0, 0.0, -0.2)},
-	&"rifle": {"cena": "res://assets/modelos/bolt_action_rifle_7_62/bolt_action_rifle_7_62_1k.gltf", "giro": PI * 0.5, "ponta": Vector3(0.0, 0.0, -0.62)},
+	&"glock": {"cena": "res://assets/modelos/armas/glock18.glb", "giro": 0.0, "deslocamento": Vector3.ZERO,
+		"ponta": Vector3(0.0, 0.0, -0.1)},
+	&"ak47": {"cena": "res://assets/modelos/armas/ak47.glb", "giro": PI, "deslocamento": Vector3(0.0, 0.0, -0.25),
+		"ponta": Vector3(0.0, 0.0, -0.69)},
 }
 
 signal acertou(na_cabeca: bool)
@@ -172,10 +175,10 @@ func _atirar_se_preciso() -> void:
 		arma.parar()
 	if liberado and Input.is_action_just_pressed(&"recarregar"):
 		if arma.iniciar_recarga(_tempo):
-			_tocar(_som_mecanico, Sons.recarga_carregador())
-	if arma.concluir_recarga(_tempo) and arma.id == &"rifle":
-		# o fuzil fecha o ferrolho depois de carregar
-		_tocar(_som_mecanico, Sons.recarga_ferrolho())
+			_tocar(_som_mecanico, _som_do_carregador())
+	if arma.concluir_recarga(_tempo) and arma.id == &"ak47":
+		# o AK fecha o ferrolho depois de carregar
+		_tocar(_som_mecanico, Sons.ferrolho())
 
 
 func disparar() -> void:
@@ -191,7 +194,7 @@ func disparar() -> void:
 	_tremor = minf(1.0, _tremor + 0.6)
 	_recuo_visual = 1.0
 	_luz_cano_t = 0.05
-	_tocar(_som_tiro, Sons.tiro_rifle() if arma.id == &"rifle" else Sons.tiro_9mm())
+	_tocar(_som_tiro, Sons.tiro_ak47() if arma.id == &"ak47" else Sons.tiro_9mm())
 	var r: Dictionary = Balistica.atirar(self, origem, direcao)
 	var alvo: Variant = r["alvo"]
 	if alvo is Combatente:
@@ -269,6 +272,11 @@ func _superficie_sob_pe() -> String:
 	return "concreto"
 
 
+## O carregador da arma em mão: o do AK é de fuzil; as outras (a Glock) usam o de pistola.
+func _som_do_carregador() -> AudioStream:
+	return Sons.recarga_fuzil() if arma.id == &"ak47" else Sons.recarga_pistola()
+
+
 ## Toca um som no reprodutor dado, com um pouco de variação de tom para não soar sempre igual.
 func _tocar(som, fluxo: AudioStream, volume_db: float = 0.0) -> void:
 	som.stream = fluxo
@@ -293,38 +301,11 @@ func _atualizar_modelo() -> void:
 
 
 func _montar_modelo(id: StringName) -> Node3D:
-	if MODELOS_ARMA.has(id):
-		var cfg: Dictionary = MODELOS_ARMA[id]
-		var cena: PackedScene = load(cfg["cena"])
-		var modelo: Node3D = cena.instantiate()
-		modelo.rotation.y = float(cfg["giro"])
-		return modelo
-	return _caixa_de_arma()
-
-
-## Arma de caixa, para as que ainda não têm modelo (a submetralhadora).
-func _caixa_de_arma() -> Node3D:
-	var raiz := Node3D.new()
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.12, 0.12, 0.13)
-	metal.metallic = 0.7
-	metal.roughness = 0.35
-	var polimero := StandardMaterial3D.new()
-	polimero.albedo_color = Color(0.09, 0.08, 0.07)
-	polimero.roughness = 0.75
-	_peca(raiz, Vector3(0.055, 0.085, 0.26), Vector3.ZERO, metal)
-	_peca(raiz, Vector3(0.02, 0.02, 0.22), Vector3(0.0, 0.012, -0.22), metal)
-	_peca(raiz, Vector3(0.035, 0.12, 0.045), Vector3(0.0, -0.1, -0.04), polimero)
-	_peca(raiz, Vector3(0.045, 0.075, 0.16), Vector3(0.0, -0.01, 0.2), polimero)
-	_peca(raiz, Vector3(0.03, 0.05, 0.08), Vector3(0.0, -0.06, 0.1), polimero)
-	return raiz
-
-
-static func _peca(pai: Node3D, tamanho: Vector3, pos: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var caixa := BoxMesh.new()
-	caixa.size = tamanho
-	mi.mesh = caixa
-	mi.material_override = mat
-	mi.position = pos
-	pai.add_child(mi)
+	if not MODELOS_ARMA.has(id):
+		return Node3D.new()
+	var cfg: Dictionary = MODELOS_ARMA[id]
+	var cena: PackedScene = load(cfg["cena"])
+	var modelo: Node3D = cena.instantiate()
+	modelo.rotation.y = float(cfg["giro"])
+	modelo.position = cfg["deslocamento"]
+	return modelo
