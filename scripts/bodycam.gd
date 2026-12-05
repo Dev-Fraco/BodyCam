@@ -1,19 +1,30 @@
 class_name BodycamVisual
 extends CanvasLayer
-## Câmera corporal: o filtro (granulado, vinheta, aberração e visão noturna), o REC e o relógio, e o HUD mínimo
-## (vida, colete, munição, dinheiro, rodada e placar). Não decide nada: mostra o que a partida manda.
+## Câmera corporal, como no mockup: o filtro (granulado, vinheta, aberração e visão noturna), a moldura de cantos, a cruz
+## de mira, o REC, o nome da câmera, o ID, a data e a hora com o fuso, a bateria e o HUD mínimo (vida, colete, munição,
+## dinheiro, rodada, placar e feed). Não decide nada: mostra o que a partida manda. O que se mexe sozinho com o tempo
+## está em CameraAnimacao; o desenho dos traços e do aviso, em CameraDesenho.
 
 const COR_TEXTO := Color(0.93, 0.95, 0.9, 0.92)
 const COR_REC := Color(1.0, 0.22, 0.18)
 const COR_DESTAQUE := Color(1.0, 0.82, 0.25)
+## A cruz do mockup, no centro da tela. A mira de verdade é o laser, que cai exatamente nesse ponto: a cruz só o marca.
+## Para tirar a cruz, troque para false.
+const MIRA_NA_TELA := true
 
 var _filtro_mat: ShaderMaterial
 ## o desfoque de movimento mede a câmera que o jogador segue (seguir) e manda o arrasto para o filtro
 var _desfoque := DesfoqueMovimento.new()
 var _camera: Camera3D
+var _enquadro: Enquadro
+var _rec_linha: HBoxContainer
 var _rec: Label
+var _nome: Label
+var _id: Label
 var _relogio: Label
-var _info: Label
+var _bateria_linha: HBoxContainer
+var _bateria: Bateria
+var _bateria_texto: Label
 var _vida: Label
 var _colete: Label
 var _municao: Label
@@ -24,28 +35,70 @@ var _status: Label
 var _aviso: Label
 var _menu: Label
 var _feed: Label
-var _mira: Mira
 var _tempo := 0.0
 var _aviso_t := 0.0
 var _acerto_t := 0.0
 var _acerto_cabeca := false
 var _feed_linhas := PackedStringArray()
-## Blocos editáveis do HUD (rec, relógio, placar, vida, munição): o LayoutHud diz onde cada um fica.
+## Blocos editáveis do HUD (rec, relogio, placar, feed, bateria, vida, municao): o LayoutHud diz onde cada um fica.
 var _caixas := {}
 
 
-## A marca de acerto: um X em volta do centro, só enquanto dura. Não há cruz de mira na tela: a mira é o laser.
-class Mira extends Control:
+## A moldura de cantos, a cruz de mira e a marca de acerto (um X em volta do centro, só enquanto dura). Fica sobre o
+## filtro, então a lente não borra os traços.
+class Enquadro extends Control:
 	var acerto := 0.0
 	var cabeca := false
 
 	func _draw() -> void:
+		CameraDesenho.desenhar_moldura(self, size)
+		if BodycamVisual.MIRA_NA_TELA:
+			CameraDesenho.desenhar_cruz(self, size * 0.5)
 		if acerto <= 0.0:
 			return
 		var c: Vector2 = size * 0.5
 		var cor := Color(1.0, 0.25, 0.2, 1.0) if cabeca else Color(1.0, 1.0, 1.0, 1.0)
 		for d in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
 			draw_line(c + d * 5.0, c + d * 10.0, cor, 2.0)
+
+
+## O ponto vermelho do REC.
+class PontoRec extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(26.0, 26.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		CameraDesenho.desenhar_ponto_rec(self, size * 0.5)
+
+
+## O triângulo amarelo de aviso, à direita da linha do nome.
+class Triangulo extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(38.0, 34.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		CameraDesenho.desenhar_triangulo(self, Vector2(2.0, 2.0), size - Vector2(4.0, 4.0))
+
+
+## A bateria: quatro barras, acesas conforme a carga. Redesenha só quando o número de barras muda.
+class Bateria extends Control:
+	var barras := 4:
+		set(valor):
+			if valor != barras:
+				barras = valor
+				queue_redraw()
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(CameraDesenho.BAT_LARGURA + CameraDesenho.BAT_NUB + 8.0, CameraDesenho.BAT_ALTURA + 4.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		CameraDesenho.desenhar_bateria(self, Vector2(2.0, (size.y - CameraDesenho.BAT_ALTURA) * 0.5), barras)
 
 
 func _init() -> void:
@@ -60,17 +113,31 @@ func _process(delta: float) -> void:
 	_tempo += delta
 	_filtro_mat.set_shader_parameter("tempo", _tempo)
 	_atualizar_desfoque(delta)
-	_rec.modulate.a = 1.0 if fmod(_tempo, 1.2) < 0.8 else 0.25
-	_relogio.text = Time.get_datetime_string_from_system().replace("T", "   ")
+	_atualizar_camera()
 	if _aviso_t > 0.0:
 		_aviso_t -= delta
 		if _aviso_t <= 0.0:
 			_aviso.text = ""
 	_acerto_t = maxf(0.0, _acerto_t - delta)
-	_mira.acerto = _acerto_t
-	_mira.cabeca = _acerto_cabeca
-	_mira.queue_redraw()
+	_enquadro.acerto = _acerto_t
+	_enquadro.cabeca = _acerto_cabeca
+	_enquadro.queue_redraw()
 	_posicionar_caixas()
+
+
+## O que se mexe sozinho na câmera (ver CameraAnimacao): o REC pisca, o nome digita e treme, o ID embaralha de vez em
+## quando, o relógio é o do aparelho com o fuso, e a bateria desce e pisca quando está baixa.
+func _atualizar_camera() -> void:
+	_rec_linha.modulate.a = 1.0 if CameraAnimacao.rec_aceso(_tempo) else 0.25
+	_nome.visible_characters = CameraAnimacao.letras_em(_nome.text.length(), _tempo)
+	_nome.modulate.a = CameraAnimacao.opacidade_nome(_tempo)
+	_id.text = CameraAnimacao.id_em(_tempo)
+	var fuso: Dictionary = Time.get_time_zone_from_system()
+	_relogio.text = CameraAnimacao.linha_data_hora(Time.get_datetime_dict_from_system(), int(fuso.get("bias", 0)))
+	var nivel := CameraAnimacao.bateria_em(_tempo)
+	_bateria_texto.text = "%d%%" % nivel
+	_bateria.barras = CameraAnimacao.barras_da_bateria(nivel)
+	_bateria_linha.modulate.a = 1.0 if CameraAnimacao.bateria_visivel(nivel, _tempo) else 0.15
 
 
 ## A câmera que o desfoque de movimento acompanha (a do jogador): cada quadro mede quanto ela girou e andou.
@@ -91,7 +158,7 @@ func _atualizar_desfoque(delta: float) -> void:
 	_filtro_mat.set_shader_parameter("aspecto", aspecto)
 
 
-## O bloco editável de um id (rec, relogio, placar, vida, municao), para o editor do HUD medir e arrastar.
+## O bloco editável de um id (rec, relogio, placar, feed, bateria, vida, municao), para o editor do HUD medir e arrastar.
 func caixa(id: String) -> VBoxContainer:
 	return _caixas.get(id)
 
@@ -159,23 +226,37 @@ func _montar() -> void:
 	filtro.material = _filtro_mat
 	add_child(filtro)
 
-	_mira = Mira.new()
-	_mira.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_mira)
+	_enquadro = Enquadro.new()
+	_enquadro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_enquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_enquadro)
 
 	var topo_esq := _caixa_editavel("rec")
-	_rec = _rotulo(topo_esq, "●  REC", 26, COR_REC)
-	_info = _rotulo(topo_esq, "CAM 01   ·   CORPORAL", 16)
+	_rec_linha = _linha(topo_esq, 14)
+	_rec_linha.add_child(PontoRec.new())
+	_rec = _rotulo_camera(_rec_linha, "REC", 46, 5)
 
 	var topo_dir := _caixa_editavel("relogio")
 	topo_dir.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_relogio = _rotulo(topo_dir, "", 16, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
-	_feed = _rotulo(topo_dir, "", 14, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
+	var linha_cam := _linha(topo_dir, 26, BoxContainer.ALIGNMENT_END)
+	_nome = _rotulo_camera(linha_cam, CameraAnimacao.NOME_CAMERA, 27, 3)
+	# a largura do nome é a do texto inteiro: ao digitar, a linha da câmera não anda
+	_nome.custom_minimum_size.x = _nome.get_minimum_size().x
+	_id = _rotulo_camera(linha_cam, CameraAnimacao.ID_CAMERA, 27, 3)
+	linha_cam.add_child(Triangulo.new())
+	_relogio = _rotulo_camera(topo_dir, "", 27, 3, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	var topo_centro := _caixa_editavel("placar")
 	_placar = _rotulo(topo_centro, "", 18, COR_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 	_rodada = _rotulo(topo_centro, "", 15, COR_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+
+	_feed = _rotulo(_caixa_editavel("feed"), "", 14, COR_TEXTO)
+
+	var esq_bat := _caixa_editavel("bateria")
+	_bateria_linha = _linha(esq_bat, 12)
+	_bateria = Bateria.new()
+	_bateria_linha.add_child(_bateria)
+	_bateria_texto = _rotulo_camera(_bateria_linha, "%d%%" % CameraAnimacao.BATERIA_INICIAL, 36, 4)
 
 	var base_esq := _caixa_editavel("vida")
 	_vida = _rotulo(base_esq, "", 24, COR_TEXTO)
@@ -215,6 +296,17 @@ func _caixa(preset: Control.LayoutPreset, de_baixo: bool) -> VBoxContainer:
 	return v
 
 
+## Uma linha de itens lado a lado dentro de um bloco. Não toma os cliques: o bloco inteiro é do editor.
+func _linha(pai: Node, separacao: int,
+		alinha: BoxContainer.AlignmentMode = BoxContainer.ALIGNMENT_BEGIN) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.alignment = alinha
+	h.add_theme_constant_override("separation", separacao)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pai.add_child(h)
+	return h
+
+
 func _rotulo(pai: Node, texto: String, tamanho: int, cor: Color = COR_TEXTO,
 		alinha: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
@@ -225,6 +317,21 @@ func _rotulo(pai: Node, texto: String, tamanho: int, cor: Color = COR_TEXTO,
 	l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	l.add_theme_constant_override("shadow_offset_x", 1)
 	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pai.add_child(l)
+	return l
+
+
+## Texto da câmera, como no mockup: branco, com contorno preto e sem sombra. O contorno deixa o texto legível em qualquer cena.
+func _rotulo_camera(pai: Node, texto: String, tamanho: int, contorno: int,
+		alinha: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.horizontal_alignment = alinha
+	l.add_theme_font_size_override("font_size", tamanho)
+	l.add_theme_color_override("font_color", CameraDesenho.COR_LUZ)
+	l.add_theme_color_override("font_outline_color", CameraDesenho.COR_TRACO)
+	l.add_theme_constant_override("outline_size", contorno)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pai.add_child(l)
 	return l

@@ -10,12 +10,14 @@ const ESCALA_MIN := 0.6
 const ESCALA_MAX := 1.6
 
 ## Elementos editáveis: os blocos da câmera corporal e os botões de toque.
-const BLOCOS := ["rec", "relogio", "placar", "vida", "municao"]
+const BLOCOS := ["rec", "relogio", "placar", "feed", "bateria", "vida", "municao"]
 const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "correr", "agachar", "pular", "comprar"]
 const NOMES := {
-	"rec": "REC E CÂMERA",
-	"relogio": "RELÓGIO E FEED",
+	"rec": "REC",
+	"relogio": "CÂMERA E RELÓGIO",
 	"placar": "PLACAR E RODADA",
+	"feed": "FEED DE MORTES",
+	"bateria": "BATERIA",
 	"vida": "VIDA E COLETE",
 	"municao": "MUNIÇÃO E DINHEIRO",
 	"joystick": "JOYSTICK",
@@ -28,13 +30,15 @@ const NOMES := {
 	"comprar": "COMPRA",
 }
 
-## Layout de fábrica: é o que o jogo mostrava antes de ser editável, em qualquer tamanho de tela.
+## Layout de fábrica: a câmera do mockup, com os blocos fora da moldura de cantos, em qualquer tamanho de tela.
 const PADRAO := {
-	"rec": {"ancora": Vector2(0, 0), "desl": Vector2(16, 16)},
-	"relogio": {"ancora": Vector2(1, 0), "desl": Vector2(-16, 16)},
+	"rec": {"ancora": Vector2(0, 0), "desl": Vector2(72, 68)},
+	"relogio": {"ancora": Vector2(1, 0), "desl": Vector2(-72, 68)},
 	"placar": {"ancora": Vector2(0.5, 0), "desl": Vector2(0, 16)},
-	"vida": {"ancora": Vector2(0, 1), "desl": Vector2(16, -16)},
-	"municao": {"ancora": Vector2(1, 1), "desl": Vector2(-16, -16)},
+	"feed": {"ancora": Vector2(0, 0), "desl": Vector2(72, 200)},
+	"bateria": {"ancora": Vector2(0, 1), "desl": Vector2(72, -64)},
+	"vida": {"ancora": Vector2(0, 1), "desl": Vector2(260, -64)},
+	"municao": {"ancora": Vector2(1, 1), "desl": Vector2(-72, -64)},
 	"joystick": {"ancora": Vector2(0, 1), "desl": Vector2(190, -220)},
 	"recarregar": {"ancora": Vector2(1, 1), "desl": Vector2(-430, -230)},
 	"mirar": {"ancora": Vector2(1, 1), "desl": Vector2(-280, -230)},

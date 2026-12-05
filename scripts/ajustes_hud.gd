@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Ajustes do celular: um botão AJUSTES no canto superior esquerdo, logo abaixo do REC. Abre um painel com Editar HUD,
 ## Restaurar HUD padrão e Fechar. Só aparece no celular (mostra_botao). Enquanto o painel está aberto, os toques são dele.
 
-const BOTAO := Rect2(16.0, 96.0, 140.0, 44.0)
+const BOTAO := Rect2(72.0, 144.0, 140.0, 44.0)
 const OPCOES := ["EDITAR HUD", "RESTAURAR HUD PADRÃO", "FECHAR"]
 const PAINEL_LARGURA := 440.0
 const PAINEL_ALTURA := 320.0

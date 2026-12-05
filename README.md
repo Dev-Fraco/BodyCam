@@ -1,6 +1,6 @@
 # BodyCam
 
-Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, relógio, granulado, vinheta e lente olho de peixe na tela. Feito em Godot 4.6, para Android e desktop.
+Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, nome e ID da câmera, data e hora com o fuso, bateria, moldura de cantos, cruz de mira, granulado, vinheta e lente olho de peixe na tela. Feito em Godot 4.6, para Android e desktop.
 
 **Estado:** protótipo jogável contra bots. Cinco contra seis, rodadas de compra e combate, economia (abates e prêmio de rodada), duas armas (Glock e AK-47) e colete. Ainda não tem multiplayer.
 
@@ -26,7 +26,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 ### Mira
 
-- **Sem mira na tela:** não há cruz nem ponto de mira. O mouse gira a câmera direto, sem zona morta e sem volta ao centro. A arma balança com o movimento. O laser sai da boca real do cano e mostra só a mira real: não acompanha o balanço, o coice nem o tremor da câmera.
+- **Mira:** o mouse gira a câmera direto, sem zona morta e sem volta ao centro. A arma balança com o movimento. O laser sai da boca real do cano e mostra só a mira real: não acompanha o balanço, o coice nem o tremor da câmera. A cruz do mockup da câmera (`MIRA_NA_TELA` em `scripts/bodycam.gd`) fica no centro da tela e só marca onde o laser cai: é desenho, não muda a mira. Para tirar a cruz, troque a constante para `false`.
 - **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve. O laser é a mira: ele sai do cano, vai para o centro da tela e mostra, com um ponto vermelho no mundo, onde a bala acerta, já com a queda e o arrasto da trajetória real. Sem mirar, o laser continua ligado.
 
 ### Balas e tiros
@@ -46,7 +46,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - Segurando ATIRAR, o mesmo dedo arrasta e mira: a arma continua disparando enquanto o olhar gira. No PC, o mouse faz o mesmo com o botão esquerdo pressionado.
 - Botões: ATIRAR, MIRAR, AGACHAR, PULAR, CORRER (segurar), RECARGA e COMPRA. Com o menu de compra aberto, os itens aparecem à esquerda.
 - Os controles aparecem só em Android e iOS. No desktop o jogo usa teclado e mouse, como antes.
-- **Editar HUD:** o botão AJUSTES (canto superior esquerdo, abaixo do REC) abre um painel com EDITAR HUD, RESTAURAR HUD PADRÃO e FECHAR. No editor, arraste o REC, o relógio e feed, o placar, a vida, a munição e cada botão (joystick incluído); os botões − e + mudam o tamanho do que está selecionado. SALVAR grava no aparelho (`user://layout_hud.cfg`); CANCELAR volta ao que estava antes. O X de acerto e o menu de compra não são editáveis.
+- **Editar HUD:** o botão AJUSTES (canto superior esquerdo, logo abaixo do REC) abre um painel com EDITAR HUD, RESTAURAR HUD PADRÃO e FECHAR. No editor, arraste o REC, a câmera (nome, ID e relógio), o placar, o feed de mortes, a bateria, a vida, a munição e cada botão (joystick incluído); os botões − e + mudam o tamanho do que está selecionado. SALVAR grava no aparelho (`user://layout_hud.cfg`); CANCELAR volta ao que estava antes. O X de acerto, a moldura e o menu de compra não são editáveis. Um layout salvo antes desta versão continua nos lugares antigos até tocar em RESTAURAR HUD PADRÃO.
 - Gerar o APK de teste (debug): `godot --headless --path . --export-debug Android build/bodycam.apk`. O preset está em `export_presets.cfg` (arm64, sem permissão de internet, pasta `tests/` fora do pacote).
 
 ## O cenário
@@ -83,7 +83,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda treze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, mira, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda catorze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, mira, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -177,7 +177,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - `scripts/casa_modular.gd`: a casa. `LINHAS` é a planta, com um símbolo por módulo (S parede, J janela, D porta aberta, E porta que abre para o outro lado) e `MOVEIS` é a mobília. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m e célula vertical de 0,1 m: com a grade padrão de 0,25 m, o lintel das portas fechava a passagem.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
-- `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe).
+- `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe). `scripts/camera_animacao.gd` tem o que se mexe com o tempo (REC, nome, ID, relógio e bateria); `scripts/camera_desenho.gd` desenha a moldura, a cruz, o ponto do REC, o aviso e a bateria.
 - `scripts/toque.gd`: o joystick, o arrasto para olhar e os botões do celular. Posição e tamanho vêm do `LayoutHud`.
 - `scripts/layout_hud.gd`: o layout do HUD no celular. Cada bloco e botão tem âncora (esquerda, meio ou direita; topo, meio ou base), deslocamento e escala, e é salvo em `user://layout_hud.cfg`. `PADRAO` é o layout de fábrica.
 - `scripts/editor_hud.gd`: o editor (arrastar, escala, salvar, cancelar e padrão). `scripts/ajustes_hud.gd`: o botão AJUSTES e o painel.

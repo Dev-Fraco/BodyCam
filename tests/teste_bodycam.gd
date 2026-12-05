@@ -1,5 +1,7 @@
 extends SceneTree
-## Teste (headless) da câmera corporal: o HUD mostra o que a partida manda, o REC existe, o feed de mortes e o menu.
+## Teste (headless) da câmera corporal: o HUD mostra o que a partida manda, o feed de mortes e o menu; a câmera do mockup
+## (REC, nome, ID, relógio com fuso, bateria, moldura e cruz) e o que se mexe com o tempo; e nenhum bloco do HUD bate na
+## moldura, no AJUSTES, nos botões de toque nem em outro bloco.
 
 var _falhas := 0
 
@@ -12,6 +14,17 @@ func _check(nome: String, ok: bool, info: String = "") -> void:
 
 func _initialize() -> void:
 	_run()
+
+
+## O retângulo de um bloco do HUD na tela, já com a escala.
+func _retangulo(bc: BodycamVisual, id: String, tela: Vector2) -> Rect2:
+	var v: VBoxContainer = bc.caixa(id)
+	return Rect2(LayoutHud.topo_do_bloco(id, tela, v.size), v.size * LayoutHud.escala(id))
+
+
+## Um círculo de toque toca o retângulo? Vale o ponto do retângulo mais perto do centro, dentro do raio.
+func _circulo_toca(centro: Vector2, raio: float, r: Rect2) -> bool:
+	return centro.clamp(r.position, r.end).distance_to(centro) < raio
 
 
 func _run() -> void:
@@ -28,8 +41,8 @@ func _run() -> void:
 	_check("colete aparece no HUD", bc._colete.text == "COLETE  40", bc._colete.text)
 	_check("munição aparece com arma e pente", bc._municao.text.contains("22 / 90") and bc._municao.text.contains("AK-47"),
 		bc._municao.text)
-	_check("rodada e tempo aparecem (1:16 arredondado para cima)", bc._rodada.text.contains("RODADA 3") and bc._rodada.text.contains("1:16"),
-		bc._rodada.text)
+	_check("rodada e tempo aparecem (1:16 arredondado para cima)",
+		bc._rodada.text.contains("RODADA 3") and bc._rodada.text.contains("1:16"), bc._rodada.text)
 	_check("placar aparece", bc._placar.text.contains("2") and bc._placar.text.contains("1"), bc._placar.text)
 	_check("vivo: sem aviso de eliminado", bc._status.text == "")
 
@@ -56,7 +69,119 @@ func _run() -> void:
 
 	bc.marca_acerto(true)
 	_check("marca de acerto na cabeça fica ativa", bc._acerto_t > 0.0 and bc._acerto_cabeca)
-	_check("não há cruz de mira no HUD (a mira é o laser)", bc._mira.get("abertura") == null)
+
+	# a câmera do mockup: REC, nome, ID, data com fuso e bateria
+	bc._tempo = 1.0
+	bc._process(0.0)
+	_check("o REC mostra REC", bc._rec.text == "REC", bc._rec.text)
+	_check("o nome da câmera é CAMERA CORPORAL", bc._nome.text == "CAMERA CORPORAL", bc._nome.text)
+	_check("o ID da câmera é X81273640 fora da hora de embaralhar", bc._id.text == "X81273640", bc._id.text)
+	_check("o nome já terminou de digitar aos 1 s", bc._nome.visible_characters == 15, str(bc._nome.visible_characters))
+	bc._tempo = 0.0
+	bc._process(0.0)
+	_check("no primeiro instante o nome ainda não digitou nada", bc._nome.visible_characters == 0,
+		str(bc._nome.visible_characters))
+	bc._tempo = 0.1
+	bc._process(0.0)
+	await process_frame
+	await process_frame
+	var largura_digitando := bc._nome.size.x
+	bc._tempo = 1.0
+	bc._process(0.0)
+	await process_frame
+	await process_frame
+	_check("o nome não anda enquanto digita: a largura é a do texto inteiro",
+		largura_digitando > 200.0 and is_equal_approx(largura_digitando, bc._nome.size.x),
+		"%f e %f" % [largura_digitando, bc._nome.size.x])
+	var formato := RegEx.new()
+	formato.compile("^\\d{4}-\\d{2}-\\d{2}   \\d{2}:\\d{2}:\\d{2}   [+-]\\d{2}(:\\d{2})?$")
+	_check("o relógio mostra data, hora e fuso do aparelho", formato.search(bc._relogio.text) != null, bc._relogio.text)
+	_check("a bateria começa em 92%", bc._bateria_texto.text == "92%", bc._bateria_texto.text)
+	bc._tempo = 90.0
+	bc._process(0.0)
+	_check("a bateria desce 1 ponto a cada 45 s (aos 90 s: 90%)", bc._bateria_texto.text == "90%", bc._bateria_texto.text)
+	bc._tempo = 1.0
+	bc._process(0.0)
+
+	# a cruz e a moldura, em pixels da tela lógica (1280 x 720)
+	var centro := Vector2(640.0, 360.0)
+	var cruz := CameraDesenho.segmentos_cruz(centro)
+	var cruz_certa := cruz.size() == 4
+	for s in cruz:
+		cruz_certa = cruz_certa and absf((s[0] as Vector2).distance_to(centro) - CameraDesenho.CRUZ_DENTRO) < 0.001
+		cruz_certa = cruz_certa and absf((s[1] as Vector2).distance_to(centro) - CameraDesenho.CRUZ_FORA) < 0.001
+	_check("a cruz de mira tem quatro braços, do centro para fora, de 18 a 61 px", cruz_certa)
+	_check("a cruz de mira do mockup fica ligada (o laser cai no mesmo ponto)", BodycamVisual.MIRA_NA_TELA)
+	var moldura := CameraDesenho.segmentos_moldura(Vector2(1280.0, 720.0))
+	var primeiro: Array = moldura[0]
+	var segundo: Array = moldura[1]
+	_check("a moldura começa 46 px da esquerda e 42 px do topo, com braços de 74 px e 70 px",
+		moldura.size() == 8 and (primeiro[0] as Vector2).is_equal_approx(Vector2(46.0, 42.0))
+		and is_equal_approx((primeiro[1] as Vector2).x, 120.0) and is_equal_approx((segundo[1] as Vector2).y, 112.0))
+
+	# com o feed cheio (cinco mortes), nenhum bloco sai da tela nem bate na moldura, no AJUSTES, nos botões ou em outro bloco
+	await process_frame
+	await process_frame
+	await process_frame
+	var tela := bc.get_viewport().get_visible_rect().size
+	var margem := CameraDesenho.TRACO * 0.5 + CameraDesenho.HALO
+	var batem: Array = []
+	var fora: Array = []
+	for i in LayoutHud.BLOCOS.size():
+		var id: String = LayoutHud.BLOCOS[i]
+		var r := _retangulo(bc, id, tela)
+		if not Rect2(Vector2.ZERO, tela).encloses(r):
+			fora.append(id)
+		for s in moldura:
+			var a: Vector2 = s[0]
+			var b: Vector2 = s[1]
+			var braco := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * margem,
+				(b - a).abs() + Vector2.ONE * margem * 2.0)
+			if r.intersects(braco):
+				batem.append(id + " x moldura")
+		if r.intersects(AjustesHud.BOTAO):
+			batem.append(id + " x AJUSTES")
+		for botao in LayoutHud.BOTOES:
+			var raio := ControlesToque.RAIO_JOYSTICK if botao == "joystick" else float(ControlesToque.RAIO_BOTAO[botao])
+			if _circulo_toca(LayoutHud.ponto(botao, tela), raio * LayoutHud.escala(botao), r):
+				batem.append(id + " x " + botao)
+		for j in range(i + 1, LayoutHud.BLOCOS.size()):
+			if r.intersects(_retangulo(bc, LayoutHud.BLOCOS[j], tela)):
+				batem.append(id + " x " + LayoutHud.BLOCOS[j])
+	_check("nenhum bloco do HUD sai da tela", fora.is_empty(), str(fora))
+	_check("nenhum bloco do HUD bate na moldura, no AJUSTES, nos botões de toque nem em outro bloco",
+		batem.is_empty(), str(batem))
+
+	# o que muda com o tempo (CameraAnimacao) e os formatos do mockup
+	_check("a linha de data e hora sai como no mockup",
+		CameraAnimacao.linha_data_hora({"year": 2026, "month": 12, "day": 5, "hour": 14, "minute": 23, "second": 17}, -180)
+		== "2026-12-05   14:23:17   -03")
+	_check("o fuso sai em horas, com minutos quando não é hora cheia",
+		CameraAnimacao.formato_fuso(0) == "+00" and CameraAnimacao.formato_fuso(330) == "+05:30"
+		and CameraAnimacao.formato_fuso(-210) == "-03:30")
+	_check("o REC fica aceso nos primeiros 0,8 s de cada 1,2 s",
+		CameraAnimacao.rec_aceso(0.0) and CameraAnimacao.rec_aceso(0.79) and not CameraAnimacao.rec_aceso(0.85)
+		and CameraAnimacao.rec_aceso(1.25))
+	_check("o nome digita letra a letra e depois fica inteiro",
+		CameraAnimacao.letras_em(15, 0.0) == 0 and CameraAnimacao.letras_em(15, 0.5) == 10
+		and CameraAnimacao.letras_em(15, 9.0) == 15)
+	_check("o nome treme por um instante a cada ciclo",
+		is_equal_approx(CameraAnimacao.opacidade_nome(2.0), 1.0) and CameraAnimacao.opacidade_nome(6.05) < 1.0
+		and is_equal_approx(CameraAnimacao.opacidade_nome(15.05), CameraAnimacao.opacidade_nome(6.05)))
+	_check("o ID embaralha só os últimos quatro dígitos, e só por um instante",
+		CameraAnimacao.id_em(2.0) == "X81273640" and CameraAnimacao.id_em(3.2) != "X81273640"
+		and CameraAnimacao.id_em(3.2).substr(0, 5) == "X8127" and CameraAnimacao.id_em(3.2).length() == 9
+		and CameraAnimacao.id_em(8.0 + 3.2).substr(0, 5) == "X8127")
+	_check("a bateria desce 1 ponto a cada 45 s, de 92 até no mínimo 1",
+		CameraAnimacao.bateria_em(0.0) == 92 and CameraAnimacao.bateria_em(44.0) == 92
+		and CameraAnimacao.bateria_em(45.0) == 91 and CameraAnimacao.bateria_em(1.0e6) >= 1)
+	_check("a bateria tem 4 barras, uma por quarto da carga",
+		CameraAnimacao.barras_da_bateria(92) == 4 and CameraAnimacao.barras_da_bateria(75) == 3
+		and CameraAnimacao.barras_da_bateria(50) == 2 and CameraAnimacao.barras_da_bateria(25) == 1
+		and CameraAnimacao.barras_da_bateria(0) == 0)
+	_check("com a carga baixa a bateria pisca (some na metade do segundo)",
+		not CameraAnimacao.bateria_visivel(10, 0.7) and CameraAnimacao.bateria_visivel(10, 0.2)
+		and CameraAnimacao.bateria_visivel(50, 0.7))
 
 	# desfoque de movimento: parado não borra; girar, andar e saltar borram na medida do movimento; um salto de posição
 	# (nascimento, início de rodada) não borra
@@ -90,7 +215,8 @@ func _run() -> void:
 		d.atualizar(cam, dt, aspecto)
 	var esperado_lado := -(2.0 / DesfoqueMovimento.PROFUNDIDADE) * f_u * DesfoqueMovimento.OBTURADOR
 	_check("andar para a direita a 2 m/s: a imagem anda para a esquerda, na medida",
-		absf(d.arrasto.x - esperado_lado) < absf(esperado_lado) * 0.05, "%f esperado %f" % [d.arrasto.x, esperado_lado])
+		absf(d.arrasto.x - esperado_lado) < absf(esperado_lado) * 0.05,
+		"%f esperado %f" % [d.arrasto.x, esperado_lado])
 
 	d = DesfoqueMovimento.new()
 	for i in 120:
