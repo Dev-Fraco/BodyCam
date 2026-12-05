@@ -86,6 +86,13 @@ func recarregando() -> bool:
 	return _recarga_ate >= 0.0
 
 
+## Quanto da recarga já passou, de 0 a 1 (a animação da arma lê este valor). Fora da recarga, é 0.
+func progresso_recarga(agora: float) -> float:
+	if not recarregando():
+		return 0.0
+	return clampf(1.0 - (_recarga_ate - agora) / _recarga, 0.0, 1.0)
+
+
 func iniciar_recarga(agora: float) -> bool:
 	if recarregando() or municao >= pente or reserva <= 0:
 		return false

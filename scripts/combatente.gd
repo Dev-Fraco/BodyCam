@@ -36,7 +36,7 @@ func configurar(nome_: String, time_: int) -> void:
 
 func _ready() -> void:
 	collision_layer = Balistica.CAMADA_COMBATENTE
-	collision_mask = Balistica.CAMADA_MUNDO
+	collision_mask = Balistica.CAMADA_MUNDO | Balistica.CAMADA_PORTA
 	add_to_group(&"combatente")
 	if arma == null:
 		arma = Arma.new(&"glock")

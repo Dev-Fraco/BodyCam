@@ -17,6 +17,7 @@ TESTES=(
 	teste_toque
 	teste_hud
 	teste_realismo
+	teste_casa
 	teste_mira
 	teste_acustica
 	teste_projeteis

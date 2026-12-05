@@ -1,7 +1,8 @@
 class_name Mapa
 extends Node3D
-## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, uma casa real de dois
-## andares no centro (CC0, com escada, janelas, portas, piso e mobília, parte quebrada), paredes, caixas e coberturas.
+## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, uma casa de um andar com
+## seis cômodos no centro (CasaModular: kit modular CC0, portas abertas, janelas que quebram), grama, arbustos, paredes,
+## caixas e coberturas.
 ## Terreno, casa, paredes e caixas têm colisão e entram na malha de navegação dos bots. Os nascimentos ficam nas pontas:
 ## azul a oeste, laranja a leste. Há duas zonas de piso com superfície diferente (grama e cascalho): o passo do jogador
 ## muda de som em cada uma.
@@ -42,12 +43,11 @@ const MATERIAIS := {
 ## Zonas de piso em metros (x, z), já reduzidas: a grama é o canto sudoeste; o cascalho, o nordeste.
 const ZONA_GRAMA := Rect2(-32.0 * ESCALA_MAPA, 8.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA)
 const ZONA_CASCALHO := Rect2(18.0 * ESCALA_MAPA, -23.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 10.0 * ESCALA_MAPA)
-## A casa (CC0, Blender → glTF) fica no centro do mapa, com a origem no centro do corpo de pedra. A entrada da escada
-## fica do lado de +Z. CASA é a área das paredes, em x e z: quem precisa saber se um ponto está dentro (o som) usa esta área.
-const MODELO_CASA := "res://assets/modelos/casa_dois_andares/casa_dois_andares.glb"
-const CASA := Rect2(-4.6, -7.9, 9.2, 15.8)
-## Área plana sob a casa, com a escada e a varanda (folga de uma parte da casa para o terreno não subir por baixo dela).
-const ZONA_CASA_PLANA := Rect2(-7.0, -13.0, 16.0, 26.0)
+## A casa fica no centro do mapa, com a origem no centro (ver CasaModular): 16 × 14 m. CASA é a área dela, em x e z: quem
+## precisa saber se um ponto está dentro (o som) usa esta área.
+const CASA := Rect2(-8.0, -7.0, 16.0, 14.0)
+## Área plana sob a casa, com uma folga de 1 m: o terreno não sobe por baixo das paredes.
+const ZONA_CASA_PLANA := Rect2(-9.0, -8.0, 18.0, 16.0)
 ## Coberturas reais (Poly Haven, CC0). O tamanho e o centro da colisão vêm da medição do modelo em escala 1:1.
 const MODELO_BARREIRA := "res://assets/modelos/concrete_road_barrier/concrete_road_barrier_1k.gltf"
 const TAMANHO_BARREIRA := Vector3(1.55, 0.84, 0.64)
@@ -68,6 +68,8 @@ var pontos_patrulha: Array[Vector3] = [
 	Vector3(-17.5, 0.0, -14.0), Vector3(-3.5, 0.0, -14.0), Vector3(3.5, 0.0, -14.0), Vector3(17.5, 0.0, -14.0),
 	Vector3(-17.5, 0.0, 14.0), Vector3(-3.5, 0.0, 14.0), Vector3(3.5, 0.0, 14.0), Vector3(17.5, 0.0, 14.0),
 	Vector3(-14.0, 0.0, 0.0), Vector3(14.0, 0.0, 0.0), Vector3(-9.0, 0.0, -7.0), Vector3(9.0, 0.0, 7.0),
+	# dentro da casa: sala, cozinha, quarto e corredor
+	Vector3(-4.0, 0.0, -3.0), Vector3(5.0, 0.0, -3.0), Vector3(-3.0, 0.0, 5.0), Vector3(0.0, 0.0, 1.0),
 ]
 var nascimento_azul: Array[Vector3] = [
 	Vector3(-28.0, 0.0, -14.0), Vector3(-28.0, 0.0, -9.8), Vector3(-28.0, 0.0, -5.6),
@@ -84,11 +86,20 @@ func construir() -> void:
 	# a malha sai das colisões (não das malhas visuais): é mais barato e é o que se usa para bake em tempo de execução
 	var malha_nav := NavigationMesh.new()
 	malha_nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	malha_nav.agent_radius = 0.5
-	malha_nav.agent_height = 2.0
-	malha_nav.cell_size = 0.25
+	malha_nav.geometry_collision_mask = Balistica.CAMADA_MUNDO
+	# as portas do kit têm vão de 0,9 m e a folha aberta fica no batente: com raio de 0,5 m o navmesh fecharia todas elas.
+	# Raio e célula de 0,2 m deixam uns 0,4 m livres ao lado da folha
+	malha_nav.agent_radius = 0.2
+	# altura de 1,8 m (uma pessoa). O lintel das portas fica a 2,1 m: com a grade vertical padrão (0,25 m) o piso e o lintel
+	# arredondam para cima e a folga cai abaixo de 1,8 m, o que fecharia a passagem. Grade de 0,1 m deixa 2 m de folga
+	malha_nav.agent_height = 1.8
+	malha_nav.cell_height = 0.1
+	malha_nav.cell_size = 0.2
 	regiao.navigation_mesh = malha_nav
 	add_child(regiao)
+	# o mapa de navegação tem a mesma célula da malha (senão o motor avisa e a grade desalinha as bordas)
+	NavigationServer3D.map_set_cell_size(regiao.get_navigation_map(), malha_nav.cell_size)
+	NavigationServer3D.map_set_cell_height(regiao.get_navigation_map(), malha_nav.cell_height)
 	_ruido = FastNoiseLite.new()
 	_ruido.seed = SEMENTE_RELEVO
 	_ruido.frequency = FREQUENCIA_RELEVO
@@ -100,11 +111,24 @@ func construir() -> void:
 	_divisorias()
 	_casa()
 	_quintal()
-	# campo de grama sobre a zona (instancing: um campo inteiro numa chamada de desenho)
-	var grama := Grama.new()
-	grama.area = ZONA_GRAMA.size
-	grama.position = Vector3(ZONA_GRAMA.get_center().x, 0.02, ZONA_GRAMA.get_center().y)
-	add_child(grama)
+	# grama: a zona de grama (mais densa) e o resto do campo, fora da casa e das zonas de piso (instancing: um campo por
+	# chamada de desenho), com arbustos por cima
+	var zona := Grama.new()
+	zona.area = ZONA_GRAMA.size
+	zona.position = Vector3(ZONA_GRAMA.get_center().x, 0.02, ZONA_GRAMA.get_center().y)
+	zona.altura = Callable(self, "altura_do_terreno")
+	add_child(zona)
+	var campo := Grama.new()
+	campo.area = Vector2(LIMITE_X * 2.0, LIMITE_Z * 2.0)
+	campo.densidade = 4.0
+	campo.semente = 11
+	campo.altura = Callable(self, "altura_do_terreno")
+	var fora: Array[Rect2] = [Rect2(-8.6, -7.6, 17.2, 15.2), ZONA_GRAMA, ZONA_CASCALHO]
+	campo.excluir = fora
+	add_child(campo)
+	var arbustos := Vegetacao.new()
+	add_child(arbustos)
+	arbustos.construir(self)
 	regiao.bake_navigation_mesh(false)
 
 
@@ -186,15 +210,12 @@ func _divisorias() -> void:
 	_bloco(Vector3(x, altura_meia, zc), Vector3(ESPESSURA, ALTURA_PAREDE, comprimento), TIPO_PAREDE)
 
 
-## A casa de dois andares (modelo real, CC0). Cada malha ganha colisão triangular, para as paredes, as escadas e a mobília
-## barrarem o caminho do jeito que aparecem.
+## A casa (CasaModular): paredes, portas, janelas e mobília entram na malha de navegação, como as outras colisões.
 func _casa() -> void:
-	var cena: PackedScene = load(MODELO_CASA)
-	var casa: Node3D = cena.instantiate()
+	var casa := CasaModular.new()
 	casa.name = "Casa"
 	regiao.add_child(casa)
-	for mi in _malhas(casa):
-		mi.create_trimesh_collision()
+	casa.construir()
 
 
 func _malhas(no: Node) -> Array[MeshInstance3D]:

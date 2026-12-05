@@ -5,6 +5,8 @@ extends RefCounted
 
 ## Tempo máximo no ar (s). Uma bala que não bateu em nada e não saiu do alcance para antes disso.
 const TEMPO_VIDA := 3.0
+## Fração da velocidade que a bala mantém ao atravessar uma janela quebrada.
+const FATOR_VIDRO := 0.85
 
 var origem: Vector3
 var posicao: Vector3
@@ -53,9 +55,22 @@ func avancar(dt: float, espaco: PhysicsDirectSpaceState3D) -> Dictionary:
 	posicao = depois
 	_percorrido += antes.distance_to(depois)
 	tempo_voo += dt
-	var consulta := PhysicsRayQueryParameters3D.create(antes, depois, Balistica.CAMADA_MUNDO | Balistica.CAMADA_COMBATENTE)
-	consulta.exclude = [_excluir]
+	var mascara := Balistica.CAMADA_MUNDO | Balistica.CAMADA_COMBATENTE | Balistica.CAMADA_PORTA
+	var direcao := (depois - antes).normalized()
+	var excluidos: Array[RID] = [_excluir]
+	var consulta := PhysicsRayQueryParameters3D.create(antes, depois, mascara)
+	consulta.exclude = excluidos
 	var acerto: Dictionary = espaco.intersect_ray(consulta)
+	# uma janela inteira segura a bala; quebrada, ela deixa passar e a bala perde um pouco de velocidade
+	while not acerto.is_empty() and acerto["collider"] is Vidro:
+		var vidro := acerto["collider"] as Vidro
+		var ponto_vidro: Vector3 = acerto["position"]
+		vidro.quebrar(ponto_vidro, direcao)
+		excluidos.append(vidro.get_rid())
+		velocidade *= FATOR_VIDRO
+		consulta = PhysicsRayQueryParameters3D.create(ponto_vidro + direcao * 0.01, depois, mascara)
+		consulta.exclude = excluidos
+		acerto = espaco.intersect_ray(consulta)
 	if not acerto.is_empty():
 		ativo = false
 		var ponto: Vector3 = acerto["position"]

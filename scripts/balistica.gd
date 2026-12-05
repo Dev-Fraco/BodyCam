@@ -7,6 +7,8 @@ extends RefCounted
 const ALCANCE := 250.0
 const CAMADA_MUNDO := 1
 const CAMADA_COMBATENTE := 2
+## Portas abertas: a folha é física (bloqueia o passo e a bala), mas não entra no navmesh.
+const CAMADA_PORTA := 4
 const GRAVIDADE := 9.81
 ## Ar ao nível do mar, a 20 °C (kg/m³).
 const DENSIDADE_AR := 1.2

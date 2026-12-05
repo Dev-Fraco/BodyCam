@@ -19,7 +19,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 - **Passos:** a cada passo, um som do piso sob o pé (concreto, grama ou cascalho), em volume baixo (andando, entre −20 e −14 dB; ao pousar, −12 dB). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
-- **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar.
+- **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar. A arma também se mexe na recarga: desce até a altura do quadril, gira um pouco para trocar o pente e sobe de volta, no tempo de recarga de cada arma (`Arma.progresso_recarga`, `_atualizar_visual()` em `scripts/jogador.gd`). É uma animação feita por código, não um modelo animado.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
 - **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e portas, e o interior fica escuro (tonemap ACES no ambiente, `_montar_ambiente()` em `scripts/principal.gd`).
 
@@ -36,6 +36,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Rastro:** a bala aparece como uma faixa curta e brilhante, do tamanho de um trecho de voo (velocidade × 0,0025 s, entre 0,35 e 2 m). Quando ela bate na parede, solta uma rajada de poeira; contra um combatente, o dano e a marca de acerto da câmera corporal.
 - **Velocidade real:** a bala cruza o mapa em uns 0,1 s (a 9 mm em cerca de 0,13 s até 40 m). Na tela ela aparece como um traço rápido. `ESCALA_TEMPO` em `scripts/projeteis.gd` deixa a bala mais lenta para ver, sem mudar a trajetória (o padrão é 1.0).
 - **Bots:** os bots atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
+- **Janelas:** cada janela tem uma vidraça (`scripts/vidro.gd`). A primeira bala a quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade. A moldura continua sólida.
 
 ### No celular
 
@@ -50,10 +51,11 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com muro em volta e terreno ondulado. O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, na casa, nos nascimentos e na borda.
 
-- **Casa de dois andares no centro:** modelo CC0 com escada externa, varanda, janelas, portas, piso de madeira e ladrilho, paredes de madeira e pedra e mobília. Parte da mobília está quebrada: cama tombada, poltrona caída, mesa de centro inclinada e estante no chão. A casa tem escala real (1:1); o que encolhe é o campo.
+- **Casa de um andar no centro (16 × 14 m):** seis cômodos (sala, cozinha, banheiro, quarto, escritório e um corredor no meio), montados com o kit modular Interior Kit v1 (paredes, portas, janelas e mobília). Todas as portas ficam abertas, encostadas na parede; a folha tem colisão própria na camada 4 (`Balistica.CAMADA_PORTA`), que bloqueia o passo e a bala mas não entra no navmesh. As vidraças quebram com tiro. A planta é a tabela `LINHAS` em `scripts/casa_modular.gd`. A casa tem escala real (1:1); o que encolhe é o campo.
 - **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
+- **Chão vivo:** grama cobre o campo inteiro, fora da casa e das zonas de piso (cerca de 8 mil lâminas, em `scripts/grama.gd`), e 35 arbustos de Poly Haven espalhados por cima (`scripts/vegetacao.gd`). Não há árvores.
 - **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
-- **Nascimentos:** azul a oeste, laranja a leste. Os pontos de patrulha ficam fora da casa, e o teste confere que todos são alcançáveis a partir do nascimento azul.
+- **Nascimentos:** azul a oeste, laranja a leste. Alguns pontos de patrulha ficam dentro da casa (sala, cozinha, quarto e corredor); o teste confere que o navmesh liga o corredor a todos os cômodos.
 
 ## Som dos disparos
 
@@ -79,7 +81,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda onze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) e os projéteis (queda, cruz, clarão e rastro). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda doze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, cruz, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e vegetação). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -92,22 +94,20 @@ Tudo abaixo é **CC0** (domínio público).
 | High Poly Glock-18 (sem textura própria, com `Glock.png`) | OpenGameArt | a Glock na mão (`assets/modelos/armas/glock18.glb`) |
 | High Poly AK-47 | OpenGameArt | o AK-47 na mão, sem textura (`assets/modelos/armas/ak47.glb`) |
 
-**Casa de dois andares (CC0)**
+**Casa de um andar (Interior Kit v1)**
 
 | Asset | Usado para |
 |---|---|
-| `casa_dois_andares/casa_dois_andares.glb` | a casa inteira (paredes, escada, varanda, telhado, portas, janelas e mobília), montada a partir de *Two Story House*, de 13black_cat69 (OpenGameArt, CC0). Ver `assets/modelos/casa_dois_andares/LICENCA.md` |
+| `assets/modelos/casa_moderna/*.glb` (20 modelos: paredes, portas, janelas, piso, teto e mobília) | a casa de seis cômodos (`scripts/casa_modular.gd`). As texturas vêm dentro dos GLB. As texturas PBR do kit são de Poly Haven (CC0) |
+| *Interior Kit v1 — Lifelike Home & Office Asset Pack* (licença própria: uso pessoal e comercial; não pode ser revendido nem redistribuído como pacote de assets) | os modelos acima |
 
-**Mobília e objetos (CC0, [Poly Haven](https://polyhaven.com)), colocados dentro da casa**
+**Casa antiga (sem uso):** `assets/modelos/casa_dois_andares/` (*Two Story House*, de 13black_cat69, CC0, com a mobília embutida no modelo; ver `LICENCA.md`) não é mais carregada por cena nenhuma. Os arquivos continuam no repositório.
+
+**Vegetação (CC0, Poly Haven)**
 
 | Asset | Usado para |
 |---|---|
-| `old_bed_frame` | cama (quebrada, tombada) |
-| `ClassicNightstand_01`, `painted_wooden_cabinet_02` | criado-mudo e guarda-roupa |
-| `sofa_02`, `ArmChair_01`, `coffee_table_round_01` | sofá, poltrona caída e mesa de centro tombada |
-| `dining_table`, `dining_chair_02` | mesa e cadeiras da sala de jantar |
-| `electric_stove`, `drawer_cabinet`, `Shelf_01` | fogão, gaveteiro e estante caída |
-| `cardboard_box_01` | caixas de papelão |
+| `shrub_02_cc0`, `shrub_03_cc0`, `wild_rooibos_bush_cc0` | arbustos no campo (`scripts/vegetacao.gd`), ver `assets/modelos/vegetacao/LICENCA.md` |
 
 **Quintal (CC0, Poly Haven)**
 
@@ -136,11 +136,12 @@ Tudo abaixo é **CC0** (domínio público).
 | passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
 | estalo, corpo e cauda dos disparos (derivados dos dois tiros de cada arma, por filtros, com `tools/gerar_camadas_tiros.py`) | os tiros acima | camadas dos disparos (`assets/sons/tiros/camadas/`) |
 
-A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/grama.gd`, `shaders/grama.gdshader`).
+A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/grama.gd`, `shaders/grama.gdshader`). Os arbustos (`scripts/vegetacao.gd`) também são MultiMesh, um por modelo.
 
 ## Ainda falta
 
-- **Escada interior e vidro nas janelas:** o modelo da casa não tem. A escada que existe é a externa.
+- **Casa de um andar:** não tem escada nem segundo andar (o kit não traz escada). Não há árvores.
+- **Som de vidro quebrando:** não há. A janela quebra só com o som do disparo.
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
 
 - **Glock 19:** o pedido era a G19, mas não há modelo CC0 baixável daqui. O jogo usa a **Glock 18**, que é da mesma família (a G18 tem tiro seletivo; no jogo ela é semiautomática, como a G19). Se você baixar um modelo de G19 CC0 pelo navegador, ele pode entrar no lugar da G18 (`MODELOS_ARMA` em `scripts/jogador.gd`).
@@ -151,13 +152,13 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **Ciclo do fuzil:** o ferrolho do AK é um cock de espingarda, como substituto.
 - **AK-47 sem textura:** o modelo tem cor única.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
-- **Casa:** o modelo é CC0, mas tem janelas sem vidro e não tem escada interior: a escada que existe é a externa. A mobília é parte do modelo e parte de objetos CC0 do Poly Haven, e a parte quebrada é posicionada à mão.
+- **Casa:** a planta e a mobília são escritas à mão (`LINHAS` e `MOVEIS` em `scripts/casa_modular.gd`). Os LODs do kit não entraram no projeto: o jogo usa só os GLB. O perfil de reverberação ainda se chama `casa_pequena`, embora a casa tenha seis cômodos.
 - **Multiplayer.** Não há código de rede. O som dos disparos já está pensado para ele (ver *Som dos disparos*): o que viajaria pela rede é o evento do tiro, nunca o áudio.
 - **Armas do pedido de áudio:** o pedido citava M4, SCAR, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que só tem Glock e AK-47. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem e de arma.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, o balanço e o som dos disparos não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama, os arbustos, a casa, o balanço, a animação de recarga e o som dos disparos não foram avaliados num celular.
 - **Mira no peito:** a Glock e o AK-47 usam a mesma posição e o mesmo zoom (`POSICAO_MIRA`, `FOV_MIRA`), sem calibração por arma.
 - **Ícone do app:** usa o padrão do Godot.
 
@@ -168,7 +169,8 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/bot.gd`: visão, reação e tiro dos bots (as balas são lançadas com `Projeteis.lancar`).
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`) e o laser (`_atualizar_laser()`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira, direção do cano e a simulação completa usada pelo laser e pelos testes.
-- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` instancia o modelo da casa com colisão triangular, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
+- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` monta a casa de módulos (`CasaModular`) na malha de navegação, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
+- `scripts/casa_modular.gd`: a casa. `LINHAS` é a planta, com um símbolo por módulo (S parede, J janela, D porta aberta, E porta que abre para o outro lado) e `MOVEIS` é a mobília. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m e célula vertical de 0,1 m: com a grade padrão de 0,25 m, o lintel das portas fechava a passagem.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
 - `scripts/grama.gd` e `shaders/grama.gdshader`: o campo de grama e o vento.

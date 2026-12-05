@@ -279,10 +279,15 @@ func _atualizar_visual(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, fov_alvo, minf(1.0, 10.0 * delta))
 	var alvo_arma: Vector3 = POSICAO_MIRA if mirando else POSICAO_ARMA
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
-	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, 0.0, _recuo_visual * 0.06)
+	# recarga: a arma desce e inclina para o peito no começo, troca o pente no meio e volta à mão no fim
+	var recarga := arma.progresso_recarga(_tempo)
+	var descida := sin(recarga * PI)
+	var troca := 1.0 - minf(1.0, absf(recarga - 0.5) * 2.0)
+	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, -0.09 * descida, 0.05 * descida + _recuo_visual * 0.06)
 	_arma_visual.position = _arma_visual.position.lerp(destino, minf(1.0, 16.0 * delta))
-	# a arma acompanha o recuo e a passada; o giro vem da câmera
-	_arma_visual.rotation = Vector3(_recuo_visual * 0.12, 0.0, passada * 0.025 * _movimento * _intensidade)
+	# a arma acompanha o recuo, a passada e a recarga; o giro vem da câmera
+	_arma_visual.rotation = Vector3(_recuo_visual * 0.12 - 0.32 * descida, 0.0,
+		passada * 0.025 * _movimento * _intensidade + 0.15 * troca)
 
 
 ## A base da mira é a da câmera. A cruz (e a bala) vão para onde ela aponta.

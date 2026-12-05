@@ -117,7 +117,7 @@ func _testa_mapa(p) -> void:
 	for c in p.mapa.get_children():
 		if c is Grama:
 			campos += 1
-	_check("há um campo de grama no mapa", campos == 1, str(campos))
+	_check("há campos de grama no mapa (a zona e o campo inteiro)", campos >= 2, str(campos))
 
 
 ## Cenário completo: a casa de dois andares e o quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
@@ -127,18 +127,8 @@ func _testa_cenario(p) -> void:
 	var regiao: NavigationRegion3D = mapa.regiao
 	var casa: Node3D = regiao.get_node_or_null("Casa")
 	var malhas_com_colisao := 0
-	var no_andar_de_cima := 0
-	var no_teto := 0
 	if casa != null:
-		for mi in mapa._malhas(casa):
-			for f in mi.get_children():
-				if f is StaticBody3D:
-					malhas_com_colisao += 1
-					break
-			if mi.global_position.y > 6.0:
-				no_andar_de_cima += 1
-			if mi.global_position.y > 10.0:
-				no_teto += 1
+		malhas_com_colisao = _corpos(casa)
 	var com_modelo := 0
 	for no in regiao.get_children():
 		if not (no is StaticBody3D):
@@ -147,10 +137,9 @@ func _testa_cenario(p) -> void:
 			if not (f is CollisionShape3D or f is MeshInstance3D):
 				com_modelo += 1
 				break
-	_check("a casa de dois andares está no mapa, com colisão nas paredes e no piso", malhas_com_colisao >= 100, str(malhas_com_colisao))
-	_check("a casa tem andar de cima (piso e paredes acima de 6 m)", no_andar_de_cima >= 20, str(no_andar_de_cima))
-	_check("a casa tem telhado", no_teto >= 3, str(no_teto))
-	_check("a casa tem cama quebrada e poltrona caída", casa != null and casa.find_child("Cama_quebrada", true, false) != null and casa.find_child("Poltrona_caida", true, false) != null)
+	_check("a casa está no mapa, com colisão nas paredes, nas portas e nas janelas", malhas_com_colisao >= 60, str(malhas_com_colisao))
+	_check("a casa tem telhado", casa != null and casa.get_node_or_null("Teto") != null)
+	_check("a casa tem as portas abertas e a mobília do kit", casa != null and casa.find_children("Dobradica", "", true, false).size() == 8 and casa.find_children("Movel_*", "", false, false).size() == 25)
 	_check("o cenário tem objetos reais (barreiras e caixas militares)", com_modelo >= 4, str(com_modelo))
 
 	await _fisica(10)
@@ -174,6 +163,13 @@ func _testa_cenario(p) -> void:
 		if caminho.is_empty() or Vector2(caminho[caminho.size() - 1].x, caminho[caminho.size() - 1].z).distance_to(Vector2(ponto.x, ponto.z)) > 0.5:
 			inalcancaveis.append(ponto)
 	_check("todos os pontos de patrulha são alcançáveis a partir do nascimento azul", inalcancaveis.is_empty(), str(inalcancaveis))
+
+
+func _corpos(no: Node) -> int:
+	var total := 1 if no is StaticBody3D else 0
+	for filho in no.get_children():
+		total += _corpos(filho)
+	return total
 
 
 func _testa_jogador(p) -> void:
