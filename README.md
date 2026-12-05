@@ -21,6 +21,12 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
 - **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
+- **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e portas, e o interior fica escuro (tonemap ACES no ambiente, `_montar_ambiente()` em `scripts/principal.gd`).
+
+### Mira
+
+- **Mira livre:** o mouse mexe a arma e a cruz um pouco antes de a tela inteira girar. Arma e cruz andam dentro de uma zona pequena; só o que passa dela gira a câmera. Sem movimento, tudo volta ao centro em cerca de um segundo.
+- **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve, e um **laser tático** (ponto vermelho no mundo) mostra onde a bala acerta.
 
 ### No celular
 
@@ -45,7 +51,7 @@ Um quintal de 120 × 80 m, com muro em volta, e três áreas:
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda sete testes headless (armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque e o realismo: sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda oito testes headless (armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque e o realismo: sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), e a mira (mira livre, laser, cruz no HUD, lente e ambiente). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -100,7 +106,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **Multiplayer.**
 - **Animações** de personagem e de arma.
 - **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O APK ainda precisa ser instalado e jogado num aparelho; a lente, a grama e o balanço não foram avaliados num celular.
-- **Mira (ADS):** as duas armas usam a mesma posição de mira (`POSICAO_MIRA`), que não foi calibrada para o AK.
+- **Mira no peito:** a Glock e o AK-47 usam a mesma posição e o mesmo zoom (`POSICAO_MIRA`, `FOV_MIRA`), sem calibração por arma.
 - **Ícone do app:** usa o padrão do Godot.
 
 ## Onde mexer
@@ -108,7 +114,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, recuo, precisão, pente, preço).
 - `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
 - `scripts/bot.gd`: visão, reação e tiro dos bots.
-- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento e ponta do cano).
+- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento e ponta do cano); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`) e o laser (`_atualizar_laser()`).
 - `scripts/mapa.gd`: o cenário. `_casa()`, `_armazem()` e `_quintal()` montam cada área; `OBJETOS` tem os modelos com a colisão medida; `ZONA_GRAMA` e `ZONA_CASCALHO` marcam os pisos; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`).
 - `scripts/grama.gd` e `shaders/grama.gdshader`: o campo de grama e o vento.

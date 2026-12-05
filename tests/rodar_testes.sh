@@ -16,6 +16,7 @@ TESTES=(
 	teste_partida
 	teste_toque
 	teste_realismo
+	teste_mira
 )
 
 FALHAS=0

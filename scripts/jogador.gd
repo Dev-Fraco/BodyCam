@@ -12,10 +12,16 @@ const SENSIBILIDADE := 0.0022
 const OLHOS_EM_PE := 1.65
 const OLHOS_AGACHADO := 1.05
 const FOV_NORMAL := 72.0
-const FOV_MIRA := 48.0
+## Mirar é "mira no peito": a arma sobe até o peito, com um zoom leve, e o laser mostra onde a bala acerta. Não há
+## alça e massa colada no olho, como numa luneta.
+const FOV_MIRA := 62.0
 const LIMITE_OLHAR := 1.45
 const POSICAO_ARMA := Vector3(0.22, -0.2, -0.42)
-const POSICAO_MIRA := Vector3(0.0, -0.12, -0.3)
+const POSICAO_MIRA := Vector3(0.1, -0.15, -0.34)
+## Mira livre: a cruz e a arma se mexem dentro desta zona (rad) antes de a câmera girar. Sem entrada, voltam ao centro.
+const ZONA_MIRA_LIVRE := Vector2(0.075, 0.055)
+const RETORNO_MIRA_LIVRE := 5.0
+const COR_LASER := Color(1.0, 0.1, 0.08)
 ## Comprimento do passo (m): curto e lento agachado ou mirando; normal andando; longo correndo.
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
@@ -54,6 +60,9 @@ var _luz_cano: OmniLight3D
 var _som_tiro: AudioStreamPlayer3D
 var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
+## Mira livre (rad): quanto a cruz está deslocada do centro da câmera. Ela absorve o primeiro pedaço do giro.
+var mira_livre := Vector2.ZERO
+var _laser: MeshInstance3D
 
 
 func _ready() -> void:
@@ -82,6 +91,7 @@ func _ready() -> void:
 	add_child(_som_mecanico)
 	_som_passo = AudioStreamPlayer.new()
 	add_child(_som_passo)
+	_criar_laser()
 	_atualizar_modelo()
 
 
@@ -92,9 +102,18 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 ## Gira o olhar por um deslocamento em pixels. Serve ao mouse e ao arrasto na tela (que tem a sua própria sensibilidade).
+## A mira livre absorve o primeiro pedaço do giro (a cruz e a arma se mexem dentro da zona); só o que passa da zona
+## gira a câmera.
 func girar(dx: float, dy: float) -> void:
-	rotation.y -= dx * SENSIBILIDADE
-	olhos.rotation.x = clampf(olhos.rotation.x - dy * SENSIBILIDADE, -LIMITE_OLHAR, LIMITE_OLHAR)
+	var delta := Vector2(-dx, -dy) * SENSIBILIDADE
+	var livre := mira_livre + delta
+	var dentro := Vector2(
+		clampf(livre.x, -ZONA_MIRA_LIVRE.x, ZONA_MIRA_LIVRE.x),
+		clampf(livre.y, -ZONA_MIRA_LIVRE.y, ZONA_MIRA_LIVRE.y))
+	var excesso := livre - dentro
+	mira_livre = dentro
+	rotation.y += excesso.x
+	olhos.rotation.x = clampf(olhos.rotation.x + excesso.y, -LIMITE_OLHAR, LIMITE_OLHAR)
 
 
 func _physics_process(delta: float) -> void:
@@ -112,6 +131,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 		aplicar_gravidade(delta)
 		move_and_slide()
+	_atualizar_laser()
 	_atualizar_visual(delta)
 
 
@@ -132,6 +152,7 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	corpo.visible = false
 	_arma_visual.visible = true
 	_recuo_visual = 0.0
+	mira_livre = Vector2.ZERO
 	_tremor = 0.0
 
 
@@ -187,7 +208,7 @@ func disparar() -> void:
 	var disp: float = arma.dispersao(velocidade_relativa(), agachado, mirando)
 	var origem: Vector3 = camera.global_position
 	var desvio := Vector3(randf_range(-disp, disp), randf_range(-disp, disp), -1.0)
-	var direcao: Vector3 = (camera.global_transform.basis * desvio).normalized()
+	var direcao: Vector3 = (_base_de_mira() * desvio).normalized()
 	var recuo: Vector2 = arma.registrar_tiro(_tempo)
 	olhos.rotation.x = clampf(olhos.rotation.x - recuo.x, -LIMITE_OLHAR, LIMITE_OLHAR)
 	rotation.y += recuo.y
@@ -227,6 +248,8 @@ func _atualizar_visual(delta: float) -> void:
 		_queda = minf(_queda, velocity.y)
 	_afundamento = lerpf(_afundamento, 0.0, minf(1.0, 6.0 * delta))
 	_tremor = maxf(0.0, _tremor - delta * 5.0)
+	# a mira livre volta ao centro quando o jogador para de girar
+	mira_livre = mira_livre.lerp(Vector2.ZERO, minf(1.0, RETORNO_MIRA_LIVRE * delta))
 	_recuo_visual = lerpf(_recuo_visual, 0.0, minf(1.0, 14.0 * delta))
 	_luz_cano_t = maxf(0.0, _luz_cano_t - delta)
 	_luz_cano.light_energy = 3.0 if _luz_cano_t > 0.0 else 0.0
@@ -251,7 +274,71 @@ func _atualizar_visual(delta: float) -> void:
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
 	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, 0.0, _recuo_visual * 0.06)
 	_arma_visual.position = _arma_visual.position.lerp(destino, minf(1.0, 16.0 * delta))
-	_arma_visual.rotation = Vector3(_recuo_visual * 0.12, 0.0, passada * 0.025 * _movimento * _intensidade)
+	# a arma aponta para a mira livre: ela se mexe antes da câmera
+	_arma_visual.rotation = Vector3(_recuo_visual * 0.12 + mira_livre.y, mira_livre.x, passada * 0.025 * _movimento * _intensidade)
+
+
+## A base da mira: a da câmera, desviada pela mira livre. A cruz (e a bala) vão para onde ela aponta.
+func _base_de_mira() -> Basis:
+	return camera.global_transform.basis * Basis.from_euler(Vector3(mira_livre.y, mira_livre.x, 0.0))
+
+
+## Para onde a mira aponta agora, com a mira livre.
+func direcao_de_mira() -> Vector3:
+	return (_base_de_mira() * Vector3(0.0, 0.0, -1.0)).normalized()
+
+
+## Onde a mira livre cai na tela, em metades da altura a partir do centro (x para a direita, y para baixo).
+func mira_na_tela() -> Vector2:
+	var meia := tan(deg_to_rad(camera.fov) * 0.5)
+	return Vector2(-tan(mira_livre.x), -tan(mira_livre.y)) / meia
+
+
+## Cria o laser tático: uma marca vermelha no mundo (não na arma), escondida até a mira no peito.
+func _criar_laser() -> void:
+	var esfera := SphereMesh.new()
+	esfera.radius = 0.01
+	esfera.height = 0.02
+	esfera.radial_segments = 8
+	esfera.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = COR_LASER
+	mat.emission_enabled = true
+	mat.emission = COR_LASER
+	mat.emission_energy_multiplier = 3.0
+	esfera.material = mat
+	_laser = MeshInstance3D.new()
+	_laser.mesh = esfera
+	_laser.top_level = true
+	_laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_laser.visible = false
+	add_child(_laser)
+
+
+## Laser tático: com a mira no peito, a marca vermelha fica onde a bala acertaria (o raio sai da câmera pela mira livre).
+## A marca cresce com a distância para continuar visível de longe.
+func _atualizar_laser() -> void:
+	if not (mirando and vivo):
+		_laser.visible = false
+		return
+	var origem := camera.global_position
+	var fim := origem + direcao_de_mira() * Balistica.ALCANCE
+	var consulta := PhysicsRayQueryParameters3D.create(origem, fim, Balistica.CAMADA_MUNDO | Balistica.CAMADA_COMBATENTE)
+	consulta.exclude = [get_rid()]
+	var acerto: Dictionary = get_world_3d().direct_space_state.intersect_ray(consulta)
+	if acerto.is_empty():
+		_laser.visible = false
+		return
+	var ponto: Vector3 = acerto["position"]
+	var normal: Vector3 = acerto["normal"]
+	# a marca (esfera de raio 1 cm) cresce na proporção da distância: tem sempre o mesmo tamanho na tela, e fica
+	# apoiada na superfície, com metade do raio para fora
+	var distancia := origem.distance_to(ponto)
+	var escala := clampf(distancia * 0.9, 1.0, 40.0)
+	_laser.scale = Vector3.ONE * escala
+	_laser.global_position = ponto + normal * 0.005 * escala
+	_laser.visible = true
 
 
 ## Um passo: escolhe o piso sob o pé e toca um dos sons daquele piso, com variação de tom e de volume.

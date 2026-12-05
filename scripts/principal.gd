@@ -59,6 +59,7 @@ func _process(_delta: float) -> void:
 		"placar": partida.placar,
 		"vivo": jogador.vivo,
 		"abertura": jogador.abertura_mira(),
+		"mira_tela": jogador.mira_na_tela(),
 	})
 
 
@@ -126,8 +127,9 @@ func _ao_terminar(vencedor: int) -> void:
 
 func _montar_ambiente() -> void:
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
-	sol.light_energy = 1.3
+	# sol mais baixo e mais forte: sombras longas e luz que entra pelas janelas e portas abertas
+	sol.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+	sol.light_energy = 2.2
 	sol.light_color = Color(1.0, 0.95, 0.88)
 	sol.shadow_enabled = true
 	add_child(sol)
@@ -140,8 +142,14 @@ func _montar_ambiente() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.0
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas dentro da casa e do armazém
+	env.ambient_light_energy = 0.4
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.85
+	# contraste alto e cores um pouco dessaturadas, como numa câmera de segurança
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.2
+	env.adjustment_saturation = 0.9
 	env.fog_enabled = true
 	env.fog_density = 0.0015
 	env.fog_light_color = Color(0.7, 0.72, 0.75)

@@ -115,10 +115,15 @@ func _run() -> void:
 	await _quadros(1)
 	_toca(3, ponto + Vector2(60.0, 0.0), false)
 	await _quadros(2)
+	# a mira livre absorve os primeiros radianos do arrasto (a zona); só o resto gira a câmera
 	var giro: float = jogador.rotation.y - yaw0
 	var esperado: float = -60.0 * ControlesToque.SENSIBILIDADE_TOQUE * Jogador.SENSIBILIDADE
-	_check("arrastar na direita gira o olhar", absf(giro - esperado) < 0.01,
-		"giro %.3f, esperado %.3f" % [giro, esperado])
+	var zona: float = Jogador.ZONA_MIRA_LIVRE.x
+	var pela_camera: float = esperado - clampf(esperado, -zona, zona)
+	_check("arrastar na direita gira o olhar (o que passa da zona da mira livre)", absf(giro - pela_camera) < 0.01,
+		"giro %.3f, esperado %.3f" % [giro, pela_camera])
+	_check("arrastar na direita mexe a mira livre antes da câmera", jogador.mira_livre.x < -0.01,
+		"mira livre %.3f" % jogador.mira_livre.x)
 
 	# ATIRAR segurado dispara a SMG (automática)
 	var municao0: int = jogador.arma.municao
