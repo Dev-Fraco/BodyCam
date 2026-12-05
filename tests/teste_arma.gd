@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste (headless) das armas: catálogo (Glock e AK-47), cadência, tiro único e rajada, dispersão, recarga e preços.
+## Teste (headless) das armas: catálogo (pistola e SCAR-H), cadência, tiro único e rajada, dispersão, recarga e preços.
 
 var _falhas := 0
 
@@ -11,15 +11,16 @@ func _check(nome: String, ok: bool, info: String = "") -> void:
 
 
 func _initialize() -> void:
-	var glock := Arma.new(&"glock")
-	var ak := Arma.new(&"ak47")
-	_check("o catálogo tem só a Glock e o AK-47", Arma.CATALOGO.size() == 2)
+	var glock := Arma.new(&"pistola")
+	var ak := Arma.new(&"scar")
+	_check("o catálogo tem só a pistola e o SCAR-H", Arma.CATALOGO.size() == 2)
 	_check("a submetralhadora saiu do catálogo", not Arma.CATALOGO.has(&"smg"))
-	_check("AK-47 é automático e Glock não é", ak.auto and not glock.auto)
-	_check("Glock começa com pente cheio (17 tiros)", glock.municao == 17, str(glock.municao))
-	_check("catálogo: AK-47 custa 2700", Arma.CATALOGO[&"ak47"]["preco"] == 2700)
-	_check("a Glock é a arma inicial", Arma.new().id == &"glock")
-	_check("arma desconhecida cai na Glock", Arma.new(&"bazuca").id == &"glock")
+	_check("SCAR-H é automático e a pistola não é", ak.auto and not glock.auto)
+	_check("a pistola começa com pente cheio (17 tiros)", glock.municao == 17, str(glock.municao))
+	_check("catálogo: SCAR-H custa 2700", Arma.CATALOGO[&"scar"]["preco"] == 2700)
+	_check("os nomes da HUD são Pistola e SCAR-H", glock.nome == "Pistola" and ak.nome == "SCAR-H", glock.nome + " / " + ak.nome)
+	_check("a pistola é a arma inicial", Arma.new().id == &"pistola")
+	_check("arma desconhecida cai na pistola", Arma.new(&"bazuca").id == &"pistola")
 
 	_check("pode atirar no começo", glock.pode_atirar(0.0))
 	glock.registrar_tiro(0.0)
@@ -43,19 +44,19 @@ func _initialize() -> void:
 	_check("agachar reduz a dispersão", ak.dispersao(0.0, true, false) < parado)
 	_check("mirar reduz a dispersão", ak.dispersao(0.0, false, true) < parado)
 
-	var r := Arma.new(&"ak47")
+	var r := Arma.new(&"scar")
 	r.registrar_tiro(0.0)
 	var reserva_antes: int = r.reserva
-	_check("recarga do AK começa com pente faltando", r.iniciar_recarga(2.0))
+	_check("recarga do SCAR-H começa com pente faltando", r.iniciar_recarga(2.0))
 	_check("não conclui a recarga antes do tempo", not r.concluir_recarga(3.0))
 	_check("conclui a recarga depois do tempo", r.concluir_recarga(20.0))
-	_check("recarga do AK enche o pente (30)", r.municao == 30, str(r.municao))
+	_check("recarga do SCAR-H enche o pente (30)", r.municao == 30, str(r.municao))
 	_check("recarga gasta da reserva", r.reserva == reserva_antes - 1, str(r.reserva))
 	_check("não recarrega com pente cheio", not r.iniciar_recarga(21.0))
 
-	var g := Arma.new(&"glock")
+	var g := Arma.new(&"pistola")
 	g.registrar_tiro(0.0)
-	_check("recarga da Glock enche o pente de 17", g.iniciar_recarga(1.0) and g.concluir_recarga(10.0) and g.municao == 17,
+	_check("recarga da pistola enche o pente de 17", g.iniciar_recarga(1.0) and g.concluir_recarga(10.0) and g.municao == 17,
 		str(g.municao))
 
 	print("")

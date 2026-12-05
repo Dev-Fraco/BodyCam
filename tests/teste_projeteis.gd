@@ -58,8 +58,8 @@ func _run() -> void:
 
 
 func _testa_velocidades() -> void:
-	var glock := Arma.new(&"glock")
-	var ak := Arma.new(&"ak47")
+	var glock := Arma.new(&"pistola")
+	var ak := Arma.new(&"scar")
 	_check("a 9 mm sai a 350 m/s", is_equal_approx(glock.velocidade, 350.0), str(glock.velocidade))
 	_check("o 7,62 × 39 sai a 715 m/s", is_equal_approx(ak.velocidade, 715.0), str(ak.velocidade))
 
@@ -79,7 +79,7 @@ func _testa_voo_no_tempo() -> void:
 	var impactos: Array = []
 	g.impacto.connect(func(ponto, normal, alvo): impactos.append(ponto))
 	var cano := Vector3(0.0, 1.2, 0.0)
-	var bala := Projeteis.lancar(atirador, cano, Vector3(0.0, 0.0, -1.0), Arma.new(&"glock"))
+	var bala := Projeteis.lancar(atirador, cano, Vector3(0.0, 0.0, -1.0), Arma.new(&"pistola"))
 	_check("o rastro da bala aparece na hora do tiro", _rastros(g) == 1, str(_rastros(g)))
 	_check("a bala começa na boca do cano", bala.posicao.is_equal_approx(cano))
 
@@ -160,7 +160,7 @@ func _testa_mira_e_clarao() -> void:
 	j._atualizar_visual(Jogador.TEMPO_CLARAO + 0.01)
 	_check("o clarão apaga depois de 0,06 s", not j._clarao.visible and j._luz_cano.light_energy == 0.0)
 
-	# dois tiros a mais (a cadência da Glock pede um intervalo entre eles): mais duas balas e dois clarões
+	# dois tiros a mais (a cadência da pistola pede um intervalo entre eles): mais duas balas e dois clarões
 	j._tempo += 1.0
 	j.disparar()
 	j._tempo += 1.0

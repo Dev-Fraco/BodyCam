@@ -33,13 +33,13 @@ func _run() -> void:
 	root.add_child(bc)
 	await process_frame
 	bc.atualizar({
-		"vida": 73.0, "colete": 40.0, "arma": "AK-47", "municao": 22, "reserva": 90,
+		"vida": 73.0, "colete": 40.0, "arma": "SCAR-H", "municao": 22, "reserva": 90,
 		"recarregando": false, "dinheiro": 1800, "rodada": 3, "fase": 1, "tempo": 75.2,
 		"placar": [2, 1], "vivo": true,
 	})
 	_check("vida aparece no HUD", bc._vida.text == "VIDA  73", bc._vida.text)
 	_check("colete aparece no HUD", bc._colete.text == "COLETE  40", bc._colete.text)
-	_check("munição aparece com arma e pente", bc._municao.text.contains("22 / 90") and bc._municao.text.contains("AK-47"),
+	_check("munição aparece com arma e pente", bc._municao.text.contains("22 / 90") and bc._municao.text.contains("SCAR-H"),
 		bc._municao.text)
 	_check("rodada e tempo aparecem (1:16 arredondado para cima)",
 		bc._rodada.text.contains("RODADA 3") and bc._rodada.text.contains("1:16"), bc._rodada.text)
@@ -47,23 +47,23 @@ func _run() -> void:
 	_check("vivo: sem aviso de eliminado", bc._status.text == "")
 
 	bc.atualizar({
-		"vida": 0.0, "colete": 0.0, "arma": "Glock", "municao": 17, "reserva": 51,
+		"vida": 0.0, "colete": 0.0, "arma": "Pistola", "municao": 17, "reserva": 51,
 		"recarregando": true, "dinheiro": 200, "rodada": 4, "fase": 0, "tempo": 9.0,
 		"placar": [0, 0], "vivo": false,
 	})
 	_check("morto mostra ELIMINADO", bc._status.text.contains("ELIMINADO"))
 	_check("recarregando aparece na munição", bc._municao.text.contains("RECARREGANDO"))
 
-	bc.registrar_morte("Azul 2", "Você", "AK-47", true)
-	bc.registrar_morte("Laranja 1", "Azul 3", "Glock", false)
+	bc.registrar_morte("Azul 2", "Você", "SCAR-H", true)
+	bc.registrar_morte("Laranja 1", "Azul 3", "Pistola", false)
 	_check("feed registra a morte com a arma e a marca de cabeça",
 		bc._feed.text.contains("Você") and bc._feed.text.contains("cabeça") and bc._feed.text.contains("Azul 2"), bc._feed.text)
 	for i in 10:
-		bc.registrar_morte("X%d" % i, "Y", "Glock", false)
+		bc.registrar_morte("X%d" % i, "Y", "Pistola", false)
 	_check("feed guarda só as últimas cinco mortes", bc._feed_linhas.size() == 5)
 
-	bc.mostrar_menu(true, "COMPRA\n1   AK-47   $2700")
-	_check("menu aparece com as opções", bc._menu.visible and bc._menu.text.contains("AK-47"))
+	bc.mostrar_menu(true, "COMPRA\n1   SCAR-H   $2700")
+	_check("menu aparece com as opções", bc._menu.visible and bc._menu.text.contains("SCAR-H"))
 	bc.mostrar_menu(false)
 	_check("menu fecha", not bc._menu.visible)
 

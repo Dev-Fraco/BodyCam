@@ -4,13 +4,14 @@ extends RefCounted
 ## números são de jogo (ajustáveis no CATALOGO). Quem atira decide o resto (raio, dano, som, coice): aqui só fica o que
 ## é da arma.
 
-## Duas armas: a Glock (pistola semiautomática, 9 mm, a arma inicial) e o AK-47 (fuzil automático, 7,62 × 39).
+## Duas armas: a pistola (semiautomática, 9 mm, a arma inicial) e o SCAR-H (fuzil automático). O SCAR-H leva os números que
+## eram do AK-47 (dano, cadência, pente, preço e balística de 7,62 × 39), para o balanço não mudar com a troca de modelo.
 ## "velocidade" é a velocidade de boca da bala (m/s), "calibre" o diâmetro (m) e "massa" a da bala (kg): com eles a
 ## bala tem a trajetória real (queda e arrasto). A 9 mm sai a uns 350 m/s; o 7,62 × 39, a uns 715 m/s.
 const CATALOGO := {
-	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "auto": false, "preco": 200,
+	&"pistola": {"nome": "Pistola", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "auto": false, "preco": 200,
 		"velocidade": 350.0, "calibre": 0.009, "massa": 0.008},
-	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 2700,
+	&"scar": {"nome": "SCAR-H", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 2700,
 		"velocidade": 715.0, "calibre": 0.00762, "massa": 0.008},
 }
 
@@ -33,8 +34,8 @@ var _tiros_seguidos := 0
 var _recarga_ate := -1.0
 
 
-func _init(arma_id: StringName = &"glock") -> void:
-	id = arma_id if CATALOGO.has(arma_id) else &"glock"
+func _init(arma_id: StringName = &"pistola") -> void:
+	id = arma_id if CATALOGO.has(arma_id) else &"pistola"
 	var d: Dictionary = CATALOGO[id]
 	nome = String(d["nome"])
 	dano = float(d["dano"])

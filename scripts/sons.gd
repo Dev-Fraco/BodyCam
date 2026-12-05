@@ -23,7 +23,7 @@ const PASSO_VARIANTES := 6
 ## "potencia" é o peso da arma na saturação do microfone e na prioridade das vozes; "alcance" é a distância máxima
 ## em que o tiro ainda é tocado (acima disso o som é cortado).
 const CAMADAS_TIRO := {
-	&"glock": {
+	&"pistola": {
 		"potencia": 0.8,
 		"alcance": 160.0,
 		"camadas": {
@@ -33,7 +33,7 @@ const CAMADAS_TIRO := {
 			"cauda": {"arquivos": ["tiros/camadas/glock_a_cauda.ogg", "tiros/camadas/glock_b_cauda.ogg"], "ganho_db": 15.0},
 		},
 	},
-	&"ak47": {
+	&"scar": {
 		"potencia": 1.0,
 		"alcance": 220.0,
 		"camadas": {
@@ -50,7 +50,7 @@ const ORDEM_CAMADAS := ["explosao", "crack", "corpo", "cauda"]
 ## "lado_m" é a distância da arma, para o lado direito; "ganho_db" é o nível em relação ao tiro. As variantes são
 ## quatro trechos de uma mesma gravação de cápsulas (tiros/capsulas/), todos no mesmo RMS.
 const CAPSULA := {
-	"arma": &"glock",
+	"arma": &"pistola",
 	"atraso": 0.33,
 	"lado_m": 1.0,
 	"ganho_db": 6.0,
@@ -86,12 +86,12 @@ static func tiro(potencia: float = 1.0, duracao: float = 0.6) -> AudioStreamWAV:
 	return w
 
 
-## Pistola 9 mm (a Glock): gravação de perto de uma Walther PPQ 9 mm, a arma 9 mm que há em CC0.
+## Pistola 9 mm: gravação de perto enviada pelo usuário (licença não verificada, ver README.md).
 static func tiro_9mm() -> AudioStream:
 	return _carregar("tiros/tiro_9mm_perto.ogg")
 
 
-## Fuzil AK-47 (7,62 × 39): gravação de perto.
+## Fuzil AK-47 (7,62 × 39): gravação de perto. O SCAR-H usa essa mesma gravação, até haver uma dele.
 static func tiro_ak47() -> AudioStream:
 	return _carregar("tiros/tiro_ak47_perto.ogg")
 
@@ -117,9 +117,9 @@ static func passo(superficie: String, variante: int) -> AudioStream:
 	return _carregar(String(lista[variante % lista.size()]))
 
 
-## Tabela de camadas de uma arma (a Glock se a arma não estiver na tabela, para nunca faltar som).
+## Tabela de camadas de uma arma (a pistola se a arma não estiver na tabela, para nunca faltar som).
 static func camadas_do_tiro(arma: StringName) -> Dictionary:
-	return CAMADAS_TIRO.get(arma, CAMADAS_TIRO[&"glock"])
+	return CAMADAS_TIRO.get(arma, CAMADAS_TIRO[&"pistola"])
 
 
 ## Uma gravação de uma camada de tiro. "variante" é o índice do take.

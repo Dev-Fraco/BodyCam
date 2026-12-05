@@ -82,7 +82,7 @@ func _run() -> void:
 	await _toca_botao(toque, 0, &"comprar")
 	_check("botão COMPRA abre o menu", p.bodycam.menu_aberto())
 	await _toca_botao(toque, 1, &"compra_1")
-	_check("toque no item 1 compra o AK-47", jogador.arma.id == &"ak47" and jogador.dinheiro == 300,
+	_check("toque no item 1 compra o SCAR-H", jogador.arma.id == &"scar" and jogador.dinheiro == 300,
 		"%s, $%d" % [jogador.arma.id, jogador.dinheiro])
 	await _toca_botao(toque, 0, &"comprar")
 	_check("botão COMPRA fecha o menu", not p.bodycam.menu_aberto())

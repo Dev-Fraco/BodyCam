@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3rklpixhfdev"
-path="res://.godot/imported/glock18_Glock.png-2647c6fe2b2632ccf563d68a5482fc08.ctex"
+uid="uid://bay4w4r8eae2j"
+path="res://.godot/imported/DefaultMaterial_Mixed_AO.png-a46c918f35e93e23311b67997fc5f4de.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "2153f454d773e7dab2c75f4926c1bf57"
 }
 
 [deps]
 
-source_file="res://assets/modelos/armas/glock18_Glock.png"
-dest_files=["res://.godot/imported/glock18_Glock.png-2647c6fe2b2632ccf563d68a5482fc08.ctex"]
+source_file="res://assets/modelos/pistola/DefaultMaterial_Mixed_AO.png"
+dest_files=["res://.godot/imported/DefaultMaterial_Mixed_AO.png-a46c918f35e93e23311b67997fc5f4de.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

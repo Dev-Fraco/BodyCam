@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dir3hw0uulwu8"
-path="res://.godot/imported/ak47_cs2_1.png-3f729e4196b3cd7059e5551de650d57f.ctex"
+uid="uid://cfwyydvcysm4"
+path="res://.godot/imported/ScarH_Buttock_M.png-8e06392e9a51bfca132e3228bbd2d01a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "f9810646d52b31e5712595548386bede"
 }
 
 [deps]
 
-source_file="res://assets/modelos/armas/ak47_cs2_1.png"
-dest_files=["res://.godot/imported/ak47_cs2_1.png-3f729e4196b3cd7059e5551de650d57f.ctex"]
+source_file="res://assets/modelos/scar/ScarH_Buttock_M.png"
+dest_files=["res://.godot/imported/ScarH_Buttock_M.png-8e06392e9a51bfca132e3228bbd2d01a.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

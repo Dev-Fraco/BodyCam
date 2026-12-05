@@ -25,17 +25,37 @@ const RAIO_FEIXE := 0.0009
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
 const PASSO_CORRIDA := 1.5
-## Modelos de arma, em escala real (em metros): a Glock 18 (OpenGameArt) e o AK-47 (CS2, de 6lucius, CC-BY 4.0). O cano
-## aponta para -Z, a frente da câmera: "giro" corrige a orientação de cada modelo; "deslocamento" afasta o modelo da câmera
-## (a coronha do AK, sem isso, entraria no plano próximo); "ponta" é a boca do cano, de onde sai a bala e onde acende o
-## clarão; "clarao" é o tamanho (m) do clarão do tiro. "shader" troca o material pelo shader de arma (shaders/arma.gdshader);
-## "animacao" é a animação do próprio modelo que a recarga toca, no tempo da recarga (sem ela, a arma desce por código).
+## Modelos de arma, em escala real (em metros). O cano aponta para -Z, a frente da câmera. "giro" corrige a orientação de
+## cada modelo; "escala" leva o modelo ao tamanho real (as unidades do FBX não são metros); "deslocamento" põe o modelo na
+## mão (o cabo fica na origem do braço). "ponta" é a boca do cano, de onde sai a bala e onde acende o clarão; "clarao" é o
+## tamanho (m) do clarão. "clipe" é a animação do próprio modelo, e "segurar", "disparo" e "recarga" são os tempos (s) dela:
+## o repouso, o ponto do tiro (o gatilho e a culatra) e os pontos que a recarga percorre, espaçados igualmente de 0 a 1.
+## "texturas" liga as malhas aos mapas PBR do modelo (cor, normal, metal, rugosidade e oclusão); "*" vale para todas.
 const MODELOS_ARMA := {
-	&"glock": {"cena": "res://assets/modelos/armas/glock18.glb", "giro": 0.0, "deslocamento": Vector3.ZERO,
-		"ponta": Vector3(0.0, 0.0, -0.1), "clarao": 0.2},
-	&"ak47": {"cena": "res://assets/modelos/armas/ak47_cs2.glb", "giro": PI, "deslocamento": Vector3(0.0, 0.0, -0.25),
-		"ponta": Vector3(0.0, 0.077, -0.881), "clarao": 0.34, "shader": true, "animacao": "firstperson_reload", "mira": Vector3(0.0, -0.095, -0.34)},
+	&"pistola": {"cena": "res://assets/modelos/pistola/Pistola_animada.fbx", "escala": 0.0002528, "giro": PI,
+		"deslocamento": Vector3(0.00446, 0.04785, -0.03655), "ponta": Vector3(0.0, 0.0718, -0.1487), "clarao": 0.2,
+			"mira": Vector3(0.0, -0.085, -0.30),
+		"clipe": "Take 001", "segurar": 1.83, "disparo": 2.4, "recarga": [0.83, 0.0, 1.83],
+		"texturas": {"*": {"albedo": "res://assets/modelos/pistola/DefaultMaterial_Base_Color.png",
+			"metal": "res://assets/modelos/pistola/DefaultMaterial_Metallic.png",
+			"ao": "res://assets/modelos/pistola/DefaultMaterial_Mixed_AO.png",
+			"normal": "res://assets/modelos/pistola/DefaultMaterial_Normal_OpenGL.png",
+			"rugosidade": "res://assets/modelos/pistola/DefaultMaterial_Roughness.png"}}},
+	&"scar": {"cena": "res://assets/modelos/scar/FP_ScarH.fbx", "escala": 0.077, "giro": PI,
+		"deslocamento": Vector3(0.0, 0.07, -0.09), "ponta": Vector3(0.0, 0.093, -0.5465), "clarao": 0.34,
+		"mira": Vector3(0.0, -0.17, -0.36),
+		"clipe": "Dragunov_FP_Rig|Dragunov_FP_RigAction", "segurar": 2.5, "disparo": 3.6,
+		"recarga": [2.5, 4.2, 5.6, 8.0, 11.667],
+		"texturas": {
+			"BODY_MAG": {"albedo": "res://assets/modelos/scar/ScarH_Body_D.png", "normal": "res://assets/modelos/scar/ScarH_Body_N.png",
+				"metal": "res://assets/modelos/scar/ScarH_Body_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Body_R.png"},
+			"BUTTSTOCK_BARREL": {"albedo": "res://assets/modelos/scar/ScarH_Buttock_D.png", "normal": "res://assets/modelos/scar/ScarH_Buttock_N.png",
+				"metal": "res://assets/modelos/scar/ScarH_Buttock_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Buttock_R.png"},
+			"FPS_Hands": {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "normal": "res://assets/modelos/scar/FPS_Hands_N.png",
+				"ao": "res://assets/modelos/scar/FPS_Hands_AO.png"}}},
 }
+## Depois da recarga, a pose da arma volta ao repouso em tantos segundos (sem salto).
+const RETORNO_RECARGA := 0.2
 ## Clarão do tiro: uma marca de luz na boca do cano, a cada bala, por pouco tempo (s).
 const TEMPO_CLARAO := 0.06
 const LUZ_CLARAO := 6.0
@@ -69,8 +89,12 @@ var _boca_real := Vector3.ZERO
 var _base_real := Basis.IDENTITY
 var _arma_visual: Node3D
 var _modelo_id: StringName = &""
-## A animação própria da arma na mão (o AK), se o modelo tem uma: a recarga a percorre, no tempo da recarga.
+## A animação própria da arma na mão (o modelo a tem): a recarga e o tiro a percorrem; ver _animar_arma.
 var _animacao_arma: AnimationPlayer
+## A pose da animação no quadro anterior; e, depois de uma recarga, a pose de onde a volta ao repouso começa.
+var _pose_anterior := 0.0
+var _pose_retorno := 0.0
+var _retorno_t := RETORNO_RECARGA
 var _luz_cano: OmniLight3D
 var _clarao: MeshInstance3D
 var _material_clarao: StandardMaterial3D
@@ -201,9 +225,12 @@ func _atirar_se_preciso() -> void:
 	if liberado and Input.is_action_just_pressed(&"recarregar"):
 		if arma.iniciar_recarga(_tempo):
 			_tocar(_som_mecanico, _som_do_carregador())
-	if arma.concluir_recarga(_tempo) and arma.id == &"ak47":
-		# o AK fecha o ferrolho depois de carregar
-		_tocar(_som_mecanico, Sons.ferrolho())
+	if arma.concluir_recarga(_tempo):
+		# a recarga acabou: a pose volta ao repouso sem salto (ver _animar_arma); o SCAR fecha o ferrolho depois de carregar
+		_pose_retorno = _pose_anterior
+		_retorno_t = 0.0
+		if arma.id == &"scar":
+			_tocar(_som_mecanico, Sons.ferrolho())
 
 
 func disparar() -> void:
@@ -287,17 +314,10 @@ func _atualizar_visual(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, fov_alvo, minf(1.0, 10.0 * delta))
 	var alvo_arma: Vector3 = _posicao_mira() if mirando else POSICAO_ARMA
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
-	# recarga: com a animação do próprio modelo (o AK), ela toca no tempo da recarga e troca o pente e fecha o ferrolho;
-	# sem ela (a Glock), a arma desce e inclina para o peito no começo, troca o pente no meio e volta à mão no fim
-	var recarga := arma.progresso_recarga(_tempo)
-	var descida := 0.0
-	var troca := 0.0
+	# recarga e tiro: a pose vem da animação própria do modelo (ver _animar_arma); a arma não desce por código
 	if _animacao_arma != null:
-		_animacao_arma.seek(recarga * _animacao_arma.get_animation(MODELOS_ARMA[arma.id]["animacao"]).length, true)
-	else:
-		descida = sin(recarga * PI)
-		troca = 1.0 - minf(1.0, absf(recarga - 0.5) * 2.0)
-	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, -0.09 * descida, 0.05 * descida)
+		_animar_arma(delta)
+	var destino: Vector3 = alvo_arma + balanco
 	_base_arma = _base_arma.lerp(destino, minf(1.0, 16.0 * delta))
 	# a mira real segue só a mira (sem o balanço nem a recarga): é dela que saem a bala e o laser
 	_pivo_mira = _pivo_mira.lerp(alvo_arma, minf(1.0, 16.0 * delta))
@@ -306,16 +326,16 @@ func _atualizar_visual(delta: float) -> void:
 	_arma_visual.position = _base_arma + Vector3(0.0, 0.0, _coice.recuo)
 	# a arma visual converge para o centro da tela da câmera, e acompanha a câmera como antes. Por cima dela vêm o balanço
 	# da passada, a recarga e o coice (o cano sobe e gira). Tudo isso é só para ver: a bala e o laser usam a mira real
-	var oscila := Vector3((batida - 0.5) * lerpf(0.012, 0.03, _intensidade) * _movimento * cuidado_f - 0.32 * descida,
+	var oscila := Vector3((batida - 0.5) * lerpf(0.012, 0.03, _intensidade) * _movimento * cuidado_f ,
 		passada * lerpf(0.006, 0.02, _intensidade) * _movimento * cuidado_f,
-		passada * 0.025 * _movimento * _intensidade + 0.15 * troca)
+		passada * 0.025 * _movimento * _intensidade)
 	var frente_camera := (camera.global_transform.basis * Vector3.FORWARD).normalized()
 	var mira_local: Vector3 = camera.to_local(Balistica.ponto_de_mira(self, camera.global_position, frente_camera))
 	_arma_visual.basis = (_convergencia(_arma_visual.position, mira_local, _luz_cano.position)
 		* Basis.from_euler(oscila) * Basis.from_euler(_coice.angulo))
 
 
-## Onde a arma fica quando se mira: cada modelo pode ter a sua (o AK põe a alça sobre o centro da tela); senão, a padrão.
+## Onde a arma fica quando se mira: cada modelo pode ter a sua (o SCAR põe a alça sobre o centro da tela); senão, a padrão.
 func _posicao_mira() -> Vector3:
 	var cfg: Dictionary = MODELOS_ARMA.get(arma.id, {})
 	return cfg.get("mira", POSICAO_MIRA)
@@ -505,9 +525,9 @@ func _superficie_sob_pe() -> String:
 	return "concreto"
 
 
-## O carregador da arma em mão: o do AK é de fuzil; as outras (a Glock) usam o de pistola.
+## O carregador da arma em mão: o do SCAR é de fuzil (o som é o do AK, que há gravado); a pistola usa o de pistola.
 func _som_do_carregador() -> AudioStream:
-	return Sons.recarga_fuzil() if arma.id == &"ak47" else Sons.recarga_pistola()
+	return Sons.recarga_fuzil() if arma.id == &"scar" else Sons.recarga_pistola()
 
 
 ## Toca um som no reprodutor dado, com um pouco de variação de tom para não soar sempre igual.
@@ -543,31 +563,70 @@ func _montar_modelo(id: StringName) -> Node3D:
 	var cfg: Dictionary = MODELOS_ARMA[id]
 	var cena: PackedScene = load(cfg["cena"])
 	var modelo: Node3D = cena.instantiate()
+	modelo.scale = Vector3.ONE * float(cfg["escala"])
 	modelo.rotation.y = float(cfg["giro"])
 	modelo.position = cfg["deslocamento"]
-	if cfg.has("shader"):
-		_aplicar_shader(modelo)
-	if cfg.has("animacao"):
-		_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		_animacao_arma.play(cfg["animacao"])
-		_animacao_arma.seek(0.0, true)
-		_animacao_arma.pause()
+	_aplicar_texturas(modelo, cfg["texturas"])
+	_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_pose_anterior = float(cfg["segurar"])
+	_retorno_t = RETORNO_RECARGA
+	_animacao_arma.play(cfg["clipe"])
+	_animacao_arma.seek(_pose_anterior, true)
+	_animacao_arma.pause()
 	return modelo
 
 
-## As malhas do modelo passam a usar o shader de arma, com as texturas que o próprio modelo já traz (cor, normal e
-## metal/rugosidade).
-func _aplicar_shader(modelo: Node) -> void:
-	var shader: Shader = load("res://shaders/arma.gdshader")
+## A pose da arma na animação própria do modelo. Recarregando, ela percorre os pontos da recarga, no tempo dela. Atirando,
+## vai do repouso ao ponto do disparo e volta no ritmo do coice (o gatilho e a culatra se mexem). Parada, fica no repouso;
+## e, depois da recarga, volta do último ponto dela ao repouso em RETORNO_RECARGA segundos, sem salto.
+func _animar_arma(delta: float) -> void:
+	var cfg: Dictionary = MODELOS_ARMA[arma.id]
+	var repouso := float(cfg["segurar"])
+	if arma.recarregando():
+		_pose_anterior = _ponto_da_recarga(cfg["recarga"], arma.progresso_recarga(_tempo))
+	else:
+		var base := repouso
+		if _retorno_t < RETORNO_RECARGA:
+			_retorno_t += delta
+			base = lerpf(_pose_retorno, repouso, smoothstep(0.0, RETORNO_RECARGA, _retorno_t))
+		_pose_anterior = lerpf(base, float(cfg["disparo"]), _coice.pulso)
+	_animacao_arma.seek(_pose_anterior, true)
+
+
+## O tempo do clipe no ponto da recarga: os pontos são espaçados igualmente, de 0 (início) a 1 (fim) do progresso.
+static func _ponto_da_recarga(pontos: Array, progresso: float) -> float:
+	var ultimo := pontos.size() - 1
+	var k := clampf(progresso, 0.0, 1.0) * ultimo
+	var i := mini(int(floorf(k)), ultimo - 1)
+	return lerpf(float(pontos[i]), float(pontos[i + 1]), k - float(i))
+
+
+## Liga as texturas às malhas do modelo: cada malha, pelo nome, ganha um material PBR com os mapas dela ("*" vale para as
+## demais). Os mapas são os que vêm com o modelo: cor, normal, metal, rugosidade e oclusão.
+static func _aplicar_texturas(modelo: Node, texturas: Dictionary) -> void:
 	for mi in modelo.find_children("*", "MeshInstance3D", true, false):
 		var malha := mi as MeshInstance3D
+		var mapas: Dictionary = texturas.get(String(malha.name), texturas.get("*", {}))
+		if mapas.is_empty():
+			continue
+		var mat := _material_pbr(mapas)
 		for s in malha.mesh.get_surface_count():
-			var base := malha.get_active_material(s) as StandardMaterial3D
-			if base == null:
-				continue
-			var mat := ShaderMaterial.new()
-			mat.shader = shader
-			mat.set_shader_parameter("albedo", base.albedo_texture)
-			mat.set_shader_parameter("normal_map", base.normal_texture)
-			mat.set_shader_parameter("metal_rugosidade", base.metallic_texture)
 			malha.set_surface_override_material(s, mat)
+
+
+static func _material_pbr(mapas: Dictionary) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	if mapas.has("albedo"):
+		mat.albedo_texture = load(mapas["albedo"])
+	if mapas.has("normal"):
+		mat.normal_enabled = true
+		mat.normal_texture = load(mapas["normal"])
+	if mapas.has("metal"):
+		mat.metallic = 1.0
+		mat.metallic_texture = load(mapas["metal"])
+	if mapas.has("rugosidade"):
+		mat.roughness_texture = load(mapas["rugosidade"])
+	if mapas.has("ao"):
+		mat.ao_enabled = true
+		mat.ao_texture = load(mapas["ao"])
+	return mat

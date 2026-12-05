@@ -1,7 +1,7 @@
 extends SceneTree
 ## Teste (headless) da mira real: a bala e o laser saem do eixo real da arma (o olhar e a posição real do braço). O que é
 ## só visual (o balanço da passada, o coice que sobe o cano na tela, o tremor e a respiração da câmera, a pose da recarga
-## da Glock) não entra na trajetória. O jogador é de verdade: pousa num piso. Depois a física dele fica desligada, para ele
+## da pistola) não entra na trajetória. O jogador é de verdade: pousa num piso. Depois a física dele fica desligada, para ele
 ## não sair do lugar, e a pose visual avança à mão, com a velocidade que o teste escolhe. Cada par de tiros comparado usa a
 ## mesma semente, então a dispersão também é a mesma: se a bala muda, é porque o visual entrou na conta.
 
@@ -110,7 +110,7 @@ func _testa_balanco(arma_id: StringName) -> void:
 	await _fisica(2)
 
 
-## O laser é a mira real: não segue o balanço, o coice, o tremor nem a pose da recarga da Glock.
+## O laser é a mira real: não segue o balanço, o coice, o tremor nem a pose da recarga da pistola.
 func _testa_laser() -> void:
 	var j := await _novo_jogador("Laser")
 	j.arma.parar()
@@ -131,7 +131,7 @@ func _testa_laser() -> void:
 	_andar(j, 0.0, 0.03)
 	var subiu := visual_0.angle_to(_direcao_visual(j))
 	j._atualizar_laser()
-	_check("no meio do coice, o cano sobe na tela", subiu > 0.5, "%.2f rad" % subiu)
+	_check("no meio do coice, o cano sobe na tela (uns 3°)", subiu > 0.02, "%.3f rad" % subiu)
 	_check("no meio do coice, o laser fica onde estava",
 		j._laser.global_position.distance_to(marca) < 1e-6 and j._feixe.global_transform.is_equal_approx(feixe))
 
@@ -141,14 +141,15 @@ func _testa_laser() -> void:
 	_check("com o tremor da câmera, o laser fica onde estava",
 		j._laser.global_position.distance_to(marca) < 1e-6 and j._feixe.global_transform.is_equal_approx(feixe))
 
-	# a Glock desce e inclina na recarga (sem animação própria): isso é visual, e tem de ficar fora do laser
+	# a pistola troca o pente na recarga, com a animação do próprio modelo: isso é visual, e tem de ficar fora do laser
 	j.arma.iniciar_recarga(j._tempo)
 	j._tempo += 1.1
 	_andar(j, 0.0, 0.02)
-	var inclina := visual_0.angle_to(_direcao_visual(j))
+	var pose := j._animacao_arma.current_animation_position
 	j._atualizar_laser()
-	_check("na recarga da Glock, a arma desce e inclina na tela", inclina > 0.1, "%.2f rad" % inclina)
-	_check("na recarga da Glock, o laser fica onde estava",
+	_check("na recarga da pistola, o clipe do modelo sai da pose de repouso",
+		absf(pose - float(Jogador.MODELOS_ARMA[&"pistola"]["segurar"])) > 0.5, "%.2f s" % pose)
+	_check("na recarga da pistola, o laser fica onde estava",
 		j._laser.global_position.distance_to(marca) < 1e-6 and j._feixe.global_transform.is_equal_approx(feixe))
 	j.queue_free()
 	await _fisica(2)
@@ -164,7 +165,7 @@ func _testa_coice() -> void:
 	var primeira := _tiro(j, 99)
 	_andar(j, 0.0, 0.03)
 	var subiu := visual_0.angle_to(_direcao_visual(j))
-	_check("o tiro faz o cano subir na tela (o coice é visual)", subiu > 0.5, "%.2f rad" % subiu)
+	_check("o tiro faz o cano subir na tela (o coice é visual, uns 3°)", subiu > 0.02, "%.3f rad" % subiu)
 	j.arma.parar()
 	var no_coice := _tiro(j, 99)
 	_check("um tiro no meio do coice sai da mesma boca", no_coice.origem.distance_to(primeira.origem) < 1e-9,
@@ -176,10 +177,10 @@ func _testa_coice() -> void:
 	await _fisica(2)
 
 
-## A rajada do AK: as balas saem todas da mesma boca e no mesmo eixo real, mesmo com o cano visual subindo a cada tiro.
+## A rajada do SCAR-H: as balas saem todas da mesma boca e no mesmo eixo real, mesmo com o cano visual subindo a cada tiro.
 func _testa_rajada() -> void:
 	var j := await _novo_jogador("Rajada")
-	j.arma = Arma.new(&"ak47")
+	j.arma = Arma.new(&"scar")
 	j._atualizar_modelo()
 	# sem a dispersão de base: o desvio que sobrar é o da própria rajada (que cresce com os tiros seguidos)
 	j.arma._precisao = 0.0
@@ -197,10 +198,10 @@ func _testa_rajada() -> void:
 		_andar(j, 0.0, 0.03)
 		pior_visual = maxf(pior_visual, _direcao_visual(j).angle_to(eixo_0))
 		_andar(j, 0.0, 0.062)
-	_check("na rajada do AK, nenhuma bala sai fora do eixo real", pior_desvio < 0.02, "%.4f rad" % pior_desvio)
-	_check("na rajada do AK, todas as balas saem da mesma boca real", pior_origem < 1e-6, "%.9f m" % pior_origem)
-	_check("na rajada do AK, o cano visual sobe na tela (o coice continua visual)", pior_visual > 0.3,
-		"%.2f rad" % pior_visual)
+	_check("na rajada do SCAR-H, nenhuma bala sai fora do eixo real", pior_desvio < 0.02, "%.4f rad" % pior_desvio)
+	_check("na rajada do SCAR-H, todas as balas saem da mesma boca real", pior_origem < 1e-6, "%.9f m" % pior_origem)
+	_check("na rajada do SCAR-H, o cano visual sobe na tela (o coice continua visual)", pior_visual > 0.01,
+		"%.3f rad" % pior_visual)
 	j.queue_free()
 	await _fisica(2)
 
@@ -237,8 +238,8 @@ func _run() -> void:
 	Controles.registrar()
 	_mundo()
 	await _fisica(3)
-	await _testa_balanco(&"glock")
-	await _testa_balanco(&"ak47")
+	await _testa_balanco(&"pistola")
+	await _testa_balanco(&"scar")
 	await _testa_laser()
 	await _testa_coice()
 	await _testa_rajada()

@@ -37,7 +37,7 @@ func _run() -> void:
 	_check("a compra fica aberta ao vivo, porque não há adversários", partida.compra_aberta())
 
 	jogador.dinheiro = 3000
-	_check("compra o AK-47 ao vivo", partida.comprar(jogador, &"ak47") and jogador.arma.id == &"ak47")
+	_check("compra o SCAR-H ao vivo", partida.comprar(jogador, &"scar") and jogador.arma.id == &"scar")
 
 	# o relógio não conta: a rodada não acaba pelo tempo, e o HUD mostra traços no lugar do tempo
 	await _quadros(120)

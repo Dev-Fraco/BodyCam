@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1vsra23vs8nm"
-path="res://.godot/imported/ak47_cs2_0.png-6b587b77934c8600f0dc4adaac456815.ctex"
+uid="uid://b5vnlhbwrexaw"
+path="res://.godot/imported/DefaultMaterial_Metallic.png-ccec5eb9bfe41ad181c39b2f03db09cd.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "5f3e762bd77ec90b9459cf9a3ce6a31f"
 }
 
 [deps]
 
-source_file="res://assets/modelos/armas/ak47_cs2_0.png"
-dest_files=["res://.godot/imported/ak47_cs2_0.png-6b587b77934c8600f0dc4adaac456815.ctex"]
+source_file="res://assets/modelos/pistola/DefaultMaterial_Metallic.png"
+dest_files=["res://.godot/imported/DefaultMaterial_Metallic.png-ccec5eb9bfe41ad181c39b2f03db09cd.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

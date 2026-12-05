@@ -42,12 +42,12 @@ func _run() -> void:
 	# compra: pode comprar na compra; depois do dinheiro curto, não
 	var jogador = p.jogador
 	jogador.dinheiro = 3000
-	_check("compra do AK-47 com dinheiro suficiente", p.partida.comprar(jogador, &"ak47"))
-	_check("AK-47 trocou a arma e cobrou o preço", jogador.arma.id == &"ak47" and jogador.dinheiro == 300)
-	_check("não compra o AK-47 de novo sem dinheiro", not p.partida.comprar(jogador, &"ak47"))
+	_check("compra do SCAR-H com dinheiro suficiente", p.partida.comprar(jogador, &"scar"))
+	_check("SCAR-H trocou a arma e cobrou o preço", jogador.arma.id == &"scar" and jogador.dinheiro == 300)
+	_check("não compra o SCAR-H de novo sem dinheiro", not p.partida.comprar(jogador, &"scar"))
 	jogador.dinheiro = 1000
 	_check("compra de colete põe 100 de colete", p.partida.comprar(jogador, &"colete") and jogador.colete == 100.0)
-	_check("não compra a Glock (já é a arma padrão)", not p.partida.comprar(jogador, &"glock"))
+	_check("não compra a pistola (já é a arma padrão)", not p.partida.comprar(jogador, &"pistola"))
 
 	# o jogador não se mexe na compra (congelado)
 	var inicio: Vector3 = jogador.global_position

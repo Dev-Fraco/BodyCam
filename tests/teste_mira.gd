@@ -155,7 +155,9 @@ func _testa_coice(j: Jogador) -> void:
 	j._atualizar_visual(0.04)
 	var visual_depois := (j._arma_visual.global_transform.basis * Vector3.FORWARD).normalized()
 	var subiu := visual_antes.angle_to(visual_depois)
-	_check("o tiro faz o cano subir na tela (o coice é visual)", subiu > 1.0, "%f rad" % subiu)
+	# o tiro único sobe uns 3° (0,052 rad) e nunca passa de 5°: um coice natural, não uma cambalhota
+	_check("o tiro faz o cano subir na tela, uns 3° e não mais de 5° (o coice é visual)",
+		subiu > 0.04 and subiu < PI / 36.0, "%f rad" % subiu)
 	_check("o coice não desvia o eixo real da bala", j.direcao_da_arma().angle_to(eixo_antes) < 1e-6,
 		"%f rad" % j.direcao_da_arma().angle_to(eixo_antes))
 	j._atualizar_visual(0.5)

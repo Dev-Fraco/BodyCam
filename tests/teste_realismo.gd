@@ -56,13 +56,13 @@ func _tem_uniforme(sh: Shader, nome: String) -> bool:
 
 
 func _testa_sons() -> void:
-	var nomes := ["tiro 9 mm", "tiro de AK-47", "recarga de pistola", "recarga de fuzil", "ferrolho"]
+	var nomes := ["tiro 9 mm", "tiro de fuzil", "recarga de pistola", "recarga de fuzil", "ferrolho"]
 	var sons: Array = [Sons.tiro_9mm(), Sons.tiro_ak47(), Sons.recarga_pistola(), Sons.recarga_fuzil(), Sons.ferrolho()]
 	for i in sons.size():
 		var s: AudioStream = sons[i]
 		_check("%s é um OGG (gravação)" % nomes[i], s is AudioStreamOggVorbis)
 		_check("%s dura entre 0,3 e 3 s" % nomes[i], s.get_length() > 0.3 and s.get_length() < 3.0, "%.2f s" % s.get_length())
-	_check("o tiro de 9 mm e o do AK-47 são gravações diferentes", sons[0] != sons[1])
+	_check("o tiro de 9 mm e o do fuzil são gravações diferentes", sons[0] != sons[1])
 	_check("a recarga de pistola e a de fuzil são diferentes", sons[2] != sons[3])
 
 	var concreto: Array = []
@@ -182,40 +182,55 @@ func _testa_chuva(p) -> void:
 
 func _testa_jogador(p) -> void:
 	var j = p.jogador
-	_check("a Glock é a arma inicial e está na mão", j.arma.id == &"glock" and j._modelo_id == &"glock")
-	_check("a Glock na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	_check("a pistola é a arma inicial e está na mão", j.arma.id == &"pistola" and j._modelo_id == &"pistola")
+	_check("a pistola na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
 
-	# arma nova: o modelo da mão troca para o do AK-47
-	p.partida.comprar(j, &"ak47")
+	# arma nova: o modelo da mão troca para o do fuzil
+	p.partida.comprar(j, &"scar")
 	await _fisica(3)
-	_check("depois de comprar o AK-47, a arma na mão é o AK-47", j._modelo_id == &"ak47" and j.arma.id == &"ak47")
-	_check("o AK-47 na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
-	# o AK-47 do CS2: o shader de arma nas malhas, e a recarga percorre a animação do próprio modelo, no tempo da recarga
-	var corpo_ak := j._arma_visual.find_child("Object_7", true, false) as MeshInstance3D
-	_check("a malha do AK-47 usa o shader de arma", corpo_ak != null
-		and corpo_ak.get_surface_override_material(0) is ShaderMaterial)
-	_check("o AK-47 tem a animação de recarga do modelo", j._animacao_arma != null and j._animacao_arma.has_animation("firstperson_reload"))
-	# o pente (clip) sai do lugar no meio da recarga (progresso 0,385, perto de 0,95 s da animação de 2,46 s)
-	var esqueleto := j._arma_visual.find_child("Skeleton3D", true, false) as Skeleton3D
-	var pente := esqueleto.find_bone("v_weapon_ak47_clip_0")
-	# o pente chega cheio: só se recarrega com ele gasto, então gasta algumas balas antes
+	_check("depois de comprar o SCAR-H, a arma na mão é o SCAR-H", j._modelo_id == &"scar" and j.arma.id == &"scar")
+	_check("o SCAR-H na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	# o SCAR-H: as malhas levam o material PBR do modelo (cor, normal, metal e rugosidade), e o clipe é o do próprio modelo
+	var corpo := j._arma_visual.find_child("BODY_MAG", true, false) as MeshInstance3D
+	var mat := corpo.get_surface_override_material(0) as StandardMaterial3D
+	_check("o corpo do SCAR-H usa o material PBR com as texturas do modelo", mat != null and mat.albedo_texture != null
+		and mat.normal_texture != null and mat.metallic_texture != null and mat.roughness_texture != null)
+	# o pause() zera current_animation no Godot 4.6, então a checagem é a do clipe no modelo (o nome vem de MODELOS_ARMA)
+	_check("o SCAR-H tem o clipe de animação do próprio modelo",
+		j._animacao_arma != null and j._animacao_arma.has_animation(String(Jogador.MODELOS_ARMA[&"scar"]["clipe"])))
+	# parado, a pose é o ponto de repouso; no tiro, vai ao ponto do disparo e volta; na recarga, percorre os pontos dela
+	var segurar := float(Jogador.MODELOS_ARMA[&"scar"]["segurar"])
+	var disparo := float(Jogador.MODELOS_ARMA[&"scar"]["disparo"])
 	j.arma.municao = 20
-	j.arma.iniciar_recarga(10.0)
 	j._tempo = 10.0
 	j._atualizar_visual(0.0)
-	var pose_inicio := esqueleto.get_bone_pose_position(pente)
-	j._tempo = 11.0
+	_check("parado, o SCAR-H fica no ponto de repouso do clipe",
+		absf(j._animacao_arma.current_animation_position - segurar) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
+	j._coice.tiro(false)
+	j._coice.avancar(0.04)
 	j._atualizar_visual(0.0)
-	await _fisica(1)
-	var pose_meio := esqueleto.get_bone_pose_position(pente)
-	_check("no meio da recarga, o pente do modelo sai da pose inicial",
-		pose_inicio.distance_to(pose_meio) > 0.5, str(pose_inicio.distance_to(pose_meio)))
-	j.arma.concluir_recarga(12.7)
-	j._tempo = 12.7
+	_check("no pico do tiro, o clipe vai ao ponto do disparo (gatilho e culatra)",
+		absf(j._animacao_arma.current_animation_position - disparo) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
+	j._coice.avancar(0.2)
 	j._atualizar_visual(0.0)
-	await _fisica(1)
-	_check("depois da recarga, o modelo volta à pose de repouso",
-		esqueleto.get_bone_pose_position(pente).distance_to(pose_inicio) < 0.0001)
+	_check("depois do coice, o clipe volta ao repouso",
+		absf(j._animacao_arma.current_animation_position - segurar) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
+	j.arma.iniciar_recarga(12.0)
+	j._tempo = 13.3
+	j._atualizar_visual(0.0)
+	var meio: float = j._animacao_arma.current_animation_position
+	_check("no meio da recarga, o clipe sai do repouso e percorre a recarga", absf(meio - segurar) > 0.5, "%f" % meio)
+	j._tempo = 14.5
+	j._atualizar_visual(0.0)
+	var fim: float = j._animacao_arma.current_animation_position
+	j._tempo = 14.7
+	j._atirar_se_preciso()
+	j._atualizar_visual(0.0)
+	_check("no fim da recarga, a pose não salta", absf(j._animacao_arma.current_animation_position - fim) < 0.05,
+		"%f contra %f" % [j._animacao_arma.current_animation_position, fim])
+	j._atualizar_visual(0.25)
+	_check("0,2 s depois da recarga, a pose volta ao repouso",
+		absf(j._animacao_arma.current_animation_position - segurar) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
 
 	# superfície sob o pé: grama, cascalho e concreto
 	var centro_grama := Mapa.ZONA_GRAMA.get_center()
