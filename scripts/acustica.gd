@@ -38,7 +38,7 @@ const QUALIDADES := {
 
 ## Perfis de acústica: cada um é um barramento com reverberação nativa (AudioEffectReverb). "sala" é o tamanho,
 ## "amortecimento" o quanto o som morre nas superfícies, "wet" a parte molhada e "predelay_ms" o atraso até o eco.
-## Os perfis de PERFIS_SEM_AREA existem para o cenário futuro: o mapa atual ainda não tem essas áreas.
+## Os perfis de PERFIS_SEM_AREA existem para cenários futuros: o mapa atual não tem área nenhuma, então o campo todo é "aberto".
 const PERFIS := {
 	"aberto": {"sala": 0.05, "amortecimento": 0.9, "wet": 0.02, "predelay_ms": 0.0},
 	"galpao": {"sala": 0.7, "amortecimento": 0.3, "wet": 0.3, "predelay_ms": 12.0},
@@ -47,7 +47,7 @@ const PERFIS := {
 	"corredor": {"sala": 0.4, "amortecimento": 0.3, "wet": 0.3, "predelay_ms": 10.0},
 	"tunel": {"sala": 0.92, "amortecimento": 0.1, "wet": 0.5, "predelay_ms": 25.0},
 }
-const PERFIS_SEM_AREA := ["casa_grande", "concreto", "corredor", "tunel"]
+const PERFIS_SEM_AREA := ["galpao", "casa_grande", "concreto", "corredor", "tunel"]
 
 ## Peso de cada camada na prioridade de voz: a explosão e o grave seguram a voz; o estalo e a cauda cedem primeiro.
 const PESO_CAMADA := {"explosao": 1.0, "crack": 0.6, "corpo": 0.9, "cauda": 0.45}
@@ -382,10 +382,9 @@ func _ganho_direcao(v: Dictionary) -> float:
 	return float(ajustes["direcao_db"]) * suavizado(-0.5, 0.5, -cosseno)
 
 
+## Áreas com perfil próprio: nenhuma no mapa atual (ver PERFIS_SEM_AREA).
 func _zonas_do_mapa() -> Array:
-	return [
-		{"area": Mapa.GALPAO, "perfil": "galpao"},
-	]
+	return []
 
 
 func _montar_barramentos() -> void:

@@ -257,8 +257,8 @@ func _testa_eventos() -> void:
 	_acustica.definir_qualidade("alta")
 	await _esvaziar()
 
-	_check("perfil pelo ponto: dentro do galpão é galpao; no campo aberto, é aberto",
-		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "galpao"
+	_check("perfil pelo ponto: sem área no mapa, todo ponto é aberto (o centro também)",
+		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "aberto"
 		and _acustica.perfil_em(Vector3(-25.0, 1.6, -10.0)) == "aberto"
 		and _acustica.perfil_em(Vector3(20.0, 1.6, -10.0)) == "aberto")
 
@@ -359,8 +359,7 @@ func _testa_medicoes() -> void:
 	_check("medido: quem está na frente da arma ouve o tiro mais forte (direção do tiro, > 6 dB)",
 		diferenca_cone > 6.0, "frente − atrás %.1f dB" % diferenca_cone)
 
-	# reverberação: o perfil do galpão tem mais eco e mais sala que o campo aberto (a medição dentro do galpão fica para
-	# um teste próprio, porque o galpão sai da cena deste teste)
+	# reverberação: o perfil do galpão (sem área no mapa atual, para um interior futuro) tem mais eco e mais sala que o campo aberto.
 	var galpao_perfil: Dictionary = Acustica.PERFIS["galpao"]
 	var aberto_perfil: Dictionary = Acustica.PERFIS["aberto"]
 	_check("o perfil do galpão tem mais eco e mais sala que o campo aberto",
@@ -411,11 +410,6 @@ func _run() -> void:
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	root.add_child(p)
-	# este teste mede o campo aberto a partir da origem: o galpão (com a própria geometria, testada em teste_realismo e teste_galpao)
-	# sai da cena daqui; a classificação de perfil por área continua usando a constante Mapa.GALPAO
-	var galpao_no: Node = p.mapa.regiao.get_node_or_null("Galpao")
-	if galpao_no != null:
-		galpao_no.free()
 	# a chuva (ambiente, tocando no Master) entraria em toda gravação e mediria a chuva, não o tiro: fica calada aqui
 	# (teste_realismo confere que ela toca no jogo). Os limites deste teste não mudam.
 	var chuva := p.get_node_or_null("Chuva") as AudioStreamPlayer

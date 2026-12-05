@@ -151,7 +151,7 @@ func _ao_terminar(vencedor: int) -> void:
 
 func _montar_ambiente() -> void:
 	var sol := DirectionalLight3D.new()
-	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro, com a luz que entra pelas janelas e pela entrada
+	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro
 	sol.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
 	sol.light_energy = 1.3
 	sol.light_color = Color(1.0, 0.95, 0.88)

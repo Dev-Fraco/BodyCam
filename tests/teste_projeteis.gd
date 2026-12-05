@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste (headless) das balas: velocidades reais, a bala viaja no tempo (não acerta na hora), cai com a gravidade, cai
-## onde o laser marca, some o rastro ao bater e cada tiro tem o seu clarão.
+## onde o laser marca, some o rastro ao bater, cada tiro tem o seu clarão, e a janela de vidro quebra e deixa a bala passar.
 
 var _falhas := 0
 
@@ -48,6 +48,7 @@ func _run() -> void:
 	await _testa_voo_no_tempo()
 	await _testa_queda()
 	await _testa_mira_e_clarao()
+	await _testa_janela_de_vidro()
 
 	print("")
 	if _falhas == 0:
@@ -168,5 +169,58 @@ func _testa_mira_e_clarao() -> void:
 	_check("três tiros, três balas lançadas", g.total_lancados == lancados_antes + 3, str(g.total_lancados))
 	j._atualizar_visual(0.01)
 	_check("o último tiro também acende o clarão", j._clarao.visible)
+	mundo.queue_free()
+	await _quadros(2)
+
+
+## Uma janela de Vidro no caminho da bala: o primeiro tiro a quebra (a colisão do vidro some), a bala segue e acerta a parede
+## de trás; o tiro seguinte passa pela janela já quebrada e também acerta a parede.
+func _testa_janela_de_vidro() -> void:
+	var mundo := Node3D.new()
+	root.add_child(mundo)
+	var atirador := Combatente.new()
+	atirador.configurar("A", 0)
+	mundo.add_child(atirador)
+	var janela := Vidro.new()
+	janela.position = Vector3(0.0, 1.2, -10.0)
+	mundo.add_child(janela)
+	var tamanho := Vector3(2.0, 2.0, 0.02)
+	var colisor := CollisionShape3D.new()
+	var forma := BoxShape3D.new()
+	forma.size = tamanho
+	colisor.shape = forma
+	janela.add_child(colisor)
+	var malha := MeshInstance3D.new()
+	var caixa := BoxMesh.new()
+	caixa.size = tamanho
+	malha.mesh = caixa
+	janela.add_child(malha)
+	janela.configurar(colisor, malha)
+	_parede(mundo, Vector3(0.0, 1.2, -20.0), Vector3(6.0, 4.0, 0.4))
+	await _quadros(3)
+
+	var g := Projeteis.da_cena(atirador)
+	var impactos: Array = []
+	g.impacto.connect(func(ponto, normal, alvo): impactos.append(ponto))
+	var cano := Vector3(0.0, 1.2, 0.0)
+	Projeteis.lancar(atirador, cano, Vector3(0.0, 0.0, -1.0), Arma.new(&"pistola"))
+	var quadros := 0
+	while impactos.is_empty() and quadros < 120:
+		await physics_frame
+		quadros += 1
+	_check("o primeiro tiro quebra a janela de vidro", janela.quebrado)
+	_check("a colisão do vidro quebrado some", colisor.disabled)
+	_check("a bala segue depois do vidro e acerta a parede de trás (z perto de -19,8)",
+		impactos.size() == 1 and absf((impactos[0] as Vector3).z - (-19.8)) < 0.05, str(impactos))
+
+	await _quadros(2)
+	impactos.clear()
+	Projeteis.lancar(atirador, cano, Vector3(0.0, 0.0, -1.0), Arma.new(&"pistola"))
+	quadros = 0
+	while impactos.is_empty() and quadros < 120:
+		await physics_frame
+		quadros += 1
+	_check("depois de quebrada, a janela deixa o tiro seguinte passar até a parede",
+		impactos.size() == 1 and absf((impactos[0] as Vector3).z - (-19.8)) < 0.05, str(impactos))
 	mundo.queue_free()
 	await _quadros(2)

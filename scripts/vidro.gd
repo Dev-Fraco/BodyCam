@@ -12,7 +12,7 @@ var _colisor: CollisionShape3D
 var _malha: MeshInstance3D
 
 
-## Liga a vidraça: o colisor e a malha que saem quando ela quebra. Quem chama é a janela (Galpao).
+## Liga a vidraça: o colisor e a malha que saem quando ela quebra. Quem chama é quem monta a janela.
 func configurar(colisor: CollisionShape3D, malha: MeshInstance3D) -> void:
 	_colisor = colisor
 	_malha = malha

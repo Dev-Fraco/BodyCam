@@ -94,19 +94,11 @@ func _testa_mapa(p) -> void:
 	_check("a laje de cascalho fica no nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(cascalho) < 0.05)
 
 
-## Cenário completo: o galpão (piso, telhado, paredes, janelas e objetos) e o quintal têm colisão; os nascimentos e os pontos de
-## patrulha estão sobre a malha de navegação e são alcançáveis a partir do lado azul.
+## Cenário completo: o quintal tem colisão e objetos reais; os nascimentos e os pontos de patrulha estão sobre a malha de
+## navegação e são alcançáveis a partir do lado azul.
 func _testa_cenario(p) -> void:
 	var mapa: Mapa = p.mapa
 	var regiao: NavigationRegion3D = mapa.regiao
-	var galpao: Node3D = regiao.get_node_or_null("Galpao")
-	var colisores := 0
-	var vidros := 0
-	var objetos := 0
-	if galpao != null:
-		colisores = _corpos(galpao)
-		vidros = _conta_vidros(galpao)
-		objetos = _conta_grupo(galpao, &"objeto_galpao")
 	var com_modelo := 0
 	for no in regiao.get_children():
 		if not (no is StaticBody3D):
@@ -115,10 +107,6 @@ func _testa_cenario(p) -> void:
 			if not (f is CollisionShape3D or f is MeshInstance3D):
 				com_modelo += 1
 				break
-	_check("o galpão está no mapa, com colisão no piso, nas paredes, nas janelas e nos objetos", colisores >= 30, str(colisores))
-	_check("o galpão tem telhado e piso", galpao != null and galpao.get_node_or_null("Telhado") != null and galpao.get_node_or_null("Piso") != null)
-	_check("o galpão tem cinco janelas de vidro, que quebram com tiro", vidros == 5, str(vidros))
-	_check("o galpão tem objetos de armazém dentro (paletes, caixotes, racks, barris e pneus)", objetos >= 20, str(objetos))
 	_check("o cenário tem objetos reais (barreiras e caixas militares)", com_modelo >= 4, str(com_modelo))
 
 	await _fisica(10)
@@ -142,29 +130,6 @@ func _testa_cenario(p) -> void:
 		if caminho.is_empty() or Vector2(caminho[caminho.size() - 1].x, caminho[caminho.size() - 1].z).distance_to(Vector2(ponto.x, ponto.z)) > 0.5:
 			inalcancaveis.append(ponto)
 	_check("todos os pontos de patrulha são alcançáveis a partir do nascimento azul", inalcancaveis.is_empty(), str(inalcancaveis))
-
-
-func _corpos(no: Node) -> int:
-	var total := 1 if no is StaticBody3D else 0
-	for filho in no.get_children():
-		total += _corpos(filho)
-	return total
-
-
-## Quantas janelas de vidro (Vidro) há dentro do nó.
-func _conta_vidros(no: Node) -> int:
-	var total := 1 if no is Vidro else 0
-	for filho in no.get_children():
-		total += _conta_vidros(filho)
-	return total
-
-
-## Quantos nós do grupo dado há dentro do nó.
-func _conta_grupo(no: Node, grupo: StringName) -> int:
-	var total := 1 if no.is_in_group(grupo) else 0
-	for filho in no.get_children():
-		total += _conta_grupo(filho, grupo)
-	return total
 
 
 ## A chuva é um arquivo OGG em laço, com trovão, tocando desde o começo (CC0, OpenGameArt).
