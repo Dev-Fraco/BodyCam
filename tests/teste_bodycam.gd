@@ -113,6 +113,11 @@ func _run() -> void:
 	_check("o filtro recebe o arrasto da câmera seguida",
 		bc._filtro_mat.get_shader_parameter("arrasto") == bc._desfoque.arrasto and bc._desfoque.arrasto.x > 0.0,
 		str(bc._filtro_mat.get_shader_parameter("arrasto")))
+	# o desfoque cresce para as laterais: o filtro tem o reforço (o centro fica igual, conferido na captura da tela)
+	var tem_reforco := false
+	for u in (load("res://shaders/bodycam.gdshader") as Shader).get_shader_uniform_list():
+		tem_reforco = tem_reforco or u["name"] == "desfoque_laterais"
+	_check("o desfoque cresce para as laterais (o filtro tem o reforço lateral)", tem_reforco)
 
 	print("")
 	if _falhas == 0:

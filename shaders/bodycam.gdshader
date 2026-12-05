@@ -15,6 +15,9 @@ uniform float tempo = 0.0;
 uniform vec2 arrasto = vec2(0.0, 0.0);
 uniform float zoom_arrasto = 0.0;
 uniform float giro_arrasto = 0.0;
+// o desfoque cresce para as laterais, como numa lente grande-angular, em que a imagem anda mais depressa nas bordas.
+// No centro ele fica como está; nas laterais ele é este tanto a mais (1,0 = o dobro)
+uniform float desfoque_laterais : hint_range(0.0, 3.0) = 1.0;
 uniform float aspecto = 1.7777;
 uniform sampler2D tela : hint_screen_texture, filter_linear_mipmap;
 
@@ -26,11 +29,21 @@ float ruido(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// o reforço lateral: 0 até o raio de 0,3 (em alturas de tela, medido em pixels, então o círculo sai redondo) e 1 a
+// partir de 0,75. Dentro do círculo o desfoque é o de antes
+float reforco_em(vec2 c) {
+	return smoothstep(0.3, 0.75, length(vec2(c.x * aspecto, c.y)));
+}
+
 // quanto este pixel anda na tela durante a exposição. c é a posição do pixel a partir do centro, em UV
 vec2 movimento_em(vec2 c) {
 	vec2 m = arrasto + c * zoom_arrasto + giro_arrasto * vec2(-c.y / aspecto, c.x * aspecto);
+	float f = 1.0 + desfoque_laterais * reforco_em(c);
+	m *= f;
+	// o teto do arrasto cresce junto com o reforço, na mesma proporção
+	float maximo = ARRASTO_MAX * f;
 	float n = length(m);
-	return n > ARRASTO_MAX ? m * (ARRASTO_MAX / n) : m;
+	return n > maximo ? m * (maximo / n) : m;
 }
 
 void fragment() {
@@ -53,9 +66,12 @@ void fragment() {
 		cor.b = textureLod(tela, uv_lente - desloc, 0.0).b;
 	} else {
 		// o desfoque: amostras ao longo do arrasto, centradas no pixel, em cada canal (com a aberração cromática)
+		// nas laterais, cada pixel desloca as amostras um pouco ao acaso: as cópias da imagem viram grão, não faixas.
+		// No centro o deslocamento é zero
+		float jitter = (ruido(uv * vec2(1280.0, 720.0) + 7.0) - 0.5) * reforco_em(c);
 		cor = vec3(0.0);
 		for (int i = 0; i < AMOSTRAS; i++) {
-			vec2 o = m * ((float(i) + 0.5) / float(AMOSTRAS) - 0.5);
+			vec2 o = m * ((float(i) + 0.5 + jitter) / float(AMOSTRAS) - 0.5);
 			cor.r += textureLod(tela, uv_lente + desloc + o, 0.0).r;
 			cor.g += textureLod(tela, uv_lente + o, 0.0).g;
 			cor.b += textureLod(tela, uv_lente - desloc + o, 0.0).b;
