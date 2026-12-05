@@ -67,6 +67,7 @@ func _gravar(ev: Dictionary) -> PackedVector2Array:
 
 
 func _esvaziar() -> void:
+	_acustica._capsulas.clear()  # cápsula pendente de outro teste não toca no meio deste
 	var t0 := Time.get_ticks_msec()
 	while _acustica.vozes_ativas() > 0 and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
@@ -268,6 +269,27 @@ func _testa_eventos() -> void:
 
 
 ## Parte 3: saturação do microfone (estado, sem medir o som).
+## A cápsula do cartucho cai 0,33 s depois de um tiro de pistola, do lado da arma. Um tiro de AK-47 não agenda nenhuma.
+func _testa_capsula() -> void:
+	await _esvaziar()
+	_acustica.tocar_disparo(_tiro(Vector3(0, 1.65, -3), Vector3(0, 0, -1), &"ak47"))
+	_check("tiro de AK-47 não agenda cápsula", _acustica.capsulas_pendentes() == 0)
+	await _esvaziar()
+
+	var tocou := _acustica.tocar_disparo(_tiro(Vector3(0, 1.65, -3), Vector3(0, 0, -1), &"glock"))
+	_check("tiro de pistola agenda uma cápsula", tocou and _acustica.capsulas_pendentes() == 1,
+		"%d pendentes" % _acustica.capsulas_pendentes())
+	var antes := _acustica.capsulas_tocadas()
+	_acustica._process(0.25)
+	_check("a cápsula ainda não caiu 0,25 s depois do tiro",
+		_acustica.capsulas_tocadas() == antes and _acustica.capsulas_pendentes() == 1)
+	_acustica._process(0.09)
+	_check("a cápsula cai 0,34 s depois do tiro (atraso de 0,33 s)",
+		_acustica.capsulas_tocadas() == antes + 1 and _acustica.capsulas_pendentes() == 0,
+		"%d tocadas" % (_acustica.capsulas_tocadas() - antes))
+	await _esvaziar()
+
+
 func _testa_saturacao() -> void:
 	_zera_saturacao()
 	_acustica.tocar_disparo(_tiro(Vector3(0, 1.65, -1.0), Vector3(0, 0, -1), &"ak47"))
@@ -396,6 +418,7 @@ func _run() -> void:
 
 	_testa_logica()
 	await _testa_eventos()
+	await _testa_capsula()
 	await _testa_saturacao()
 	await _testa_medicoes()
 

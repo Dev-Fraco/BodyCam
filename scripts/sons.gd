@@ -46,6 +46,17 @@ const CAMADAS_TIRO := {
 }
 ## Ordem em que as camadas são tocadas (todas no mesmo instante: o estalo já vem alinhado nas gravações).
 const ORDEM_CAMADAS := ["explosao", "crack", "corpo", "cauda"]
+## Cápsula do cartucho que cai no chão depois de um tiro de pistola. "atraso" é o tempo entre o tiro e a queda;
+## "lado_m" é a distância da arma, para o lado direito; "ganho_db" é o nível em relação ao tiro. As variantes são
+## quatro trechos de uma mesma gravação de cápsulas (tiros/capsulas/), todos no mesmo RMS.
+const CAPSULA := {
+	"arma": &"glock",
+	"atraso": 0.33,
+	"lado_m": 1.0,
+	"ganho_db": -6.0,
+	"arquivos": ["tiros/capsulas/capsula_1.ogg", "tiros/capsulas/capsula_2.ogg",
+		"tiros/capsulas/capsula_3.ogg", "tiros/capsulas/capsula_4.ogg"],
+}
 
 static var _cache := {}
 
@@ -118,6 +129,12 @@ static func arquivo_camada(arma: StringName, camada: String, variante: int) -> A
 	return _carregar(String(lista[variante % lista.size()]))
 
 
+## Uma variante da cápsula. O Acustica sorteia o índice a cada queda.
+static func arquivo_capsula(variante: int) -> AudioStream:
+	var lista: Array = CAPSULA["arquivos"]
+	return _carregar(String(lista[variante % lista.size()]))
+
+
 ## Carrega os sons antes de o jogo precisar: o primeiro tiro e o primeiro passo não travam o quadro.
 static func preparar() -> void:
 	tiro_9mm()
@@ -127,6 +144,8 @@ static func preparar() -> void:
 			var n: int = CAMADAS_TIRO[arma]["camadas"][camada]["arquivos"].size()
 			for v in n:
 				arquivo_camada(arma, camada, v)
+	for v in (CAPSULA["arquivos"] as Array).size():
+		arquivo_capsula(v)
 	recarga_pistola()
 	recarga_fuzil()
 	ferrolho()

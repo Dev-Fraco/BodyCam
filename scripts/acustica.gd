@@ -79,6 +79,8 @@ var _ids: Array[int] = []
 var _ultima_variante := {}
 var _perfil_ate := {}
 var _tempo := 0.0
+var _capsulas: Array = []  # cápsulas que ainda vão cair: tempo que falta, origem, direção e perfil
+var _capsulas_tocadas := 0
 var _ultimo := {}
 var _rng := RandomNumberGenerator.new()
 var _rotulo: Label
@@ -144,6 +146,7 @@ func _process(delta: float) -> void:
 	_tempo += delta
 	_saturacao *= exp(-delta / maxf(0.01, float(ajustes["saturacao_soltura_s"])))
 	_atualizar_microfone()
+	_processar_capsulas(delta)
 	var k := 1.0 - exp(-delta / TEMPO_SUAVE)
 	for v in _vozes:
 		var p: AudioStreamPlayer3D = v["p"]
@@ -243,11 +246,65 @@ func tocar_disparo(ev: Dictionary) -> bool:
 			potencia * float(PESO_CAMADA[camada]) / (1.0 + d))
 		camadas_usadas.append(camada)
 		tocadas += 1
+	if tocadas > 0 and arma == Sons.CAPSULA["arma"]:
+		_agendar_capsula(origem, direcao, perfil, paredes)
 	_ultimo = {
 		"id": id, "arma": String(arma), "distancia": d, "perfil": perfil, "paredes": paredes,
 		"camadas": camadas_usadas, "volume_db": volume_base, "saturacao": _saturacao,
 	}
 	return tocadas > 0
+
+
+## A cápsula do cartucho cai no chão do lado direito da arma, Sons.CAPSULA["atraso"] segundos depois do tiro.
+func _agendar_capsula(origem: Vector3, direcao: Vector3, perfil: String, paredes: int) -> void:
+	var plano := Vector3(direcao.x, 0.0, direcao.z)
+	var lado := plano.normalized().cross(Vector3.UP) if plano.length() > 0.001 else Vector3.RIGHT
+	var chao := Vector3(origem.x, 0.02, origem.z) + lado * float(Sons.CAPSULA["lado_m"])
+	_capsulas.append({"falta": float(Sons.CAPSULA["atraso"]), "origem": chao, "direcao": direcao,
+		"perfil": perfil, "paredes": paredes})
+
+
+## Conta o tempo das cápsulas que ainda vão cair e toca as que chegaram ao chão.
+func _processar_capsulas(delta: float) -> void:
+	var i := _capsulas.size() - 1
+	while i >= 0:
+		var c: Dictionary = _capsulas[i]
+		c["falta"] = float(c["falta"]) - delta
+		if float(c["falta"]) <= 0.0:
+			_capsulas.remove_at(i)
+			_tocar_capsula(c)
+		i -= 1
+
+
+## Toca uma cápsula no chão, com as mesmas regras de distância, oclusão e reverb dos tiros. A prioridade é baixa:
+## um tiro seguinte pode tomar a voz dela.
+func _tocar_capsula(c: Dictionary) -> void:
+	var origem: Vector3 = c["origem"]
+	var direcao: Vector3 = c["direcao"]
+	var paredes: int = c["paredes"]
+	var arma: StringName = Sons.CAPSULA["arma"]
+	var d := _distancia(origem)
+	var ganho := float(Sons.CAPSULA["ganho_db"]) + _rng.randf_range(-1.0, 1.0)
+	ganho += float(ajustes["ganho_tiros_db"]) + float(ajustes["oclusao_parede_db"]) * float(paredes)
+	if curva_volume_db(d, float(ajustes["referencia_m"])) + ganho < float(ajustes["piso_audivel_db"]):
+		return
+	var prio := 0.25 / (1.0 + d)
+	var voz := _pegar_voz(prio)
+	if voz < 0:
+		return
+	var variante := _sortear(arma, "capsula", (Sons.CAPSULA["arquivos"] as Array).size())
+	_tocar_em(voz, Sons.arquivo_capsula(variante), arma, origem, direcao, String(c["perfil"]), ganho, paredes, prio)
+	_capsulas_tocadas += 1
+
+
+## Quantas cápsulas ainda não caíram (para o teste).
+func capsulas_pendentes() -> int:
+	return _capsulas.size()
+
+
+## Quantas cápsulas já caíram e foram tocadas (para o teste).
+func capsulas_tocadas() -> int:
+	return _capsulas_tocadas
 
 
 ## Perfil de acústica do ponto: o primeiro retângulo que contém o ponto (no chão), ou "aberto".
