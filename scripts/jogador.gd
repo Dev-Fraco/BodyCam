@@ -23,15 +23,16 @@ const COR_LASER := Color(1.0, 0.1, 0.08)
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
 const PASSO_CORRIDA := 1.5
-## Modelos de arma (CC0, em escala real, em metros): a Glock 18 e o AK-47 (OpenGameArt, "High Poly"). O cano aponta
-## para -Z, a frente da câmera: "giro" corrige a orientação de cada modelo; "deslocamento" afasta o modelo da câmera (a
-## coronha do AK, sem isso, entraria no plano próximo); "ponta" é a boca do cano, de onde sai a bala e onde acende o
-## clarão; "clarao" é o tamanho (m) do clarão do tiro.
+## Modelos de arma, em escala real (em metros): a Glock 18 (OpenGameArt) e o AK-47 (CS2, de 6lucius, CC-BY 4.0). O cano
+## aponta para -Z, a frente da câmera: "giro" corrige a orientação de cada modelo; "deslocamento" afasta o modelo da câmera
+## (a coronha do AK, sem isso, entraria no plano próximo); "ponta" é a boca do cano, de onde sai a bala e onde acende o
+## clarão; "clarao" é o tamanho (m) do clarão do tiro. "shader" troca o material pelo shader de arma (shaders/arma.gdshader);
+## "animacao" é a animação do próprio modelo que a recarga toca, no tempo da recarga (sem ela, a arma desce por código).
 const MODELOS_ARMA := {
 	&"glock": {"cena": "res://assets/modelos/armas/glock18.glb", "giro": 0.0, "deslocamento": Vector3.ZERO,
 		"ponta": Vector3(0.0, 0.0, -0.1), "clarao": 0.2},
-	&"ak47": {"cena": "res://assets/modelos/armas/ak47.glb", "giro": PI, "deslocamento": Vector3(0.0, 0.0, -0.25),
-		"ponta": Vector3(0.0, 0.0, -0.69), "clarao": 0.34},
+	&"ak47": {"cena": "res://assets/modelos/armas/ak47_cs2.glb", "giro": PI, "deslocamento": Vector3(0.0, 0.0, -0.25),
+		"ponta": Vector3(0.0, 0.077, -0.881), "clarao": 0.34, "shader": true, "animacao": "firstperson_reload", "mira": Vector3(0.0, -0.095, -0.34)},
 }
 ## Clarão do tiro: uma marca de luz na boca do cano, a cada bala, por pouco tempo (s).
 const TEMPO_CLARAO := 0.06
@@ -58,6 +59,8 @@ var _clarao_t := 0.0
 var _recuo_visual := 0.0
 var _arma_visual: Node3D
 var _modelo_id: StringName = &""
+## A animação própria da arma na mão (o AK), se o modelo tem uma: a recarga a percorre, no tempo da recarga.
+var _animacao_arma: AnimationPlayer
 var _luz_cano: OmniLight3D
 var _clarao: MeshInstance3D
 var _material_clarao: StandardMaterial3D
@@ -277,12 +280,18 @@ func _atualizar_visual(delta: float) -> void:
 	camera.position = Vector3(passada * amp_h, batida * amp_v - amp_v * 0.5 - _afundamento, 0.0)
 	var fov_alvo := FOV_MIRA if mirando else FOV_NORMAL + 3.0 * _intensidade
 	camera.fov = lerpf(camera.fov, fov_alvo, minf(1.0, 10.0 * delta))
-	var alvo_arma: Vector3 = POSICAO_MIRA if mirando else POSICAO_ARMA
+	var alvo_arma: Vector3 = _posicao_mira() if mirando else POSICAO_ARMA
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
-	# recarga: a arma desce e inclina para o peito no começo, troca o pente no meio e volta à mão no fim
+	# recarga: com a animação do próprio modelo (o AK), ela toca no tempo da recarga e troca o pente e fecha o ferrolho;
+	# sem ela (a Glock), a arma desce e inclina para o peito no começo, troca o pente no meio e volta à mão no fim
 	var recarga := arma.progresso_recarga(_tempo)
-	var descida := sin(recarga * PI)
-	var troca := 1.0 - minf(1.0, absf(recarga - 0.5) * 2.0)
+	var descida := 0.0
+	var troca := 0.0
+	if _animacao_arma != null:
+		_animacao_arma.seek(recarga * _animacao_arma.get_animation(MODELOS_ARMA[arma.id]["animacao"]).length, true)
+	else:
+		descida = sin(recarga * PI)
+		troca = 1.0 - minf(1.0, absf(recarga - 0.5) * 2.0)
 	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, -0.09 * descida, 0.05 * descida + _recuo_visual * 0.06)
 	_arma_visual.position = _arma_visual.position.lerp(destino, minf(1.0, 16.0 * delta))
 	# a arma acompanha o recuo, a passada e a recarga; o giro vem da câmera
@@ -293,6 +302,12 @@ func _atualizar_visual(delta: float) -> void:
 ## A base da mira é a da câmera. A cruz (e a bala) vão para onde ela aponta.
 func _base_de_mira() -> Basis:
 	return camera.global_transform.basis
+
+
+## Onde a arma fica quando se mira: cada modelo pode ter a sua (o AK põe a alça sobre a cruz); senão, a padrão.
+func _posicao_mira() -> Vector3:
+	var cfg: Dictionary = MODELOS_ARMA.get(arma.id, {})
+	return cfg.get("mira", POSICAO_MIRA)
 
 
 ## Para onde a mira aponta agora.
@@ -449,6 +464,7 @@ func _atualizar_modelo() -> void:
 
 
 func _montar_modelo(id: StringName) -> Node3D:
+	_animacao_arma = null
 	if not MODELOS_ARMA.has(id):
 		return Node3D.new()
 	var cfg: Dictionary = MODELOS_ARMA[id]
@@ -456,4 +472,29 @@ func _montar_modelo(id: StringName) -> Node3D:
 	var modelo: Node3D = cena.instantiate()
 	modelo.rotation.y = float(cfg["giro"])
 	modelo.position = cfg["deslocamento"]
+	if cfg.has("shader"):
+		_aplicar_shader(modelo)
+	if cfg.has("animacao"):
+		_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_animacao_arma.play(cfg["animacao"])
+		_animacao_arma.seek(0.0, true)
+		_animacao_arma.pause()
 	return modelo
+
+
+## As malhas do modelo passam a usar o shader de arma, com as texturas que o próprio modelo já traz (cor, normal e
+## metal/rugosidade).
+func _aplicar_shader(modelo: Node) -> void:
+	var shader: Shader = load("res://shaders/arma.gdshader")
+	for mi in modelo.find_children("*", "MeshInstance3D", true, false):
+		var malha := mi as MeshInstance3D
+		for s in malha.mesh.get_surface_count():
+			var base := malha.get_active_material(s) as StandardMaterial3D
+			if base == null:
+				continue
+			var mat := ShaderMaterial.new()
+			mat.shader = shader
+			mat.set_shader_parameter("albedo", base.albedo_texture)
+			mat.set_shader_parameter("normal_map", base.normal_texture)
+			mat.set_shader_parameter("metal_rugosidade", base.metallic_texture)
+			malha.set_surface_override_material(s, mat)

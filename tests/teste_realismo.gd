@@ -182,6 +182,32 @@ func _testa_jogador(p) -> void:
 	await _fisica(3)
 	_check("depois de comprar o AK-47, a arma na mão é o AK-47", j._modelo_id == &"ak47" and j.arma.id == &"ak47")
 	_check("o AK-47 na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	# o AK-47 do CS2: o shader de arma nas malhas, e a recarga percorre a animação do próprio modelo, no tempo da recarga
+	var corpo_ak := j._arma_visual.find_child("Object_7", true, false) as MeshInstance3D
+	_check("a malha do AK-47 usa o shader de arma", corpo_ak != null
+		and corpo_ak.get_surface_override_material(0) is ShaderMaterial)
+	_check("o AK-47 tem a animação de recarga do modelo", j._animacao_arma != null and j._animacao_arma.has_animation("firstperson_reload"))
+	# o pente (clip) sai do lugar no meio da recarga (progresso 0,385, perto de 0,95 s da animação de 2,46 s)
+	var esqueleto := j._arma_visual.find_child("Skeleton3D", true, false) as Skeleton3D
+	var pente := esqueleto.find_bone("v_weapon_ak47_clip_0")
+	# o pente chega cheio: só se recarrega com ele gasto, então gasta algumas balas antes
+	j.arma.municao = 20
+	j.arma.iniciar_recarga(10.0)
+	j._tempo = 10.0
+	j._atualizar_visual(0.0)
+	var pose_inicio := esqueleto.get_bone_pose_position(pente)
+	j._tempo = 11.0
+	j._atualizar_visual(0.0)
+	await _fisica(1)
+	var pose_meio := esqueleto.get_bone_pose_position(pente)
+	_check("no meio da recarga, o pente do modelo sai da pose inicial",
+		pose_inicio.distance_to(pose_meio) > 0.5, str(pose_inicio.distance_to(pose_meio)))
+	j.arma.concluir_recarga(12.7)
+	j._tempo = 12.7
+	j._atualizar_visual(0.0)
+	await _fisica(1)
+	_check("depois da recarga, o modelo volta à pose de repouso",
+		esqueleto.get_bone_pose_position(pente).distance_to(pose_inicio) < 0.0001)
 
 	# superfície sob o pé: grama, cascalho e concreto
 	var centro_grama := Mapa.ZONA_GRAMA.get_center()

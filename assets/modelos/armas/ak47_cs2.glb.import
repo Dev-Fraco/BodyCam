@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://yuitm81motnu"
-path="res://.godot/imported/ak47.glb-35f083634a8c60099e433abd900c7659.scn"
+uid="uid://b633gppmwuek6"
+path="res://.godot/imported/ak47_cs2.glb-7d8fda55c63fcb3ef44c76a4295b2cf4.scn"
 
 [deps]
 
-source_file="res://assets/modelos/armas/ak47.glb"
-dest_files=["res://.godot/imported/ak47.glb-35f083634a8c60099e433abd900c7659.scn"]
+source_file="res://assets/modelos/armas/ak47_cs2.glb"
+dest_files=["res://.godot/imported/ak47_cs2.glb-7d8fda55c63fcb3ef44c76a4295b2cf4.scn"]
 
 [params]
 
