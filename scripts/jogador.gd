@@ -32,15 +32,11 @@ const PASSO_CORRIDA := 1.5
 ## o repouso, o ponto do tiro (o gatilho e a culatra) e os pontos que a recarga percorre, espaçados igualmente de 0 a 1.
 ## "texturas" liga as malhas aos mapas PBR do modelo (cor, normal, metal, rugosidade e oclusão); "*" vale para todas.
 const MODELOS_ARMA := {
-	&"pistola": {"cena": "res://assets/modelos/pistola/Pistola_animada.fbx", "escala": 0.0002528, "giro": PI,
-		"deslocamento": Vector3(0.00446, 0.04785, -0.03655), "ponta": Vector3(0.0, 0.0718, -0.1487), "clarao": 0.2,
-			"mira": Vector3(0.0, -0.085, -0.30),
-		"clipe": "Take 001", "segurar": 1.83, "disparo": 2.4, "recarga": [0.83, 0.0, 1.83],
-		"texturas": {"*": {"albedo": "res://assets/modelos/pistola/DefaultMaterial_Base_Color.png",
-			"metal": "res://assets/modelos/pistola/DefaultMaterial_Metallic.png",
-			"ao": "res://assets/modelos/pistola/DefaultMaterial_Mixed_AO.png",
-			"normal": "res://assets/modelos/pistola/DefaultMaterial_Normal_OpenGL.png",
-			"rugosidade": "res://assets/modelos/pistola/DefaultMaterial_Roughness.png"}}},
+	&"pistola": {"cena": "res://assets/modelos/pistola/pistola_fp.glb", "escala": 0.2455, "giro": PI,
+		"deslocamento": Vector3(0.0027, -1.076, 0.2896), "ponta": Vector3(0.0657, 0.0006, -0.1815), "clarao": 0.2,
+		"mira": Vector3(-0.0661, -0.0001, -0.30),
+		"clipe": "Pistola", "segurar": 2.7093, "disparo": 2.7923, "recarga": [0.0, 0.835, 1.792, 2.7083],
+		"texturas": {}},
 	&"scar": {"cena": "res://assets/modelos/scar/FP_ScarH.fbx", "escala": 0.077, "giro": PI,
 		"deslocamento": Vector3(0.0, 0.07, -0.09), "ponta": Vector3(0.0, 0.093, -0.5465), "clarao": 0.34,
 		"mira": Vector3(0.0, -0.17, -0.36),

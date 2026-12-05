@@ -12,7 +12,7 @@ Tiro em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, no
 
 ### Armas
 
-- **Pistola** (9 mm, semiautomática, pente de 17): a arma inicial de todo mundo. O modelo é o `Pistola_animada.fbx` enviado pelo usuário, com as texturas `DefaultMaterial_*` (cor, normal, metal, rugosidade e oclusão).
+- **Pistola** (9 mm, semiautomática, pente de 17): a arma inicial de todo mundo. O modelo é o pacote *FPS Character Animation Pack Pistol* (CC-BY 4.0, ver *Assets e créditos*): o esqueleto, o clipe de recarga e disparo e a arma com a textura do próprio pacote. Os braços em primeira pessoa são os mesmos do SCAR-H (`FPS_Hands`), amarrados ao esqueleto do pacote.
 - **SCAR-H** (automático, pente de 30): compra por $2700 na fase de compra, com os números do antigo AK-47 (dano, cadência e balística de 7,62 × 39 a 715 m/s). A balística real do SCAR-H é 7,62 × 51; trocar é mudar os números no `CATALOGO` de `scripts/arma.gd`. O modelo é o `FP_ScarH.fbx` enviado pelo usuário, com as texturas `ScarH_*` e os braços em primeira pessoa (`FPS_Hands_*`). Só o jogador vê os braços; para os outros jogadores, o personagem completo ainda não entrou (ver *Ainda falta*).
 
 Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de animação (repouso, disparo e recarga): `MODELOS_ARMA` em `scripts/jogador.gd`.
@@ -96,8 +96,14 @@ Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público
 
 | Asset | Fonte | Usado para |
 |---|---|---|
-| `Pistola_animada.fbx`, com as texturas `DefaultMaterial_*` (arquivo enviado pelo usuário) | **licença não verificada** | a pistola na mão, com as animações do próprio modelo (`assets/modelos/pistola/`) |
+| `pistola_fp.glb`: esqueleto, animações e arma com textura do pacote *FPS Character Animation Pack Pistol* (Cristian David Duque Camacho) | **CC-BY 4.0** (crédito obrigatório, abaixo) | a pistola na mão (`assets/modelos/pistola/`, ver `LICENCA.md`), com os braços do SCAR-H (`FPS_Hands`, licença não verificada) |
 | `FP_ScarH.fbx`, com as texturas `ScarH_*` e `FPS_Hands_*` (arquivo enviado pelo usuário) | **licença não verificada** | o SCAR-H na mão, com os braços em primeira pessoa e as animações do próprio modelo (`assets/modelos/scar/`) |
+
+**Pistola (CC-BY 4.0, Sketchfab)**
+
+- *FPS Character Animation Pack Pistol*, de Cristian David Duque Camacho ([perfil](https://sketchfab.com/DuqueCD7)), no [Sketchfab](https://sketchfab.com/3d-models/fps-character-animation-pack-pistol-e2815a5bea3a4e3895b3c29a2586e671), licença [CC-BY 4.0](http://creativecommons.org/licenses/by/4.0/). Usado em `assets/modelos/pistola/pistola_fp.glb`, com as mudanças listadas em `assets/modelos/pistola/LICENCA.md`: saíram as malhas de corpo do pacote, e os braços são os do SCAR-H.
+
+**Pistola antiga (sem uso):** `Pistola_animada.fbx`, com as texturas `DefaultMaterial_*` (enviados pelo usuário, licença não verificada), não é mais carregada por cena nenhuma. Os arquivos continuam no repositório.
 
 **Galpão (fachada, objetos, paletes e texturas)**
 
@@ -152,7 +158,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Brechas da janela:** as barras entre os painéis deixam a bala passar, porque foi assim que entendi o pedido. Se elas devem ser sólidas, o ajuste é em `_janela()` (`scripts/galpao.gd`).
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
 
-- **Modelos da pistola e do SCAR-H:** são os arquivos enviados pelo usuário (`Pistola_animada.fbx` e `FP_ScarH.fbx`, com as texturas). A licença deles não foi verificada e precisa ser conferida antes de distribuir o jogo.
+- **Modelo do SCAR-H e braços em primeira pessoa:** são o `FP_ScarH.fbx` enviado pelo usuário e os `FPS_Hands` dele, com as texturas. A licença deles não foi verificada e precisa ser conferida antes de distribuir o jogo; os braços da pistola são esses mesmos. O resto da pistola (esqueleto, animações e arma) é do pacote CC-BY 4.0, que exige crédito (ver *Assets e créditos*).
 - **Som da pistola:** o tiro é o arquivo que o usuário enviou (`dragon-studio-gunshot-504030.mp3`), não um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. Só há uma gravação, então as duas versões da pistola e as camadas são iguais (não há variação entre tiros).
 - **Balas simplificadas:** a bala não atravessa parede, não ricocheteia, não sofre vento e usa um coeficiente de arrasto fixo por regime (som ou não), não um valor medido por calibre. O som do disparo não espera a bala (o estalo do supersônico não existe). Na tela, a bala anda até 12 m a cada quadro com o SCAR-H; por isso ela aparece como um traço que pula, não como um objeto contínuo, a menos que `ESCALA_TEMPO` seja reduzido.
 - **Som do SCAR-H (gravação do AK-47):** o tiro é o arquivo que o usuário enviou (`db07675a-mg_single_near_01.wav`), não um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. O arquivo quase não tem grave (abaixo de 150 Hz, menos de 1% da energia), então o grave dos primeiros 350 ms foi somado da gravação antiga do AK; sem ele, a camada `corpo` cai cerca de 20 dB. As duas versões são iguais, como na pistola.
@@ -168,9 +174,9 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Armas do pedido de áudio:** o pedido citava M4, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que tem a pistola e o SCAR-H. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
-- **Personagem completo:** os bots são a cápsula de teste (`CapsuleMesh` em `scripts/combatente.gd`). O personagem completo que o usuário vai enviar ainda não entrou, então não há animação de andar, agachar ou tiro para ele. As armas tocam os próprios clipes (ver *Armas*). O SCAR-H tem outros dois clipes no arquivo, que não são usados: `L96_Weapon_Rig` (um quadro só, pose de outro fuzil) e `PoseLib` (0,38 s, uma biblioteca de poses). A pistola tem um clipe só (`Take 001`, 3,33 s), que cobre a recarga, o repouso e o disparo.
+- **Personagem completo:** os bots são a cápsula de teste (`CapsuleMesh` em `scripts/combatente.gd`). O personagem completo que o usuário vai enviar ainda não entrou, então não há animação de andar, agachar ou tiro para ele. As armas tocam os próprios clipes (ver *Armas*). O SCAR-H tem outros dois clipes no arquivo, que não são usados: `L96_Weapon_Rig` (um quadro só, pose de outro fuzil) e `PoseLib` (0,38 s, uma biblioteca de poses). A pistola usa um clipe só, `Pistola`, de 3,29 s: a recarga (`Reload`, até 2,708 s) e o disparo (`Fire`, a partir de 2,709 s) em sequência, com o repouso no começo do disparo. Os outros clipes do pacote (andar, correr, mirar...) ficam no arquivo sem uso.
 - **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, o galpão, o balanço, as animações das armas, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
-- **Mira no peito:** a pistola e o SCAR-H têm cada um o seu `mira` em `MODELOS_ARMA` (pistola `(0, -0.085, -0.30)`, SCAR-H `(0, -0.17, -0.36)`): com elas, a alça da pistola e a objetiva do SCAR-H ficam sobre o ponto do laser, no centro da tela. O zoom é leve (`FOV_NORMAL` 72 para `FOV_MIRA` 62). Essas posições foram ajustadas em capturas de tela de uma renderização por software (Xvfb), não num aparelho nem com um jogador olhando pela câmera: a conferência com o olho e no celular ainda falta. Na mesma captura, a boca do cano (`ponta`) e o clarão caem juntos: o clarão de cada arma sai da ponta visível do cano.
+- **Mira no peito:** a pistola e o SCAR-H têm cada um o seu `mira` em `MODELOS_ARMA` (pistola `(-0.0661, -0.0001, -0.30)`, SCAR-H `(0, -0.17, -0.36)`): com elas, a boca do cano da pistola (com a alça logo acima) e a objetiva do SCAR-H ficam sobre o ponto do laser, no centro da tela. O zoom é leve (`FOV_NORMAL` 72 para `FOV_MIRA` 62). Essas posições foram ajustadas em capturas de tela de uma renderização por software (Xvfb), não num aparelho nem com um jogador olhando pela câmera: a conferência com o olho e no celular ainda falta. A boca do cano (`ponta`) da pistola foi medida na renderização, com vistas laterais e de cima em projeção ortográfica (sem ambiguidade de profundidade): é a ponta visível do cano, e o laser e o clarão saem dela. Na mira, a boca cai em (640, 360), o centro da tela.
 - **Ícone do app:** usa o padrão do Godot.
 
 ## Onde mexer
