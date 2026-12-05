@@ -10,6 +10,7 @@ rm -f "$LOGS"/*.log
 
 TESTES=(
 	teste_arma
+	teste_recuo
 	teste_som
 	teste_combate
 	teste_bodycam

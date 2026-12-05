@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste (headless) das armas: catálogo (Glock e AK-47), cadência, recuo crescente, dispersão, recarga e preços.
+## Teste (headless) das armas: catálogo (Glock e AK-47), cadência, tiro único e rajada, dispersão, recarga e preços.
 
 var _falhas := 0
 
@@ -26,14 +26,17 @@ func _initialize() -> void:
 	_check("cadência: não atira de novo logo depois", not glock.pode_atirar(0.05))
 	_check("cadência: atira de novo depois do intervalo", glock.pode_atirar(0.2))
 
-	var primeiro: Vector2 = ak.registrar_tiro(0.0)
-	var decimo := Vector2.ZERO
+	# o primeiro tiro de um aperto do gatilho é único; o que vem depois, no mesmo aperto, é rajada (o coice é da Coice)
+	_check("o primeiro tiro do aperto não é rajada", not ak.em_rajada())
+	var parado_antes: float = ak.dispersao(0.0, false, false)
+	ak.registrar_tiro(0.0)
+	_check("o tiro seguinte, no mesmo aperto, é rajada", ak.em_rajada())
 	for i in 9:
-		decimo = ak.registrar_tiro(float(i + 1))
-	_check("recuo sobe com tiros seguidos", decimo.x > primeiro.x, "%.4f > %.4f" % [decimo.x, primeiro.x])
+		ak.registrar_tiro(float(i + 1))
+	_check("a dispersão cresce com os tiros seguidos", ak.dispersao(0.0, false, false) > parado_antes)
 	ak.parar()
-	var depois: Vector2 = ak.registrar_tiro(20.0)
-	_check("parar a rajada zera o recuo", is_equal_approx(depois.x, primeiro.x))
+	_check("soltar o gatilho acaba a rajada", not ak.em_rajada())
+	_check("e a dispersão volta ao início", is_equal_approx(ak.dispersao(0.0, false, false), parado_antes))
 
 	var parado: float = ak.dispersao(0.0, false, false)
 	_check("andar aumenta a dispersão", ak.dispersao(1.0, false, false) > parado)

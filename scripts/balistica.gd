@@ -1,8 +1,8 @@
 class_name Balistica
 extends RefCounted
 ## Balística: a bala é um projétil de verdade (ver Projetil), com velocidade real, gravidade e arrasto do ar. Aqui ficam
-## as constantes do ar e da gravidade, o ponto de mira (onde a cruz cai), a direção do cano que leva a bala até a cruz e
-## uma simulação completa de uma bala, sem esperar quadros (usada pelo laser e pelos testes).
+## as constantes do ar e da gravidade, o ponto de mira (o centro da tela, onde o laser cai) e uma simulação completa de
+## uma bala, sem esperar quadros (usada pelo laser e pelos testes).
 
 const ALCANCE := 250.0
 const CAMADA_MUNDO := 1
@@ -28,7 +28,7 @@ static func k_arrasto(calibre: float, massa: float) -> float:
 	return DENSIDADE_AR * area / (2.0 * massa)
 
 
-## Onde a cruz cai: o primeiro obstáculo (mundo ou combatente) no raio da câmera, ou o alcance se não houver nada.
+## Onde a mira cai (o centro da tela): o primeiro obstáculo (mundo ou combatente) no raio da câmera, ou o alcance.
 static func ponto_de_mira(atirador: CollisionObject3D, origem: Vector3, direcao: Vector3) -> Vector3:
 	var fim := origem + direcao.normalized() * ALCANCE
 	var consulta := PhysicsRayQueryParameters3D.create(origem, fim, CAMADA_MUNDO | CAMADA_COMBATENTE)
@@ -37,16 +37,6 @@ static func ponto_de_mira(atirador: CollisionObject3D, origem: Vector3, direcao:
 	if acerto.is_empty():
 		return fim
 	return acerto["position"]
-
-
-## Direção em que o cano deve apontar para a bala passar pela cruz. Como o cano fica deslocado da câmera, a bala sai
-## torta em relação ao olho, e é isso que faz a cruz e a bala baterem no mesmo ponto. Se a mira ficar atrás do cano
-## (a arma encostada numa parede), usa a direção da câmera.
-static func direcao_do_cano(cano: Vector3, mira: Vector3, direcao_camera: Vector3) -> Vector3:
-	var v := mira - cano
-	if v.length() < 0.05 or v.dot(direcao_camera) <= 0.0:
-		return direcao_camera.normalized()
-	return v.normalized()
 
 
 ## Simula uma bala inteira, do cano até parar, sem esperar quadros. Devolve o primeiro acerto (ou o fim do voo):

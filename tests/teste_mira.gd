@@ -1,6 +1,6 @@
 extends SceneTree
-## Teste (headless) da mira: o giro da câmera (direto, sem zona e sem volta ao centro), a mira no peito com laser
-## tático, o filtro da lente (aberração e vinheta) e o ambiente com contraste alto.
+## Teste (headless) da mira: o giro da câmera (direto, sem zona e sem volta ao centro), o laser como mira (sai do cano e
+## cai no centro da tela, com feixe), o coice da arma (a câmera não se mexe), o filtro da lente e o ambiente.
 
 var _falhas := 0
 
@@ -39,7 +39,7 @@ func _testa_giro(j: Jogador) -> void:
 	_check("um giro vira a câmera na hora, pelo tamanho do movimento",
 		is_equal_approx(j.rotation.y, 13.0 * s), "%f" % j.rotation.y)
 
-	# a cruz e a bala vão para onde a câmera aponta, sem desvio
+	# o laser e a bala vão para onde a câmera aponta (o centro da tela), sem desvio
 	var direcao := j.direcao_de_mira()
 	var frente := (-j.camera.global_transform.basis.z).normalized()
 	_check("o tiro vai para onde a câmera aponta, sem desvio", direcao.is_equal_approx(frente),
@@ -86,36 +86,74 @@ func _testa_laser(j: Jogador) -> void:
 	j.mirando = true
 	j.vivo = true
 	await _fisica(3)
+	j._atualizar_visual(1.0 / 60.0)
 	j._atualizar_laser()
-	_check("com a mira no peito, o laser aparece", j._laser.visible)
+	_check("o laser aparece com a arma na mão", j._laser.visible and j._feixe.visible)
 	var ponto := j._laser.global_position
-	# face da parede a 5,8 m; a marca fica apoiada nela, com metade do raio para fora
-	_check("o laser marca a face da parede, de frente para a câmera",
-		absf(ponto.x) < 0.02 and absf(ponto.z - (-5.8 + 0.005 * j._laser.scale.x)) < 0.005, str(ponto))
+	# o olhar cai no centro da tela: a marca fica no meio da face da parede (a 5,8 m), na altura dos olhos; a marca
+	# fica apoiada na face, com metade do raio para fora
+	var centro := Vector3(0.0, 1.65, -5.8)
+	_check("o laser cai no centro da tela (meio da face da parede, na altura dos olhos)",
+		absf(ponto.x) < 0.01 and absf(ponto.y - 1.65) < 0.01 and absf(ponto.z - (-5.8 + 0.005 * j._laser.scale.x)) < 0.005,
+		str(ponto))
 	_check("o laser cresce com a distância, para ficar do mesmo tamanho na tela",
 		j._laser.scale.x > 4.0 and j._laser.scale.x < 6.0, str(j._laser.scale))
+	var boca := j.ponta_da_arma()
+	var ao_centro := j.direcao_da_arma().angle_to((centro - boca).normalized())
+	_check("o eixo do cano aponta para o centro da tela", ao_centro < 0.001, "%f rad" % ao_centro)
+	_check("o feixe vai da boca do cano até a marca",
+		j._feixe.global_position.distance_to((boca + centro) * 0.5) < 0.05, str(j._feixe.global_position))
+	var eixo_feixe: Vector3 = j._feixe.global_transform.basis.y
+	_check("o feixe aponta da boca para o centro da tela, com o comprimento da distância",
+		eixo_feixe.normalized().angle_to((centro - boca).normalized()) < 0.01
+		and absf(eixo_feixe.length() - boca.distance_to(centro)) < 0.05, str(eixo_feixe))
 
 	# girado para a esquerda, o olhar e o laser vão para a esquerda da parede
 	j.rotation.y = 0.1
 	await _fisica(2)
+	j._atualizar_visual(1.0 / 60.0)
 	j._atualizar_laser()
 	var x_mira := j._laser.global_position.x
 	_check("com o olhar virado para a esquerda, o laser cai à esquerda da parede",
 		x_mira < -0.3 and x_mira > -0.9, "%f" % x_mira)
 	j.rotation.y = 0.0
 
+	# sem mirar, o laser continua ligado: ele é a mira da arma (não há cruz na tela)
 	j.mirando = false
+	j._atualizar_visual(1.0 / 60.0)
 	j._atualizar_laser()
-	_check("sem mirar, o laser some", not j._laser.visible)
-	j.mirando = true
+	_check("sem mirar, o laser continua ligado (é a mira)", j._laser.visible and j._feixe.visible)
 	j.vivo = false
 	j._atualizar_laser()
-	_check("morto, o laser some", not j._laser.visible)
+	_check("morto, o laser e o feixe somem", not j._laser.visible and not j._feixe.visible)
 	j.vivo = true
 	j.mirando = false
 
 	parede.queue_free()
 	await _fisica(2)
+
+
+## O coice é da arma: o cano sobe a cada tiro, a câmera não se mexe, e a arma volta a apontar para o centro da tela.
+func _testa_coice(j: Jogador) -> void:
+	j.global_position = Vector3.ZERO
+	j.rotation.y = 0.0
+	j.olhos.rotation.x = 0.0
+	j.mirando = false
+	j.vivo = true
+	j._tempo = 10.0
+	j._atualizar_visual(1.0 / 60.0)
+	var olhar_antes: float = j.olhos.rotation.x
+	var giro_antes: float = j.rotation.y
+	var cano_antes := j.direcao_da_arma()
+	j.disparar()
+	_check("o tiro não mexe na câmera",
+		is_equal_approx(j.olhos.rotation.x, olhar_antes) and is_equal_approx(j.rotation.y, giro_antes))
+	j._atualizar_visual(0.04)
+	var subiu := cano_antes.angle_to(j.direcao_da_arma())
+	_check("o tiro faz o cano subir (o coice é da arma)", subiu > 1.0, "%f rad" % subiu)
+	j._atualizar_visual(0.5)
+	var ao_centro := j.direcao_da_arma().angle_to(j.direcao_de_mira())
+	_check("depois do coice a arma volta a apontar para o centro da tela", ao_centro < 0.005, "%f rad" % ao_centro)
 
 
 func _testa_lente() -> void:
@@ -172,6 +210,7 @@ func _run() -> void:
 
 	await _testa_giro(j)
 	await _testa_laser(j)
+	await _testa_coice(j)
 	j.queue_free()
 	await _fisica(2)
 

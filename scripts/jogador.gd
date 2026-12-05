@@ -19,6 +19,8 @@ const LIMITE_OLHAR := 1.45
 const POSICAO_ARMA := Vector3(0.22, -0.2, -0.42)
 const POSICAO_MIRA := Vector3(0.1, -0.15, -0.34)
 const COR_LASER := Color(1.0, 0.1, 0.08)
+## Espessura do feixe do laser (m): fina, como um traço de luz; o ponto da marca mostra onde ele termina.
+const RAIO_FEIXE := 0.0009
 ## Comprimento do passo (m): curto e lento agachado ou mirando; normal andando; longo correndo.
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
@@ -56,7 +58,9 @@ var _tremor := 0.0
 var _segurava_tiro := false
 ## Tempo que falta para o clarão do último tiro apagar (s).
 var _clarao_t := 0.0
-var _recuo_visual := 0.0
+## O coice da arma (o cano sobe e gira; a coronha recua) e a posição-base da arma na mão, sem o coice.
+var _coice := Coice.new()
+var _base_arma := POSICAO_ARMA
 var _arma_visual: Node3D
 var _modelo_id: StringName = &""
 ## A animação própria da arma na mão (o AK), se o modelo tem uma: a recarga a percorre, no tempo da recarga.
@@ -68,6 +72,7 @@ var _tamanho_clarao := 0.2
 var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
 var _laser: MeshInstance3D
+var _feixe: MeshInstance3D
 
 
 func _ready() -> void:
@@ -128,17 +133,12 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 		aplicar_gravidade(delta)
 		move_and_slide()
-	_atualizar_laser()
 	_atualizar_visual(delta)
+	_atualizar_laser()
 
 
 func velocidade_relativa() -> float:
 	return clampf(Vector2(velocity.x, velocity.z).length() / VELOCIDADE_CORRER, 0.0, 1.0)
-
-
-## Abertura da mira agora (rad): é o que o HUD mostra como cruz.
-func abertura_mira() -> float:
-	return arma.dispersao(velocidade_relativa(), agachado, mirando)
 
 
 func reviver(posicao: Vector3, yaw: float) -> void:
@@ -148,7 +148,7 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	camera.fov = FOV_NORMAL
 	corpo.visible = false
 	_arma_visual.visible = true
-	_recuo_visual = 0.0
+	_coice.repor()
 	_tremor = 0.0
 	_clarao_t = 0.0
 	_clarao.visible = false
@@ -205,21 +205,19 @@ func disparar() -> void:
 		return
 	var disp: float = arma.dispersao(velocidade_relativa(), agachado, mirando)
 	var origem: Vector3 = camera.global_position
+	var cano: Vector3 = ponta_da_arma()
+	# a bala sai da boca do cano no eixo da arma, que aponta para o centro da tela (é o laser): sem a dispersão, ela cai
+	# onde o laser marca, com a queda da gravidade. A dispersão só desvia um pouco
 	var desvio := Vector3(randf_range(-disp, disp), randf_range(-disp, disp), -1.0)
-	var direcao: Vector3 = (_base_de_mira() * desvio).normalized()
-	var recuo: Vector2 = arma.registrar_tiro(_tempo)
-	olhos.rotation.x = clampf(olhos.rotation.x - recuo.x, -LIMITE_OLHAR, LIMITE_OLHAR)
-	rotation.y += recuo.y
+	var direcao: Vector3 = (_luz_cano.global_transform.basis * desvio).normalized()
+	# o coice é da arma: a câmera não se mexe. O tamanho do coice depende do tiro (único, ou o da rajada)
+	var rajada := arma.em_rajada()
+	arma.registrar_tiro(_tempo)
+	_coice.tiro(rajada)
 	_tremor = minf(1.0, _tremor + 0.6)
-	_recuo_visual = 1.0
 	_disparar_clarao()
 	disparou.emit(Acustica.novo_evento(get_instance_id(), origem, direcao, arma.id, true))
-	# a bala sai da boca do cano e segue para onde a cruz marca: o cano é apontado para o ponto da mira, então a bala
-	# passa pela cruz (e cai um pouco com a gravidade, como numa arma de verdade)
-	var mira: Vector3 = Balistica.ponto_de_mira(self, origem, direcao)
-	var cano: Vector3 = ponta_da_arma()
-	var dir_bala: Vector3 = Balistica.direcao_do_cano(cano, mira, direcao)
-	Projeteis.lancar(self, cano, dir_bala, arma, Callable(self, "_projetil_acertou"))
+	Projeteis.lancar(self, cano, direcao, arma, Callable(self, "_projetil_acertou"))
 
 
 ## A bala de um tiro do jogador acertou um combatente: o sinal vai para a câmera corporal (a marca de acerto).
@@ -256,7 +254,6 @@ func _atualizar_visual(delta: float) -> void:
 		_queda = minf(_queda, velocity.y)
 	_afundamento = lerpf(_afundamento, 0.0, minf(1.0, 6.0 * delta))
 	_tremor = maxf(0.0, _tremor - delta * 5.0)
-	_recuo_visual = lerpf(_recuo_visual, 0.0, minf(1.0, 14.0 * delta))
 	# o clarão do tiro: a luz e a marca na boca do cano apagam juntas, em 0,06 s
 	_clarao_t = maxf(0.0, _clarao_t - delta)
 	var forca := _clarao_t / TEMPO_CLARAO
@@ -292,27 +289,35 @@ func _atualizar_visual(delta: float) -> void:
 	else:
 		descida = sin(recarga * PI)
 		troca = 1.0 - minf(1.0, absf(recarga - 0.5) * 2.0)
-	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, -0.09 * descida, 0.05 * descida + _recuo_visual * 0.06)
-	_arma_visual.position = _arma_visual.position.lerp(destino, minf(1.0, 16.0 * delta))
-	# a arma acompanha o recuo, a passada e a recarga; o giro vem da câmera
-	_arma_visual.rotation = Vector3(_recuo_visual * 0.12 - 0.32 * descida, 0.0,
+	var destino: Vector3 = alvo_arma + balanco + Vector3(0.0, -0.09 * descida, 0.05 * descida)
+	_base_arma = _base_arma.lerp(destino, minf(1.0, 16.0 * delta))
+	# o coice recua a coronha sem suavização (senão a interpolação apagaria o recuo)
+	_coice.avancar(delta)
+	_arma_visual.position = _base_arma + Vector3(0.0, 0.0, _coice.recuo)
+	# a convergência aponta o cano para a mira, que é o centro da tela: o laser vai para lá. Por cima dela vêm o balanço
+	# da passada (a arma oscila, e o laser oscila com ela), a recarga e o coice (o cano sobe e gira)
+	var oscila := Vector3((batida - 0.5) * lerpf(0.012, 0.03, _intensidade) * _movimento * cuidado_f - 0.32 * descida,
+		passada * lerpf(0.006, 0.02, _intensidade) * _movimento * cuidado_f,
 		passada * 0.025 * _movimento * _intensidade + 0.15 * troca)
+	var mira_local: Vector3 = camera.to_local(Balistica.ponto_de_mira(self, camera.global_position, direcao_de_mira()))
+	_arma_visual.basis = (_convergencia(_arma_visual.position, mira_local, _luz_cano.position)
+		* Basis.from_euler(oscila) * Basis.from_euler(_coice.angulo))
 
 
-## A base da mira é a da câmera. A cruz (e a bala) vão para onde ela aponta.
-func _base_de_mira() -> Basis:
-	return camera.global_transform.basis
-
-
-## Onde a arma fica quando se mira: cada modelo pode ter a sua (o AK põe a alça sobre a cruz); senão, a padrão.
+## Onde a arma fica quando se mira: cada modelo pode ter a sua (o AK põe a alça sobre o centro da tela); senão, a padrão.
 func _posicao_mira() -> Vector3:
 	var cfg: Dictionary = MODELOS_ARMA.get(arma.id, {})
 	return cfg.get("mira", POSICAO_MIRA)
 
 
-## Para onde a mira aponta agora.
+## Para onde a câmera aponta: o centro da tela, que é para onde a mira (o laser) vai. A arma converge para este ponto.
 func direcao_de_mira() -> Vector3:
-	return (_base_de_mira() * Vector3(0.0, 0.0, -1.0)).normalized()
+	return (camera.global_transform.basis * Vector3(0.0, 0.0, -1.0)).normalized()
+
+
+## Para onde o cano aponta agora: é a direção da bala e a do laser.
+func direcao_da_arma() -> Vector3:
+	return (_luz_cano.global_transform.basis * Vector3.FORWARD).normalized()
 
 
 ## Cria o clarão do cano: um quad com a textura do clarão, aditivo (a luz soma, não cobre). Fica escondido até o tiro.
@@ -366,7 +371,7 @@ static func _textura_clarao() -> ImageTexture:
 	return _textura_clarao_cache
 
 
-## Cria o laser tático: uma marca vermelha no mundo (não na arma), escondida até a mira no peito.
+## Cria o laser (a mira): a marca vermelha onde o cano aponta, e o feixe que liga a boca do cano à marca.
 func _criar_laser() -> void:
 	var esfera := SphereMesh.new()
 	esfera.radius = 0.01
@@ -386,32 +391,74 @@ func _criar_laser() -> void:
 	_laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_laser.visible = false
 	add_child(_laser)
+	# o feixe: um cilindro de altura e raio 1, que _desenhar_feixe estica da boca do cano até a marca
+	var cilindro := CylinderMesh.new()
+	cilindro.top_radius = 1.0
+	cilindro.bottom_radius = 1.0
+	cilindro.height = 1.0
+	cilindro.radial_segments = 6
+	cilindro.rings = 1
+	cilindro.material = mat
+	_feixe = MeshInstance3D.new()
+	_feixe.mesh = cilindro
+	_feixe.top_level = true
+	_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_feixe.visible = false
+	add_child(_feixe)
 
 
-## Laser tático: com a mira no peito, a marca vermelha fica onde a bala acertaria (o raio sai da câmera, na direção da mira).
-## A marca cresce com a distância para continuar visível de longe.
+## O laser é a mira: sai da boca do cano, no eixo da arma, e vai até onde a bala cai (com a queda e o arrasto da
+## trajetória real). Fica ligado com o jogador vivo, porque não há ponto de mira na tela: a arma aponta para o centro da
+## tela, e o balanço e o coice da arma levam o laser junto.
 func _atualizar_laser() -> void:
-	if not (mirando and vivo):
+	if not vivo:
 		_laser.visible = false
+		_feixe.visible = false
 		return
-	# o laser é a trajetória da bala de verdade: sai do cano, na direção da cruz, com a queda e o arrasto
-	var origem := camera.global_position
-	var mira: Vector3 = Balistica.ponto_de_mira(self, origem, direcao_de_mira())
 	var cano := ponta_da_arma()
-	var dir_bala: Vector3 = Balistica.direcao_do_cano(cano, mira, direcao_de_mira())
-	var previsao: Dictionary = Balistica.atirar(self, cano, dir_bala, arma.velocidade, arma.calibre, arma.massa)
+	var previsao: Dictionary = Balistica.atirar(self, cano, direcao_da_arma(), arma.velocidade, arma.calibre, arma.massa)
+	var ponto: Vector3 = previsao["ponto"]
+	_desenhar_feixe(cano, ponto)
 	if not bool(previsao["acertou"]):
 		_laser.visible = false
 		return
-	var ponto: Vector3 = previsao["ponto"]
 	var normal: Vector3 = previsao["normal"]
 	# a marca (esfera de raio 1 cm) cresce na proporção da distância: tem sempre o mesmo tamanho na tela, e fica
 	# apoiada na superfície, com metade do raio para fora
-	var distancia := origem.distance_to(ponto)
-	var escala := clampf(distancia * 0.9, 1.0, 40.0)
+	var escala := clampf(camera.global_position.distance_to(ponto) * 0.9, 1.0, 40.0)
 	_laser.scale = Vector3.ONE * escala
 	_laser.global_position = ponto + normal * 0.005 * escala
 	_laser.visible = true
+
+
+## O feixe: um cilindro fino de A até B, com a mesma espessura do começo ao fim. Perto da câmera ele aparece mais grosso
+## (é a perspectiva), e a marca no fim mostra onde ele termina. Se o eixo do feixe for quase vertical, o eixo de apoio muda.
+func _desenhar_feixe(a: Vector3, b: Vector3) -> void:
+	var eixo := b - a
+	var comprimento := eixo.length()
+	if comprimento < 0.01:
+		_feixe.visible = false
+		return
+	var direcao := eixo / comprimento
+	var apoio := Vector3.UP if absf(direcao.y) < 0.99 else Vector3.RIGHT
+	# o cilindro tem o eixo no Y; a base gira esse eixo para a direção do feixe
+	var base := Basis.looking_at(direcao, apoio) * Basis(Vector3.RIGHT, -PI / 2.0)
+	# a escala é do próprio cilindro (no eixo dele, não no do mundo): o comprimento segue a direção do feixe
+	_feixe.global_transform = Transform3D(base * Basis.from_scale(Vector3(RAIO_FEIXE, comprimento, RAIO_FEIXE)), (a + b) * 0.5)
+	_feixe.visible = true
+
+
+## A rotação do braço que põe o eixo do cano sobre a mira. O cano sai da boca, que fica fora do eixo do braço, então a
+## conta usa a boca: o eixo do cano passa pelo ponto da mira. Se a mira fica antes da boca (a arma encostada numa parede),
+## o braço segue a câmera.
+static func _convergencia(origem: Vector3, alvo: Vector3, boca: Vector3) -> Basis:
+	var d := alvo - origem
+	var sobra := d.length_squared() - boca.x * boca.x - boca.y * boca.y
+	if sobra <= boca.z * boca.z:
+		return Basis.IDENTITY
+	# no braço, o ponto da mira tem o mesmo x e o mesmo y da boca, e a mesma distância do braço que o ponto real
+	var u := Vector3(boca.x, boca.y, -sqrt(sobra))
+	return Basis(Quaternion(u.normalized(), d.normalized()))
 
 
 ## Um passo: escolhe o piso sob o pé e toca um dos sons daquele piso, com variação de tom e de volume.

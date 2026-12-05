@@ -22,7 +22,7 @@ func _run() -> void:
 	bc.atualizar({
 		"vida": 73.0, "colete": 40.0, "arma": "AK-47", "municao": 22, "reserva": 90,
 		"recarregando": false, "dinheiro": 1800, "rodada": 3, "fase": 1, "tempo": 75.2,
-		"placar": [2, 1], "vivo": true, "abertura": 0.01,
+		"placar": [2, 1], "vivo": true,
 	})
 	_check("vida aparece no HUD", bc._vida.text == "VIDA  73", bc._vida.text)
 	_check("colete aparece no HUD", bc._colete.text == "COLETE  40", bc._colete.text)
@@ -36,7 +36,7 @@ func _run() -> void:
 	bc.atualizar({
 		"vida": 0.0, "colete": 0.0, "arma": "Glock", "municao": 17, "reserva": 51,
 		"recarregando": true, "dinheiro": 200, "rodada": 4, "fase": 0, "tempo": 9.0,
-		"placar": [0, 0], "vivo": false, "abertura": 0.02,
+		"placar": [0, 0], "vivo": false,
 	})
 	_check("morto mostra ELIMINADO", bc._status.text.contains("ELIMINADO"))
 	_check("recarregando aparece na munição", bc._municao.text.contains("RECARREGANDO"))
@@ -56,6 +56,7 @@ func _run() -> void:
 
 	bc.marca_acerto(true)
 	_check("marca de acerto na cabeça fica ativa", bc._acerto_t > 0.0 and bc._acerto_cabeca)
+	_check("não há cruz de mira no HUD (a mira é o laser)", bc._mira.get("abertura") == null)
 
 	# desfoque de movimento: parado não borra; girar, andar e saltar borram na medida do movimento; um salto de posição
 	# (nascimento, início de rodada) não borra

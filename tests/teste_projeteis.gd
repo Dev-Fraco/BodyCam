@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste (headless) das balas: velocidades reais, a bala viaja no tempo (não acerta na hora), cai com a gravidade, cai
-## onde a cruz marca, some o rastro ao bater e cada tiro tem o seu clarão.
+## onde o laser marca, some o rastro ao bater e cada tiro tem o seu clarão.
 
 var _falhas := 0
 
@@ -47,7 +47,7 @@ func _run() -> void:
 	_testa_velocidades()
 	await _testa_voo_no_tempo()
 	await _testa_queda()
-	await _testa_cruz_e_clarao()
+	await _testa_mira_e_clarao()
 
 	print("")
 	if _falhas == 0:
@@ -124,9 +124,9 @@ func _testa_queda() -> void:
 	await _quadros(2)
 
 
-## O tiro do jogador: a bala sai do cano e cai onde a cruz marca (a 12 m a diferença é de milímetros); cada tiro
-## produz um clarão na boca do cano, que apaga em 0,06 s.
-func _testa_cruz_e_clarao() -> void:
+## O tiro do jogador: a bala sai do cano, no eixo da arma, e cai onde o laser marca (a 12 m a diferença é de milímetros);
+## cada tiro produz um clarão na boca do cano, que apaga em 0,06 s.
+func _testa_mira_e_clarao() -> void:
 	var mundo := Node3D.new()
 	root.add_child(mundo)
 	var j := Jogador.new()
@@ -135,12 +135,14 @@ func _testa_cruz_e_clarao() -> void:
 	j.set_physics_process(false)
 	_parede(mundo, Vector3(0.0, 1.65, -12.0), Vector3(8.0, 4.0, 0.4))
 	await _quadros(3)
-	# sem a dispersão do tiro, a bala segue exatamente a cruz: o teste mede a trajetória e não o acaso
+	# sem a dispersão do tiro, a bala segue exatamente o eixo da arma: o teste mede a trajetória e não o acaso
 	j.arma._precisao = 0.0
 	var g := Projeteis.da_cena(j)
 	var impactos: Array = []
 	g.impacto.connect(func(ponto, normal, alvo): impactos.append(ponto))
 
+	# a arma aponta para a mira como no jogo: a pose é atualizada a cada quadro de física
+	j._atualizar_visual(1.0 / 60.0)
 	var mira_ponto := Balistica.ponto_de_mira(j, j.camera.global_position, j.direcao_de_mira())
 	var lancados_antes := g.total_lancados
 	j.disparar()
@@ -153,7 +155,7 @@ func _testa_cruz_e_clarao() -> void:
 	_check("o tiro do jogador acerta a parede", impactos.size() == 1)
 	if impactos.size() == 1:
 		var d: float = (impactos[0] as Vector3).distance_to(mira_ponto)
-		_check("a bala cai onde a cruz marca (menos de 3 cm a 12 m)", d < 0.03, "%.4f m" % d)
+		_check("a bala cai onde o laser marca (menos de 3 cm a 12 m)", d < 0.03, "%.4f m" % d)
 
 	j._atualizar_visual(Jogador.TEMPO_CLARAO + 0.01)
 	_check("o clarão apaga depois de 0,06 s", not j._clarao.visible and j._luz_cano.light_energy == 0.0)

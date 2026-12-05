@@ -26,14 +26,15 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 ### Mira
 
-- **Mira livre:** o mouse mexe a arma e a cruz um pouco antes de a tela inteira girar. Arma e cruz andam dentro de uma zona pequena; só o que passa dela gira a câmera. Sem movimento, tudo volta ao centro em cerca de um segundo.
-- **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve, e um **laser tático** (ponto vermelho no mundo) mostra onde a bala acerta, já com a queda e o arrasto da trajetória real.
+- **Sem mira na tela:** não há cruz nem ponto de mira. O mouse gira a câmera direto, sem zona morta e sem volta ao centro. A arma balança com o movimento, e o laser sai da boca do cano e acompanha o balanço e o coice.
+- **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve. O laser é a mira: ele sai do cano, vai para o centro da tela e mostra, com um ponto vermelho no mundo, onde a bala acerta, já com a queda e o arrasto da trajetória real. Sem mirar, o laser continua ligado.
 
 ### Balas e tiros
 
 - **Bala de verdade:** cada tiro lança um projétil (`scripts/projetil.gd`, gerenciado por `scripts/projeteis.gd`). A 9 mm sai a 350 m/s e o 7,62 × 39 a 715 m/s, com massa, calibre e arrasto do ar (`Arma.CATALOGO`). A bala cai com a gravidade e perde velocidade no ar; o coeficiente de arrasto é maior depois do som. Ela anda a cada quadro de física e checa com um raio o trecho entre a posição anterior e a nova, então não atravessa parede nem combatente de uma vez.
-- **Onde a bala passa:** o cano é apontado para o ponto que a cruz marca (`Balistica.direcao_do_cano`). A bala sai da boca do cano, então ela chega exatamente à cruz no alcance em que foi mirada e cai um pouco depois, como numa arma de verdade. A 12 m a diferença é de milímetros; a 100 m, a 9 mm cai uns 0,45 m.
+- **Onde a bala passa:** a bala sai da boca do cano no eixo da arma, que aponta para o centro da tela (é o laser). A dispersão só desvia um pouco. O laser mostra por onde ela cai, com a queda e o arrasto. No teste, a 12 m a bala ficou a 5 mm do ponto do laser; a 100 m, a 9 mm cai uns 0,45 m.
 - **Clarão:** cada tiro acende um clarão na boca do cano (um quad com textura desenhada em código, aditivo, e uma luz) por 0,06 s. O clarão muda de giro e de tamanho a cada tiro.
+- **Coice:** o coice é da arma, a câmera não se mexe. O tiro único (o primeiro de um aperto do gatilho) faz o cano subir 180° e a coronha recuar 5 cm, e volta à posição de tiro em 0,16 s. Na rajada (os tiros seguintes, enquanto o gatilho está apertado, no AK-47, que é automático), o cano sobe 30° a cada tiro, afunda 10° abaixo da posição de tiro e volta em 0,135 s. Cada tiro também gira a arma 5° para um lado e a inclina 3° para o mesmo lado, alternando o lado a cada tiro. Soltar o gatilho faz o próximo tiro ser único de novo. A Glock é semiautomática, então só dá tiro único. O laser acompanha tudo isso.
 - **Rastro:** a bala aparece como uma faixa curta e brilhante, do tamanho de um trecho de voo (velocidade × 0,0025 s, entre 0,35 e 2 m). Quando ela bate na parede, solta uma rajada de poeira; contra um combatente, o dano e a marca de acerto da câmera corporal.
 - **Velocidade real:** a bala cruza o mapa em uns 0,1 s (a 9 mm em cerca de 0,13 s até 40 m). Na tela ela aparece como um traço rápido. `ESCALA_TEMPO` em `scripts/projeteis.gd` deixa a bala mais lenta para ver, sem mudar a trajetória (o padrão é 1.0).
 - **Bots:** os bots atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
@@ -45,7 +46,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - Segurando ATIRAR, o mesmo dedo arrasta e mira: a arma continua disparando enquanto o olhar gira. No PC, o mouse faz o mesmo com o botão esquerdo pressionado.
 - Botões: ATIRAR, MIRAR, AGACHAR, PULAR, CORRER (segurar), RECARGA e COMPRA. Com o menu de compra aberto, os itens aparecem à esquerda.
 - Os controles aparecem só em Android e iOS. No desktop o jogo usa teclado e mouse, como antes.
-- **Editar HUD:** o botão AJUSTES (canto superior esquerdo, abaixo do REC) abre um painel com EDITAR HUD, RESTAURAR HUD PADRÃO e FECHAR. No editor, arraste o REC, o relógio e feed, o placar, a vida, a munição e cada botão (joystick incluído); os botões − e + mudam o tamanho do que está selecionado. SALVAR grava no aparelho (`user://layout_hud.cfg`); CANCELAR volta ao que estava antes. A cruz da mira e o menu de compra não são editáveis.
+- **Editar HUD:** o botão AJUSTES (canto superior esquerdo, abaixo do REC) abre um painel com EDITAR HUD, RESTAURAR HUD PADRÃO e FECHAR. No editor, arraste o REC, o relógio e feed, o placar, a vida, a munição e cada botão (joystick incluído); os botões − e + mudam o tamanho do que está selecionado. SALVAR grava no aparelho (`user://layout_hud.cfg`); CANCELAR volta ao que estava antes. O X de acerto e o menu de compra não são editáveis.
 - Gerar o APK de teste (debug): `godot --headless --path . --export-debug Android build/bodycam.apk`. O preset está em `export_presets.cfg` (arm64, sem permissão de internet, pasta `tests/` fora do pacote).
 
 ## O cenário
@@ -82,7 +83,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda doze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, cruz, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda treze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, mira, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -160,16 +161,18 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem. A arma tem animação de recarga só no AK-47 (a do modelo); a Glock segue com a animação feita por código.
 - **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, a casa, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
-- **Mira no peito:** a Glock usa `POSICAO_MIRA` e o AK-47 tem a sua (`mira` em `MODELOS_ARMA`, calculada pela geometria do modelo); os dois usam o mesmo zoom (`FOV_MIRA`). A mira e a boca do cano do AK-47 (`ponta`, de onde saem o clarão e a bala) ainda precisam ser conferidas em jogo: a captura de tela não bateu exatamente com a previsão da geometria.
+- **Mira no peito:** a Glock usa `POSICAO_MIRA` e o AK-47 tem a sua (`mira` em `MODELOS_ARMA`, calculada pela geometria do modelo); os dois usam o mesmo zoom (`FOV_MIRA`). A mira e a boca do cano do AK-47 (`ponta`, de onde saem o clarão e a bala) ainda precisam ser conferidas em jogo: a captura de tela não bateu exatamente com a previsão da geometria. Na captura da rajada, o clarão ficou alguns centímetros à esquerda e acima da ponta visível do cano.
+- **Virada do tiro único:** com os 180° pedidos, a arma passa por cima da cabeça e sai do quadro por uns 60 ms a cada tiro único. O ângulo está em `SUBIDA_TIRO_UNICO` (`scripts/coice.gd`). A coronha não gira 70°: a arma é rígida, então a coronha só recua 5 cm (`RECUO_COLHO_TIRO_UNICO`).
 - **Ícone do app:** usa o padrão do Godot.
 
 ## Onde mexer
 
-- `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, recuo, precisão, pente, preço).
+- `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, precisão, pente, preço); `em_rajada()` diz se o próximo tiro é de rajada.
 - `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
 - `scripts/bot.gd`: visão, reação e tiro dos bots (as balas são lançadas com `Projeteis.lancar`).
-- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`) e o laser (`_atualizar_laser()`).
-- `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira, direção do cano e a simulação completa usada pelo laser e pelos testes.
+- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`), o laser (`_atualizar_laser()`), a arma apontada para o centro da tela (`_convergencia()`) e o coice (`_coice`).
+- `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira (o centro da tela) e a simulação completa usada pelo laser e pelos testes.
+- `scripts/coice.gd`: o coice da arma, com o tiro único e a rajada como posições-chave no tempo (`tiro()`, `avancar()`, `repor()`).
 - `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` monta a casa de módulos (`CasaModular`) na malha de navegação, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
 - `scripts/casa_modular.gd`: a casa. `LINHAS` é a planta, com um símbolo por módulo (S parede, J janela, D porta aberta, E porta que abre para o outro lado) e `MOVEIS` é a mobília. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m e célula vertical de 0,1 m: com a grade padrão de 0,25 m, o lintel das portas fechava a passagem.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).

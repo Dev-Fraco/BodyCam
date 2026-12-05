@@ -34,22 +34,18 @@ var _feed_linhas := PackedStringArray()
 var _caixas := {}
 
 
+## A marca de acerto: um X em volta do centro, só enquanto dura. Não há cruz de mira na tela: a mira é o laser.
 class Mira extends Control:
-	var abertura := 6.0
 	var acerto := 0.0
 	var cabeca := false
 
 	func _draw() -> void:
+		if acerto <= 0.0:
+			return
 		var c: Vector2 = size * 0.5
-		var cor := Color(1.0, 1.0, 1.0, 0.85)
-		if acerto > 0.0:
-			cor = Color(1.0, 0.25, 0.2, 1.0) if cabeca else Color(1.0, 1.0, 1.0, 1.0)
-		var tam := 7.0
-		draw_line(c + Vector2(-abertura - tam, 0.0), c + Vector2(-abertura, 0.0), cor, 2.0)
-		draw_line(c + Vector2(abertura, 0.0), c + Vector2(abertura + tam, 0.0), cor, 2.0)
-		draw_line(c + Vector2(0.0, -abertura - tam), c + Vector2(0.0, -abertura), cor, 2.0)
-		draw_line(c + Vector2(0.0, abertura), c + Vector2(0.0, abertura + tam), cor, 2.0)
-		draw_circle(c, 1.2, cor)
+		var cor := Color(1.0, 0.25, 0.2, 1.0) if cabeca else Color(1.0, 1.0, 1.0, 1.0)
+		for d in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
+			draw_line(c + d * 5.0, c + d * 10.0, cor, 2.0)
 
 
 func _init() -> void:
@@ -110,7 +106,7 @@ func _posicionar_caixas() -> void:
 		v.position = LayoutHud.topo_do_bloco(id, tela, v.size)
 
 
-## Mostra o estado da partida: d traz vida, colete, arma, munição, dinheiro, fase, tempo, placar, rodada, vivo e abertura.
+## Mostra o estado da partida: d traz vida, colete, arma, munição, dinheiro, fase, tempo, placar, rodada e vivo.
 func atualizar(d: Dictionary) -> void:
 	_vida.text = "VIDA  %d" % int(d["vida"])
 	_colete.text = "COLETE  %d" % int(d["colete"])
@@ -121,7 +117,6 @@ func atualizar(d: Dictionary) -> void:
 	var placar: Array = d["placar"]
 	_placar.text = "AZUL  %d  :  %d  LARANJA" % [int(placar[0]), int(placar[1])]
 	_status.text = "" if bool(d["vivo"]) else "ELIMINADO  ·  aguarde a próxima rodada"
-	_mira.abertura = 4.0 + float(d["abertura"]) * 600.0
 
 
 func aviso(texto: String, duracao: float) -> void:

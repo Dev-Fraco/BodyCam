@@ -1,15 +1,16 @@
 class_name Arma
 extends RefCounted
-## Uma arma e o estado dela: munição, recarga, cadência e recuo. Os números são de jogo (ajustáveis no CATALOGO).
-## Quem atira decide o resto (raio, dano, som): aqui só fica o que é da arma.
+## Uma arma e o estado dela: munição, recarga, cadência, precisão e a sequência de tiros (tiro único ou rajada). Os
+## números são de jogo (ajustáveis no CATALOGO). Quem atira decide o resto (raio, dano, som, coice): aqui só fica o que
+## é da arma.
 
 ## Duas armas: a Glock (pistola semiautomática, 9 mm, a arma inicial) e o AK-47 (fuzil automático, 7,62 × 39).
 ## "velocidade" é a velocidade de boca da bala (m/s), "calibre" o diâmetro (m) e "massa" a da bala (kg): com eles a
 ## bala tem a trajetória real (queda e arrasto). A 9 mm sai a uns 350 m/s; o 7,62 × 39, a uns 715 m/s.
 const CATALOGO := {
-	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "recuo": 0.035, "auto": false, "preco": 200,
+	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "auto": false, "preco": 200,
 		"velocidade": 350.0, "calibre": 0.009, "massa": 0.008},
-	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "recuo": 0.055, "auto": true, "preco": 2700,
+	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 2700,
 		"velocidade": 715.0, "calibre": 0.00762, "massa": 0.008},
 }
 
@@ -26,7 +27,6 @@ var reserva: int
 var municao: int
 var _cadencia: float
 var _precisao: float
-var _recuo: float
 var _recarga: float
 var _proximo_tiro := 0.0
 var _tiros_seguidos := 0
@@ -48,7 +48,6 @@ func _init(arma_id: StringName = &"glock") -> void:
 	municao = pente
 	_cadencia = float(d["cadencia"])
 	_precisao = float(d["precisao"])
-	_recuo = float(d["recuo"])
 	_recarga = float(d["recarga"])
 
 
@@ -56,18 +55,20 @@ func pode_atirar(agora: float) -> bool:
 	return municao > 0 and not recarregando() and agora >= _proximo_tiro
 
 
-## Gasta uma bala e devolve o recuo do tiro: x = quanto a mira sobe (rad), y = quanto ela desvia para o lado (rad).
-func registrar_tiro(agora: float) -> Vector2:
-	var sequencia: int = mini(_tiros_seguidos, 12)
-	var subida: float = _recuo * (1.0 + 0.06 * float(sequencia))
-	var lado: float = _recuo * 0.7 * sin(float(_tiros_seguidos) * 1.3)
+## Gasta uma bala. Quem atira consulta antes em_rajada() para saber qual coice a arma dá (ver Coice).
+func registrar_tiro(agora: float) -> void:
 	_tiros_seguidos += 1
 	municao -= 1
 	_proximo_tiro = agora + _cadencia
-	return Vector2(subida, lado)
 
 
-## Soltou o gatilho: a rajada acaba e o recuo volta ao início.
+## O próximo tiro é de rajada? O primeiro tiro de um aperto do gatilho é tiro único; o que vem depois de outro, no mesmo
+## aperto, é rajada. Soltar o gatilho (parar) faz o próximo tiro ser único de novo.
+func em_rajada() -> bool:
+	return _tiros_seguidos > 0
+
+
+## Soltou o gatilho: a sequência de tiros acaba, e o próximo tiro é único.
 func parar() -> void:
 	_tiros_seguidos = 0
 
