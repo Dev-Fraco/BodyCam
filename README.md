@@ -128,7 +128,7 @@ Tudo abaixo é **CC0** (domínio público).
 
 | Sons | Fonte | Usado para |
 |---|---|---|
-| tiro de 9 mm (Walther PPQ) | The Free Firearm Sound Library, OpenGameArt | tiro da Glock |
+| tiro da pistola (Glock): arquivo enviado pelo usuário (`dragon-studio-gunshot-504030.mp3`), cortado no estalo, mono, 44,1 kHz, RMS −30 dBFS | **licença não verificada** (não é CC0 comprovado) | tiro da Glock, nas duas versões (perto e distante) e nas camadas |
 | tiro de AK-47 | The Free Firearm Sound Library, OpenGameArt | tiro do AK-47 |
 | carregador de pistola, carregador de fuzil, ferrolho (cock de espingarda) | pacotes de recarga, OpenGameArt | recargas e ciclo do AK |
 | passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
@@ -142,7 +142,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
 
 - **Glock 19:** o pedido era a G19, mas não há modelo CC0 baixável daqui. O jogo usa a **Glock 18**, que é da mesma família (a G18 tem tiro seletivo; no jogo ela é semiautomática, como a G19). Se você baixar um modelo de G19 CC0 pelo navegador, ele pode entrar no lugar da G18 (`MODELOS_ARMA` em `scripts/jogador.gd`).
-- **Tiro de 9 mm:** é uma Walther PPQ 9 mm, não uma Glock. A diferença é pequena, mas existe.
+- **Som da pistola:** o tiro é o arquivo que o usuário enviou (`dragon-studio-gunshot-504030.mp3`), não um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. Só há uma gravação, então as duas versões da Glock e as camadas são iguais (não há variação entre tiros). O modelo continua sendo a Glock 18.
 - **Balas simplificadas:** a bala não atravessa parede, não ricocheteia, não sofre vento e usa um coeficiente de arrasto fixo por regime (som ou não), não um valor medido por calibre. O som do disparo não espera a bala (o estalo do supersônico não existe). Na tela, a bala anda até 12 m a cada quadro com o AK-47; por isso ela aparece como um traço que pula, não como um objeto contínuo, a menos que `ESCALA_TEMPO` seja reduzido.
 - **Ciclo do fuzil:** o ferrolho do AK é um cock de espingarda, como substituto.
 - **AK-47 sem textura:** o modelo tem cor única.
