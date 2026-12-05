@@ -17,7 +17,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 ### Movimento e câmera
 
-- **Passos:** a cada passo, um som do piso sob o pé (concreto, grama ou cascalho). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
+- **Passos:** a cada passo, um som do piso sob o pé (concreto, grama ou cascalho), em volume baixo (andando, entre −20 e −14 dB; ao pousar, −12 dB). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
 - **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
@@ -59,11 +59,11 @@ Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão ante
 Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). Cada tiro, do jogador ou de um bot, sai como um evento (`Acustica.novo_evento`) e vira camadas, tocadas em vozes reutilizadas:
 
 - **Camadas:** explosão (a própria gravação do tiro), estalo (o transiente), corpo (o grave) e cauda (o eco). As três últimas são geradas pelo `tools/gerar_camadas_tiros.py` a partir das gravações da arma, em `assets/sons/tiros/camadas/`. Para gerar de novo: `python3 tools/gerar_camadas_tiros.py` (precisa de numpy e ffmpeg).
-- **Distância:** até 20 m o volume segue 1/d. De 20 a 100 m cai mais 12 dB, em curva suave. O passa-baixa abre até 20 m e fecha até 1,2 kHz aos 100 m; os graves somem entre 20 e 50 m.
+- **Distância:** até 20 m o volume segue 1/d. De 20 a 100 m cai mais 12 dB, em curva suave. O passa-baixa abre até 20 m e fecha até 1,2 kHz aos 100 m; os graves somem entre 20 e 50 m. Os disparos têm +6 dB de ganho geral (`ganho_tiros_db`), somados ao ganho de cada camada (`CAMADAS_TIRO`). O piso audível (−60 dB) compara só o volume de base, sem o ganho das camadas: com o ganho atual, ele não corta a Glock dentro do alcance de 160 m e corta a AK-47 a partir de uns 175 m.
 - **Direção e panorâmica:** a panorâmica vem do `AudioStreamPlayer3D`. Volume e filtros são calculados aqui, porque o cone de emissão do Godot não atenua com a atenuação desligada. O tiro cai até 10 dB quando o ouvinte está atrás da arma (fora de 60° da direção do tiro).
 - **Oclusão:** cada parede entre a arma e a câmera (até duas) baixa 7 dB e abafa os agudos.
 - **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto e casa pequena. O perfil é escolhido pela área em que o ouvinte está (`Mapa.CASA`). Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
-- **Saturação do microfone:** um tiro a menos de 5 m satura um compressor e uma distorção. O efeito cai a 37% em 0,45 s e some em cerca de 2 s. Nunca fica permanente.
+- **Saturação do microfone:** um tiro a menos de 5 m satura o microfone: um compressor (limiar −6 dB, razão até 5:1) e uma distorção leve (até 0,10 de drive). A distorção foi reduzida de 0,45 para 0,10 porque, com o volume novo, ela achatava o tiro próprio. O efeito cai a 37% em 0,45 s e some em cerca de 2 s. Nunca fica permanente.
 - **Vozes:** 24 no computador, 10 no Android (qualidade "baixa"). Quando faltam vozes, um tiro mais forte e mais perto toma a voz de um som menos importante. Tiro além do alcance da arma ou abaixo de −60 dB não toca.
 - **Variações:** duas gravações por camada, sem repetir a última; ±2% de tom e ±1 dB por camada.
 - **Multiplayer (só desenho, sem rede):** o id do tiro impede tocar o mesmo tiro duas vezes. Em rede, só o evento viajaria, e cada cliente tocaria o som com as gravações locais. Nenhum arquivo de áudio é transmitido.

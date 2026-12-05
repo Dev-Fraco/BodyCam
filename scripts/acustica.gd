@@ -15,14 +15,14 @@ extends Node3D
 ## Parâmetros ajustáveis em tempo de execução (ajustar()). As curvas foram conferidas medindo a saída do mix, não só no
 ## código (tests/teste_acustica.gd).
 const AJUSTES_PADRAO := {
-	"ganho_tiros_db": 0.0,       # ganho geral dos disparos
+	"ganho_tiros_db": 6.0,       # ganho geral dos disparos (tiros, camadas e cápsula)
 	"referencia_m": 1.0,         # distância onde o volume é 0 dB (antes disso, o som não sobe mais)
 	"piso_audivel_db": -60.0,    # abaixo disto o tiro nem é tocado
 	"graves_longe": 1.0,         # quanto os graves somem entre 20 e 50 m (0 desliga a redução)
-	"saturacao_max": 0.45,       # drive máximo da distorção do microfone
+	"saturacao_max": 0.10,       # drive máximo da distorção do microfone (0,45 deixava o tiro próprio achatado)
 	"saturacao_alcance_m": 5.0,  # a partir de qual distância um tiro começa a saturar o microfone
 	"saturacao_soltura_s": 0.45, # tempo para o microfone voltar ao normal depois do tiro
-	"compressao_db": 14.0,       # quanto o limiar do compressor desce com a saturação
+	"compressao_db": 0.0,        # quanto o limiar do compressor desce com a saturação
 	"reverb_escala": 1.0,        # multiplica a parte molhada de todos os perfis
 	"oclusao_parede_db": -7.0,   # volume a menos por parede entre a arma e a câmera (conta até duas)
 	"panoramica": 1.5,           # força da panorâmica (1 é o padrão do Godot)

@@ -247,7 +247,7 @@ func _atualizar_visual(delta: float) -> void:
 	if no_chao:
 		if _queda < -2.0:
 			_afundamento = minf(0.09, -_queda * 0.02)
-			_tocar(_som_passo, Sons.passo(_superficie_sob_pe(), randi() % Sons.PASSO_VARIANTES), -4.0)
+			_tocar(_som_passo, Sons.passo(_superficie_sob_pe(), randi() % Sons.PASSO_VARIANTES), -12.0)
 		_queda = 0.0
 	else:
 		_queda = minf(_queda, velocity.y)
@@ -398,7 +398,7 @@ func _atualizar_laser() -> void:
 func _dar_passo() -> void:
 	passos_dados += 1
 	superficie = _superficie_sob_pe()
-	_tocar(_som_passo, Sons.passo(superficie, randi() % Sons.PASSO_VARIANTES), lerpf(-12.0, -6.0, _intensidade))
+	_tocar(_som_passo, Sons.passo(superficie, randi() % Sons.PASSO_VARIANTES), lerpf(-20.0, -14.0, _intensidade))
 
 
 ## O piso que está sob o jogador: a laje da zona (grama, cascalho) se tiver o metadado; senão, concreto.

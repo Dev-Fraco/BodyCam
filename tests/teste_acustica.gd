@@ -234,8 +234,13 @@ func _testa_eventos() -> void:
 
 	var longe := _acustica.tocar_disparo(_tiro(Vector3(0, 1.65, -230), Vector3(0, 0, 1), &"ak47"))
 	_check("tiro além do alcance da arma (230 m, AK-47) não toca", not longe)
+	# o piso compara o volume de base do tiro, sem o ganho das camadas. Com o ganho atual, o Glock a 150 m passa de
+	# -60 dB; por isso o teste sobe o piso para -50 dB e confere que o tiro é recusado nesse nível.
+	var piso := float(_acustica.ajustes["piso_audivel_db"])
+	_acustica.ajustar("piso_audivel_db", -50.0)
 	var fraco := _acustica.tocar_disparo(_tiro(Vector3(0, 1.65, -150), Vector3(0, 0, 1), &"glock"))
-	_check("tiro abaixo do piso audível (150 m, Glock) não toca", not fraco)
+	_acustica.ajustar("piso_audivel_db", piso)
+	_check("tiro abaixo do piso audível (150 m, Glock, piso de -50 dB) não toca", not fraco)
 	await _esvaziar()
 
 	_acustica.definir_qualidade("baixa")
@@ -320,11 +325,20 @@ func _testa_medicoes() -> void:
 	_check("instrumento: cada tiro medido é captado por pelo menos 0,6 s depois de começar",
 		_duracao_apos_inicio(a5) >= 0.6 and _duracao_apos_inicio(a15) >= 0.6,
 		"%.2f s e %.2f s, taxa %.0f Hz" % [_duracao_apos_inicio(a5), _duracao_apos_inicio(a15), _sr])
-	var nivel5 := _nivel_db(a5)
-	var nivel15 := _nivel_db(a15)
-	var previsto := Acustica.curva_volume_db(15.0) - Acustica.curva_volume_db(5.0)
-	_check("medido: de 5 m para 15 m o tiro cai o que a curva prevê (±2 dB)",
-		absf((nivel15 - nivel5) - previsto) < 2.0, "medido %.1f dB, previsto %.1f dB" % [nivel15 - nivel5, previsto])
+	# 9 m e não 5 m: a 5 m o tiro cai dentro da casa (reverb casa_pequena) e a 15 m no campo aberto. A reverb soma energia
+	# só ao tiro de dentro, e o teste mediria o eco, não a curva. Aos 9 m o tiro já está fora da casa, na mesma linha.
+	# Cada tiro sorteia takes e varia ±1 dB por camada, então a média de quatro tiros de cada distância é o que se
+	# compara com a curva.
+	var nivel9 := 0.0
+	var nivel15 := 0.0
+	for _k in 4:
+		var t9 := await _gravar(_tiro(Vector3(0, 1.65, -9), Vector3(0, 0, -1), &"ak47"))
+		nivel9 += _nivel_db(t9) / 4.0
+		var t15 := await _gravar(_tiro(Vector3(0, 1.65, -15), Vector3(0, 0, -1), &"ak47"))
+		nivel15 += _nivel_db(t15) / 4.0
+	var previsto := Acustica.curva_volume_db(15.0) - Acustica.curva_volume_db(9.0)
+	_check("medido: de 9 m para 15 m o tiro cai o que a curva prevê (±2 dB)",
+		absf((nivel15 - nivel9) - previsto) < 2.0, "medido %.1f dB, previsto %.1f dB" % [nivel15 - nivel9, previsto])
 
 	var a100 := await _gravar(_tiro(Vector3(0, 1.65, -100), Vector3(0, 0, -1), &"ak47"))
 	_check("medido: o tiro de 100 m é mais abafado que o de 5 m (brilho cai à metade ou menos)",

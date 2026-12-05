@@ -27,20 +27,20 @@ const CAMADAS_TIRO := {
 		"potencia": 0.8,
 		"alcance": 160.0,
 		"camadas": {
-			"explosao": {"arquivos": ["tiros/tiro_9mm.ogg", "tiros/tiro_9mm_perto.ogg"], "ganho_db": -4.0},
-			"crack": {"arquivos": ["tiros/camadas/glock_a_crack.ogg", "tiros/camadas/glock_b_crack.ogg"], "ganho_db": -3.0},
-			"corpo": {"arquivos": ["tiros/camadas/glock_a_corpo.ogg", "tiros/camadas/glock_b_corpo.ogg"], "ganho_db": -2.0},
-			"cauda": {"arquivos": ["tiros/camadas/glock_a_cauda.ogg", "tiros/camadas/glock_b_cauda.ogg"], "ganho_db": -9.0},
+			"explosao": {"arquivos": ["tiros/tiro_9mm.ogg", "tiros/tiro_9mm_perto.ogg"], "ganho_db": 20.0},
+			"crack": {"arquivos": ["tiros/camadas/glock_a_crack.ogg", "tiros/camadas/glock_b_crack.ogg"], "ganho_db": 21.0},
+			"corpo": {"arquivos": ["tiros/camadas/glock_a_corpo.ogg", "tiros/camadas/glock_b_corpo.ogg"], "ganho_db": 22.0},
+			"cauda": {"arquivos": ["tiros/camadas/glock_a_cauda.ogg", "tiros/camadas/glock_b_cauda.ogg"], "ganho_db": 15.0},
 		},
 	},
 	&"ak47": {
 		"potencia": 1.0,
 		"alcance": 220.0,
 		"camadas": {
-			"explosao": {"arquivos": ["tiros/tiro_ak47.ogg", "tiros/tiro_ak47_perto.ogg"], "ganho_db": -4.0},
-			"crack": {"arquivos": ["tiros/camadas/ak47_a_crack.ogg", "tiros/camadas/ak47_b_crack.ogg"], "ganho_db": -3.0},
-			"corpo": {"arquivos": ["tiros/camadas/ak47_a_corpo.ogg", "tiros/camadas/ak47_b_corpo.ogg"], "ganho_db": -2.0},
-			"cauda": {"arquivos": ["tiros/camadas/ak47_a_cauda.ogg", "tiros/camadas/ak47_b_cauda.ogg"], "ganho_db": -9.0},
+			"explosao": {"arquivos": ["tiros/tiro_ak47.ogg", "tiros/tiro_ak47_perto.ogg"], "ganho_db": 14.0},
+			"crack": {"arquivos": ["tiros/camadas/ak47_a_crack.ogg", "tiros/camadas/ak47_b_crack.ogg"], "ganho_db": 15.0},
+			"corpo": {"arquivos": ["tiros/camadas/ak47_a_corpo.ogg", "tiros/camadas/ak47_b_corpo.ogg"], "ganho_db": 16.0},
+			"cauda": {"arquivos": ["tiros/camadas/ak47_a_cauda.ogg", "tiros/camadas/ak47_b_cauda.ogg"], "ganho_db": 9.0},
 		},
 	},
 }
@@ -53,7 +53,7 @@ const CAPSULA := {
 	"arma": &"glock",
 	"atraso": 0.33,
 	"lado_m": 1.0,
-	"ganho_db": -6.0,
+	"ganho_db": 6.0,
 	"arquivos": ["tiros/capsulas/capsula_1.ogg", "tiros/capsulas/capsula_2.ogg",
 		"tiros/capsulas/capsula_3.ogg", "tiros/capsulas/capsula_4.ogg"],
 }
