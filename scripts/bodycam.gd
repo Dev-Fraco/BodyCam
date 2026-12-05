@@ -27,6 +27,8 @@ var _aviso_t := 0.0
 var _acerto_t := 0.0
 var _acerto_cabeca := false
 var _feed_linhas := PackedStringArray()
+## Blocos editáveis do HUD (rec, relógio, placar, vida, munição): o LayoutHud diz onde cada um fica.
+var _caixas := {}
 
 
 class Mira extends Control:
@@ -68,6 +70,22 @@ func _process(delta: float) -> void:
 	_mira.acerto = _acerto_t
 	_mira.cabeca = _acerto_cabeca
 	_mira.queue_redraw()
+	_posicionar_caixas()
+
+
+## O bloco editável de um id (rec, relogio, placar, vida, municao), para o editor do HUD medir e arrastar.
+func caixa(id: String) -> VBoxContainer:
+	return _caixas.get(id)
+
+
+## Põe cada bloco editável onde o LayoutHud manda, com a escala dele. O canto de âncora fica parado quando o texto cresce.
+func _posicionar_caixas() -> void:
+	var tela := get_viewport().get_visible_rect().size
+	for id in _caixas:
+		var v: VBoxContainer = _caixas[id]
+		v.pivot_offset = Vector2.ZERO
+		v.scale = Vector2.ONE * LayoutHud.escala(id)
+		v.position = LayoutHud.topo_do_bloco(id, tela, v.size)
 
 
 ## Mostra o estado da partida: d traz vida, colete, arma, munição, dinheiro, fase, tempo, placar, rodada, vivo e abertura.
@@ -129,24 +147,24 @@ func _montar() -> void:
 	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_mira)
 
-	var topo_esq := _caixa(Control.PRESET_TOP_LEFT, false)
+	var topo_esq := _caixa_editavel("rec")
 	_rec = _rotulo(topo_esq, "●  REC", 26, COR_REC)
 	_info = _rotulo(topo_esq, "CAM 01   ·   CORPORAL", 16)
 
-	var topo_dir := _caixa(Control.PRESET_TOP_RIGHT, false)
+	var topo_dir := _caixa_editavel("relogio")
 	topo_dir.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_relogio = _rotulo(topo_dir, "", 16, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 	_feed = _rotulo(topo_dir, "", 14, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 
-	var topo_centro := _caixa(Control.PRESET_CENTER_TOP, false)
+	var topo_centro := _caixa_editavel("placar")
 	_placar = _rotulo(topo_centro, "", 18, COR_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 	_rodada = _rotulo(topo_centro, "", 15, COR_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 
-	var base_esq := _caixa(Control.PRESET_BOTTOM_LEFT, true)
+	var base_esq := _caixa_editavel("vida")
 	_vida = _rotulo(base_esq, "", 24, COR_TEXTO)
 	_colete = _rotulo(base_esq, "", 18, COR_TEXTO)
 
-	var base_dir := _caixa(Control.PRESET_BOTTOM_RIGHT, true)
+	var base_dir := _caixa_editavel("municao")
 	_municao = _rotulo(base_dir, "", 22, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 	_dinheiro = _rotulo(base_dir, "", 18, COR_DESTAQUE, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -156,6 +174,15 @@ func _montar() -> void:
 	_aviso = _rotulo(centro, "", 30, COR_DESTAQUE, HORIZONTAL_ALIGNMENT_CENTER)
 	_menu = _rotulo(_caixa(Control.PRESET_CENTER_RIGHT, false), "", 20, COR_TEXTO)
 	_menu.visible = false
+
+
+## Bloco que o LayoutHud posiciona (sem âncora do Godot): o canto de âncora e a escala vêm do layout salvo.
+func _caixa_editavel(id: String) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(v)
+	_caixas[id] = v
+	return v
 
 
 func _caixa(preset: Control.LayoutPreset, de_baixo: bool) -> VBoxContainer:

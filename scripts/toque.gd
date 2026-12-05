@@ -8,6 +8,11 @@ const LIMIAR_JOYSTICK := 0.12
 const SENSIBILIDADE_TOQUE := 1.4
 const RAIO_JOYSTICK := 95.0
 const ALCANCE_JOYSTICK := 150.0
+## Raio de cada botão antes da escala do layout (a posição e a escala vêm do LayoutHud).
+const RAIO_BOTAO := {"recarregar": 50.0, "mirar": 60.0, "atirar": 80.0, "correr": 50.0, "agachar": 55.0,
+	"pular": 55.0, "comprar": 40.0}
+const ROTULO_BOTAO := {"recarregar": "RECARGA", "mirar": "MIRAR", "atirar": "ATIRAR", "correr": "CORRER",
+	"agachar": "AGACHAR", "pular": "PULAR", "comprar": "COMPRA"}
 
 ## Só liga em celular (Android e iOS). No desktop fica desligado; o teste liga à mão.
 var ativo := false
@@ -53,6 +58,9 @@ func _process(_delta: float) -> void:
 
 func _input(evento: InputEvent) -> void:
 	if not ativo:
+		return
+	if LayoutHud.bloqueia_toque:
+		soltar_tudo()  # o menu de ajustes ou o editor do HUD estão na tela: os toques são deles
 		return
 	if evento is InputEventScreenTouch:
 		var t := evento as InputEventScreenTouch
@@ -105,7 +113,13 @@ func _tamanho() -> Vector2:
 
 
 func _centro_joystick() -> Vector2:
-	return Vector2(190.0, _tamanho().y - 220.0)
+	return LayoutHud.ponto("joystick", _tamanho())
+
+
+## Raio atual de um botão ou do joystick, já com a escala do layout.
+func raio_do(id: String) -> float:
+	var base: float = RAIO_JOYSTICK if id == "joystick" else float(RAIO_BOTAO[id])
+	return base * LayoutHud.escala(id)
 
 
 func _botao(centro: Vector2, raio: float, acao: StringName, rotulo: String) -> Dictionary:
@@ -115,15 +129,11 @@ func _botao(centro: Vector2, raio: float, acao: StringName, rotulo: String) -> D
 ## Os botões na posição atual da tela. Os de compra só existem com o menu aberto.
 func _botoes() -> Array:
 	var t := _tamanho()
-	var botoes: Array = [
-		_botao(Vector2(t.x - 430.0, t.y - 230.0), 50.0, &"recarregar", "RECARGA"),
-		_botao(Vector2(t.x - 280.0, t.y - 230.0), 60.0, &"mirar", "MIRAR"),
-		_botao(Vector2(t.x - 130.0, t.y - 230.0), 80.0, &"atirar", "ATIRAR"),
-		_botao(Vector2(t.x - 430.0, t.y - 380.0), 50.0, &"correr", "CORRER"),
-		_botao(Vector2(t.x - 280.0, t.y - 380.0), 55.0, &"agachar", "AGACHAR"),
-		_botao(Vector2(t.x - 130.0, t.y - 380.0), 55.0, &"pular", "PULAR"),
-		_botao(Vector2(t.x - 70.0, t.y - 520.0), 40.0, &"comprar", "COMPRA"),
-	]
+	var botoes: Array = []
+	for acao in LayoutHud.BOTOES:
+		if acao == "joystick":
+			continue
+		botoes.append(_botao(LayoutHud.ponto(acao, t), raio_do(acao), StringName(acao), ROTULO_BOTAO[acao]))
 	if bodycam != null and bodycam.menu_aberto():
 		for i in Partida.ITENS_COMPRA.size():
 			botoes.append({
@@ -151,11 +161,13 @@ func _pressionar(indice: int, pos: Vector2) -> void:
 		_mandar(b["acao"], 1.0)
 		return
 	var t := _tamanho()
+	# o joystick pode ser arrastado para qualquer lado: um dedo que cai perto dele é joystick, mesmo na metade direita
+	if _dedo_joystick == -1 and pos.distance_to(_centro_joystick()) <= ALCANCE_JOYSTICK * LayoutHud.escala("joystick"):
+		_dedo_joystick = indice
+		_toques[indice] = {"tipo": "joystick"}
+		_mover_joystick(pos)
+		return
 	if pos.x < t.x * 0.5:
-		if _dedo_joystick == -1 and pos.distance_to(_centro_joystick()) <= ALCANCE_JOYSTICK:
-			_dedo_joystick = indice
-			_toques[indice] = {"tipo": "joystick"}
-			_mover_joystick(pos)
 		return
 	_toques[indice] = {"tipo": "olhar"}
 
@@ -188,7 +200,7 @@ func _soltar(indice: int) -> void:
 
 
 func _mover_joystick(pos: Vector2) -> void:
-	var v := (pos - _centro_joystick()) / RAIO_JOYSTICK
+	var v := (pos - _centro_joystick()) / raio_do("joystick")
 	if v.length() > 1.0:
 		v = v.normalized()
 	_joy_vetor = v
@@ -223,9 +235,10 @@ func _desenhar(c: Control) -> void:
 	if not ativo:
 		return
 	var centro := _centro_joystick()
-	c.draw_circle(centro, RAIO_JOYSTICK, Color(0.0, 0.0, 0.0, 0.28))
-	c.draw_arc(centro, RAIO_JOYSTICK, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.45), 2.0)
-	c.draw_circle(centro + _joy_vetor * RAIO_JOYSTICK, 34.0, Color(1.0, 1.0, 1.0, 0.35))
+	var raio_j := raio_do("joystick")
+	c.draw_circle(centro, raio_j, Color(0.0, 0.0, 0.0, 0.28))
+	c.draw_arc(centro, raio_j, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.45), 2.0)
+	c.draw_circle(centro + _joy_vetor * raio_j, 34.0 * LayoutHud.escala("joystick"), Color(1.0, 1.0, 1.0, 0.35))
 	var fonte := ThemeDB.fallback_font
 	if bodycam != null and bodycam.menu_aberto():
 		c.draw_string(fonte, Vector2(24.0, 136.0), "COMPRA", HORIZONTAL_ALIGNMENT_LEFT, -1, 18,

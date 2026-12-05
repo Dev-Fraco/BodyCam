@@ -8,11 +8,15 @@ var jogador: Jogador
 var bodycam: BodycamVisual
 var acustica: Acustica
 var toque: ControlesToque
+var ajustes: AjustesHud
+var editor_hud: EditorHud
 var bots: Array[Bot] = []
 
 
 func _ready() -> void:
 	Controles.registrar()
+	# o layout do HUD que o jogador salvou (ou o de fábrica, se nunca editou)
+	LayoutHud.carregar()
 	_montar_ambiente()
 	mapa = Mapa.new()
 	add_child(mapa)
@@ -44,6 +48,16 @@ func _ready() -> void:
 	toque.jogador = jogador
 	toque.bodycam = bodycam
 	add_child(toque)
+	# editar o HUD: o botão AJUSTES aparece só no celular; o editor fica fechado até o jogador abrir
+	editor_hud = EditorHud.new()
+	editor_hud.bodycam = bodycam
+	editor_hud.toque = toque
+	add_child(editor_hud)
+	ajustes = AjustesHud.new()
+	ajustes.toque = toque
+	ajustes.editor = editor_hud
+	ajustes.mostra_botao = toque.ativo
+	add_child(ajustes)
 	partida.iniciar()
 	# no celular não há mouse para capturar; no desktop, captura como antes
 	if not toque.ativo:

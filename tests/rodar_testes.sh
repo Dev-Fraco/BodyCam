@@ -15,6 +15,7 @@ TESTES=(
 	teste_bodycam
 	teste_partida
 	teste_toque
+	teste_hud
 	teste_realismo
 	teste_mira
 	teste_acustica
