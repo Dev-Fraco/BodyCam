@@ -45,6 +45,19 @@ func iniciar() -> void:
 	_comecar_compra()
 
 
+## Há algum time inimigo em jogo? Sem bots, só o jogador está na partida.
+func tem_adversarios() -> bool:
+	for c in combatentes:
+		if c.time == 1:
+			return true
+	return false
+
+
+## A compra abre na fase de compra e, sem adversários (modo livre), o tempo todo.
+func compra_aberta() -> bool:
+	return fase == Fase.COMPRA or not tem_adversarios()
+
+
 ## Nome e preço de um item da compra, para o menu (texto no desktop, botões no celular).
 static func rotulo_compra(item: StringName) -> String:
 	if item == &"colete":
@@ -53,7 +66,7 @@ static func rotulo_compra(item: StringName) -> String:
 
 
 func comprar(c: Combatente, item: StringName) -> bool:
-	if fase != Fase.COMPRA or not c.vivo:
+	if not compra_aberta() or not c.vivo:
 		return false
 	var preco: int
 	if item == &"colete":
@@ -82,7 +95,12 @@ func _physics_process(delta: float) -> void:
 				_comecar_rodada()
 		Fase.AO_VIVO:
 			var vivos: Array[int] = _vivos_por_time()
-			if vivos[0] == 0 or vivos[1] == 0:
+			if not tem_adversarios():
+				# modo livre (sem bots): o relógio não conta, e a rodada acaba quando o jogador morre
+				tempo = -1.0
+				if vivos[0] == 0:
+					_acabar_rodada(-1)
+			elif vivos[0] == 0 or vivos[1] == 0:
 				var vencedor := -1
 				if vivos[0] > 0:
 					vencedor = 0
@@ -109,6 +127,9 @@ func _comecar_compra() -> void:
 		if c is Bot:
 			_comprar_bot(c as Bot)
 	_mudar(Fase.COMPRA, TEMPO_COMPRA)
+	# sem adversários não há o que esperar: a rodada começa ao vivo na hora
+	if not tem_adversarios():
+		_comecar_rodada()
 
 
 func _comecar_rodada() -> void:

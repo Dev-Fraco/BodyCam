@@ -1,16 +1,13 @@
 class_name BodycamVisual
 extends CanvasLayer
-## Câmera corporal, como no mockup: o filtro (granulado, vinheta, aberração e visão noturna), a moldura de cantos, a cruz
-## de mira, o REC, o nome da câmera, o ID, a data e a hora com o fuso, a bateria e o HUD mínimo (vida, colete, munição,
+## Câmera corporal, como no mockup: o filtro (granulado, vinheta, aberração e visão noturna), a moldura de cantos, o REC,
+## o nome da câmera, o ID, a data e a hora com o fuso, a bateria e o HUD mínimo (vida, colete, munição,
 ## dinheiro, rodada, placar e feed). Não decide nada: mostra o que a partida manda. O que se mexe sozinho com o tempo
 ## está em CameraAnimacao; o desenho dos traços e do aviso, em CameraDesenho.
 
 const COR_TEXTO := Color(0.93, 0.95, 0.9, 0.92)
 const COR_REC := Color(1.0, 0.22, 0.18)
 const COR_DESTAQUE := Color(1.0, 0.82, 0.25)
-## A cruz do mockup, no centro da tela. A mira de verdade é o laser, que cai exatamente nesse ponto: a cruz só o marca.
-## Para tirar a cruz, troque para false.
-const MIRA_NA_TELA := true
 
 var _filtro_mat: ShaderMaterial
 ## o desfoque de movimento mede a câmera que o jogador segue (seguir) e manda o arrasto para o filtro
@@ -44,16 +41,14 @@ var _feed_linhas := PackedStringArray()
 var _caixas := {}
 
 
-## A moldura de cantos, a cruz de mira e a marca de acerto (um X em volta do centro, só enquanto dura). Fica sobre o
-## filtro, então a lente não borra os traços.
+## A moldura de cantos e a marca de acerto (um X em volta do centro, só enquanto dura). Fica sobre o filtro, então a
+## lente não borra os traços.
 class Enquadro extends Control:
 	var acerto := 0.0
 	var cabeca := false
 
 	func _draw() -> void:
 		CameraDesenho.desenhar_moldura(self, size)
-		if BodycamVisual.MIRA_NA_TELA:
-			CameraDesenho.desenhar_cruz(self, size * 0.5)
 		if acerto <= 0.0:
 			return
 		var c: Vector2 = size * 0.5
@@ -350,5 +345,8 @@ static func _nome_fase(f: int) -> String:
 
 
 static func _formatar(t: float) -> String:
+	# sem adversários (modo livre) o relógio não conta: o tempo fica negativo e o HUD mostra traços
+	if t < 0.0:
+		return "--:--"
 	var s: int = maxi(0, int(ceilf(t)))
 	return "%d:%02d" % [s / 60, s % 60]

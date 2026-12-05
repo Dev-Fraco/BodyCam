@@ -15,6 +15,7 @@ TESTES=(
 	teste_combate
 	teste_bodycam
 	teste_partida
+	teste_modo_livre
 	teste_toque
 	teste_hud
 	teste_realismo

@@ -1,14 +1,14 @@
 # BodyCam
 
-Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, nome e ID da câmera, data e hora com o fuso, bateria, moldura de cantos, cruz de mira, granulado, vinheta e lente olho de peixe na tela. Feito em Godot 4.6, para Android e desktop.
+Tiro em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, nome e ID da câmera, data e hora com o fuso, bateria, moldura de cantos, granulado, vinheta e lente olho de peixe na tela. Feito em Godot 4.6, para Android e desktop.
 
-**Estado:** protótipo jogável contra bots. Cinco contra seis, rodadas de compra e combate, economia (abates e prêmio de rodada), duas armas (Glock e AK-47) e colete. Ainda não tem multiplayer.
+**Estado:** protótipo jogável sozinho, no modo livre: o jogador anda pelo mapa, compra (AK-47 e colete) e tira a rodada até morrer. Os bots estão desligados (`com_bots` em `scripts/principal.gd`); as partidas por time continuam no código e os testes as usam. Duas armas (Glock e AK-47) e colete. Ainda não tem multiplayer.
 
 ## Como abrir e jogar
 
 1. Abra a pasta no Godot 4.6 e aperte F5 (cena principal: `scenes/principal.tscn`).
 2. Controles: W A S D andar, Shift correr, Ctrl agachar, Espaço pular, botão esquerdo atirar, botão direito mirar, R recarregar, B abre a compra (1 compra o AK-47, 2 compra o colete), Esc solta o mouse.
-3. Na fase de compra você fica parado. Na rodada ao vivo, o time que sobrar vence; se o tempo acabar com os dois times vivos, vence o Azul (defesa).
+3. No modo livre (sem bots), a rodada começa ao vivo e não tem relógio (o HUD mostra `--:--`): ela acaba quando você morre, e a próxima começa logo, com a compra aberta. Com os bots ligados (`com_bots = true`), as regras são as de time contra time: na fase de compra você fica parado; na rodada ao vivo, o time que sobrar vence; se o tempo acabar com os dois times vivos, vence o Azul (defesa).
 
 ### Armas
 
@@ -21,12 +21,12 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
 - **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar. A arma também se mexe na recarga, no tempo de recarga de cada arma (`Arma.progresso_recarga`, `_atualizar_visual()` em `scripts/jogador.gd`): o AK-47 toca a animação `firstperson_reload` do próprio modelo (o pente sai e volta, o ferrolho fecha); a Glock desce até a altura do quadril, gira um pouco para trocar o pente e sobe de volta, feito por código.
 - **Desfoque de movimento:** a imagem borra conforme a câmera se mexe: virar, andar, correr, saltar, cair e o balanço do corpo. A cada quadro, `scripts/desfoque_movimento.gd` mede o giro e o deslocamento da câmera do jogador e converte isso no quanto a imagem anda durante uma exposição de 1/30 s (câmera de pouca luz). O filtro (`shaders/bodycam.gdshader`) esfrega a imagem nessa direção, com oito amostras por pixel. Parado, a imagem fica nítida. Nas laterais o desfoque é maior (até o dobro na borda, uniforme `desfoque_laterais`), como numa lente grande-angular: no terço central da tela ele fica como antes.
-- **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
-- **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e pela entrada do galpão, e o interior fica escuro (sol 1,3, luz do ambiente 0,22 e exposição 0,7, com tonemap ACES; `_montar_ambiente()` em `scripts/principal.gd`).
+- **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35). A conta é dividida pelo que a lente faz no canto, então a imagem cobre a tela toda, sem faixa preta nas laterais (antes, 25% da tela caía fora da cena). O preço: o centro fica cerca de 1,3 vez mais aproximado do que antes.
+- **Imagem:** bordas escurecidas de leve pela vinheta (`vinheta` no shader, padrão 0,75; para tirar, `vinheta = 0`), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e pela entrada do galpão, e o interior fica escuro (sol 1,3, luz do ambiente 0,22 e exposição 0,7, com tonemap ACES; `_montar_ambiente()` em `scripts/principal.gd`).
 
 ### Mira
 
-- **Mira:** o mouse gira a câmera direto, sem zona morta e sem volta ao centro. A arma balança com o movimento. O laser sai da boca real do cano e mostra só a mira real: não acompanha o balanço, o coice nem o tremor da câmera. A cruz do mockup da câmera (`MIRA_NA_TELA` em `scripts/bodycam.gd`) fica no centro da tela e só marca onde o laser cai: é desenho, não muda a mira. Para tirar a cruz, troque a constante para `false`.
+- **Mira:** o mouse gira a câmera direto, sem zona morta e sem volta ao centro. A arma balança com o movimento. O laser sai da boca real do cano e é a única mira: não acompanha o balanço, o coice nem o tremor da câmera. Não há cruz na tela: só o ponto vermelho do laser, onde a bala cai.
 - **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve. O laser é a mira: ele sai do cano, vai para o centro da tela e mostra, com um ponto vermelho no mundo, onde a bala acerta, já com a queda e o arrasto da trajetória real. Sem mirar, o laser continua ligado.
 
 ### Balas e tiros
@@ -37,8 +37,8 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Coice:** o coice é visual: a arma sobe e gira na tela, a câmera não se mexe, e a bala não muda de direção por causa dele. O tiro único (o primeiro de um aperto do gatilho) faz o cano subir 180° e a coronha recuar 5 cm, e volta à posição de tiro em 0,16 s. Na rajada (os tiros seguintes, enquanto o gatilho está apertado, no AK-47, que é automático), o cano sobe 30° a cada tiro, afunda 10° abaixo da posição de tiro e volta em 0,135 s. Cada tiro também gira a arma 5° para um lado e a inclina 3° para o mesmo lado, alternando o lado a cada tiro. Soltar o gatilho faz o próximo tiro ser único de novo. A Glock é semiautomática, então só dá tiro único. O laser não acompanha o coice: ele é a mira real.
 - **Rastro:** a bala aparece como uma faixa curta e brilhante, do tamanho de um trecho de voo (velocidade × 0,0025 s, entre 0,35 e 2 m). Quando ela bate na parede, solta uma rajada de poeira; contra um combatente, o dano e a marca de acerto da câmera corporal.
 - **Velocidade real:** a bala cruza o mapa em uns 0,1 s (a 9 mm em cerca de 0,13 s até 40 m). Na tela ela aparece como um traço rápido. `ESCALA_TEMPO` em `scripts/projeteis.gd` deixa a bala mais lenta para ver, sem mudar a trajetória (o padrão é 1.0).
-- **Bots:** os bots atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
-- **Janelas:** cada janela tem uma vidraça (`scripts/vidro.gd`). A primeira bala a quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade. A moldura continua sólida.
+- **Bots:** desligados no jogo (`com_bots = false` em `scripts/principal.gd`). Quando ligados, atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
+- **Janelas:** cada janela tem vidro (`scripts/vidro.gd`), e a colisão dele são só as faces de vidro. A bala que bate no vidro o quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade. As barras entre os painéis e o vão sem vidro são brechas: a bala passa por elas sem quebrar nada. A moldura em volta é sólida e não quebra o vidro.
 
 ### No celular
 
@@ -53,7 +53,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com muro em volta e terreno ondulado. O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, no galpão, nos nascimentos e na borda.
 
-- **Galpão no centro (18 × 12 m, paredes de 3 m):** fachada de tijolo, com quatro cantos (`scripts/galpao.gd`, classe `Galpao`). O muro norte tem uma entrada aberta de 3 m, sem porta, e três janelas (a última é mais alta); o muro sul tem um portão de garagem duplo de 9 m e uma parede de tijolo; os muros leste e oeste têm uma janela cada. As cinco janelas são `Vidro`: a vidraça quebra com tiro e a moldura continua sólida. O piso é de concreto, com colisão; o telhado de chapa corrugada fica acima das paredes, sem colisão. Dentro há 23 objetos de armazém, todos com colisão de caixa: três paletes de madeira no meio, com caixotes e caixas em cima; caixas de papelão e de plástico; dois racks no muro oeste; um carrinho no canto nordeste; uma caixa elétrica no muro leste; três barris no sudeste; três pneus no noroeste.
+- **Galpão no centro (18 × 12 m, paredes de 3 m):** fachada de tijolo, com quatro cantos (`scripts/galpao.gd`, classe `Galpao`). O muro norte tem uma entrada aberta de 3 m, sem porta, e três janelas (a última é mais alta); o muro sul tem um portão de garagem duplo de 9 m e uma parede de tijolo; os muros leste e oeste têm uma janela cada. As cinco janelas são `Vidro`: o vidro quebra com tiro; as barras entre os painéis são brechas (a bala passa), e a moldura em volta é sólida. O piso é de concreto, com colisão; o telhado de chapa corrugada fica acima das paredes, sem colisão. Dentro há 23 objetos de armazém, todos com colisão de caixa: três paletes de madeira no meio, com caixotes e caixas em cima; caixas de papelão e de plástico; dois racks no muro oeste; um carrinho no canto nordeste; uma caixa elétrica no muro leste; três barris no sudeste; três pneus no noroeste, fora da passagem da entrada.
 - **Chuva e luz:** um laço de chuva com trovões (`assets/sons/chuva/chuva_trovao.ogg`, cerca de 44 s, CC0) toca o tempo todo como ambiente, sem posição, no nó `Chuva` de `scripts/principal.gd`. O teste de acústica a cala para medir só o tiro. O mapa está mais escuro: sol 1,3 (antes 2,2), luz do ambiente 0,22 (antes 0,4) e exposição 0,7 (antes 0,85). Não há shader visual de chuva (ver *Ainda falta*).
 - **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
 - **Vegetação:** 35 arbustos de Poly Haven (CC0) espalhados pelo campo (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
@@ -84,7 +84,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda catorze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), os projéteis (queda, mira, clarão e rastro) e o galpão (a casca de 18 × 12 m, as janelas que quebram, os objetos com colisão e a entrada pela malha de navegação). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda quinze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, o modo livre (sem bots), os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), os projéteis (queda, mira, clarão e rastro) e o galpão (a casca de 18 × 12 m, as janelas (o vidro quebra e as barras são brechas), os objetos com colisão, a entrada pela malha de navegação e o jogador andando pela entrada). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -147,6 +147,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Galpão:** a entrada norte é só uma abertura, sem porta. Não tem segundo andar nem escada. Não há árvores.
 - **Desfoque só da câmera:** os bots e outros objetos que se mexem sozinhos não borram. O desfoque vem do movimento da câmera; para borrar cada objeto seria preciso um buffer de vetores de movimento.
 - **Som de vidro quebrando:** não há. A janela quebra só com o som do disparo.
+- **Brechas da janela:** as barras entre os painéis deixam a bala passar, porque foi assim que entendi o pedido. Se elas devem ser sólidas, o ajuste é em `_janela()` (`scripts/galpao.gd`).
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
 
 - **Glock 19:** o pedido era a G19, mas não há modelo CC0 baixável daqui. O jogo usa a **Glock 18**, que é da mesma família (a G18 tem tiro seletivo; no jogo ela é semiautomática, como a G19). Se você baixar um modelo de G19 CC0 pelo navegador, ele pode entrar no lugar da G18 (`MODELOS_ARMA` em `scripts/jogador.gd`).
@@ -174,7 +175,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 ## Onde mexer
 
 - `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, precisão, pente, preço); `em_rajada()` diz se o próximo tiro é de rajada.
-- `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
+- `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete). Sem adversários (modo livre), a rodada começa ao vivo, não tem relógio e acaba quando o jogador morre (`tem_adversarios()`, `compra_aberta()`).
 - `scripts/bot.gd`: visão, reação e tiro dos bots (as balas são lançadas com `Projeteis.lancar`).
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`), o laser (`_atualizar_laser()`), a arma apontada para o centro da tela (`_convergencia()`) e o coice (`_coice`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira (o centro da tela) e a simulação completa usada pelo laser e pelos testes.
@@ -184,7 +185,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - `scripts/galpao.gd`: o galpão. `construir()` monta o piso, o telhado, os cantos e os muros (`_janela()` e `_parede_reta()`); `_objetos()` põe cada objeto com a colisão dele. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m, célula de 0,2 m na horizontal e 0,1 m na vertical.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
-- `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe). `scripts/camera_animacao.gd` tem o que se mexe com o tempo (REC, nome, ID, relógio e bateria); `scripts/camera_desenho.gd` desenha a moldura, a cruz, o ponto do REC, o aviso e a bateria.
+- `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe). `scripts/camera_animacao.gd` tem o que se mexe com o tempo (REC, nome, ID, relógio e bateria); `scripts/camera_desenho.gd` desenha a moldura, o ponto do REC, o aviso e a bateria.
 - `scripts/toque.gd`: o joystick, o arrasto para olhar e os botões do celular. Posição e tamanho vêm do `LayoutHud`.
 - `scripts/layout_hud.gd`: o layout do HUD no celular. Cada bloco e botão tem âncora (esquerda, meio ou direita; topo, meio ou base), deslocamento e escala, e é salvo em `user://layout_hud.cfg`. `PADRAO` é o layout de fábrica.
 - `scripts/editor_hud.gd`: o editor (arrastar, escala, salvar, cancelar e padrão). `scripts/ajustes_hud.gd`: o botão AJUSTES e o painel.

@@ -23,6 +23,7 @@ func _run() -> void:
 	await process_frame
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
+	p.com_bots = true  # esta suíte testa a partida de time contra time, com os bots
 	root.add_child(p)
 	await _quadros(3)
 

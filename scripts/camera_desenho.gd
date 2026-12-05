@@ -1,6 +1,6 @@
 class_name CameraDesenho
 extends RefCounted
-## Desenho da câmera corporal, na tela lógica (720 px de altura): a moldura de cantos, a cruz de mira, o ponto do REC, o
+## Desenho da câmera corporal, na tela lógica (720 px de altura): a moldura de cantos, o ponto do REC, o
 ## triângulo de aviso e a bateria. As medidas vêm do mockup. Os traços são pretos, com um halo branco fino em volta, para
 ## aparecer também sobre o escuro da cena. Os segmentos são funções puras, para o teste medir a folga dos blocos.
 
@@ -9,9 +9,6 @@ const RECUO_X := 46.0
 const RECUO_Y := 42.0
 const BRACO_X := 74.0
 const BRACO_Y := 70.0
-## Cruz: cada braço vai do centro até CRUZ_FORA, a partir de CRUZ_DENTRO.
-const CRUZ_DENTRO := 18.0
-const CRUZ_FORA := 61.0
 ## Espessura do traço preto e do halo branco em volta dele (px).
 const TRACO := 9.0
 const HALO := 3.0
@@ -41,21 +38,8 @@ static func segmentos_moldura(tela: Vector2) -> Array:
 	return segs
 
 
-## Os quatro braços da cruz, do centro para fora.
-static func segmentos_cruz(centro: Vector2) -> Array:
-	var segs: Array = []
-	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-		segs.append([centro + d * CRUZ_DENTRO, centro + d * CRUZ_FORA])
-	return segs
-
-
 static func desenhar_moldura(c: CanvasItem, tela: Vector2) -> void:
 	_tracos(c, segmentos_moldura(tela), TRACO)
-
-
-static func desenhar_cruz(c: CanvasItem, centro: Vector2) -> void:
-	_tracos(c, segmentos_cruz(centro), TRACO)
-
 
 ## Traços de pontas redondas. Primeiro os halos de todos e depois os pretos: assim o halo de um braço não cobre o preto
 ## do outro no canto.

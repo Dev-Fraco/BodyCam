@@ -1,8 +1,8 @@
 extends SceneTree
-## Teste (headless) do galpão: a casca de 18 × 12 m (cantos, muros, portão e janelas), a entrada aberta, as janelas que bloqueiam o
-## tiro até quebrar, os objetos de armazém dentro (com colisão, no meio e perto das paredes) e a malha de navegação que atravessa a
-## entrada. A medida vem do próprio jogo: raios de física atravessam os muros em vários pontos, e a malha leva do lado de fora ao
-## centro.
+## Teste (headless) do galpão: a casca de 18 × 12 m (cantos, muros, portão e janelas), a entrada aberta, as janelas (o vidro
+## bloqueia o tiro até quebrar; as barras entre os painéis são brechas; a moldura em volta é sólida), os objetos de armazém
+## dentro (com colisão, no meio e perto das paredes), a malha de navegação que atravessa a entrada e o jogador andando de fora
+## para dentro pela entrada. A medida vem do próprio jogo: raios de física atravessam os muros em vários pontos.
 
 var _falhas := 0
 
@@ -140,13 +140,24 @@ func _testa_janelas(galpao: Galpao) -> void:
 	_check("a janela central do muro norte existe", janela != null)
 	if janela == null:
 		return
-	var de := Vector3(-1.5, 1.5, -8.0)
-	var ate := Vector3(-1.5, 1.5, -4.0)
-	_check("inteira, a janela do muro norte bate o tiro (o raio bate no vidro)", _bate(galpao, de, ate))
-	janela.quebrar(Vector3(-1.5, 1.5, -6.0), Vector3(0.0, 0.0, 1.0))
+	# no vão central (x = -1,5 m, na janela do muro norte): o vidro (y = 2,0 m), a barra entre os painéis (y = 1,45 m, sem
+	# vidro) e a moldura acima do vão (y = 2,9 m, sólida)
+	var vidro_de := Vector3(-1.5, 2.0, -8.0)
+	var vidro_ate := Vector3(-1.5, 2.0, -4.0)
+	var brecha_de := Vector3(-1.5, 1.45, -8.0)
+	var brecha_ate := Vector3(-1.5, 1.45, -4.0)
+	var moldura_de := Vector3(-1.5, 2.9, -8.0)
+	var moldura_ate := Vector3(-1.5, 2.9, -4.0)
+	_check("inteira, a janela do muro norte bate o tiro no vidro", _bate(galpao, vidro_de, vidro_ate))
+	_check("a barra entre os painéis é brecha: o tiro passa e não quebra o vidro",
+		not _bate(galpao, brecha_de, brecha_ate) and not janela.quebrado)
+	_check("a moldura em volta do vidro bloqueia o tiro e não quebra o vidro",
+		_bate(galpao, moldura_de, moldura_ate) and not janela.quebrado)
+	janela.quebrar(Vector3(-1.5, 2.0, -6.0), Vector3(0.0, 0.0, 1.0))
 	await _fisica(2)
-	_check("quebrada, a janela deixa o tiro passar (a vidraça some com a colisão)",
-		janela.quebrado and not _bate(galpao, de, ate))
+	_check("quebrada, a janela deixa o tiro passar pelo vão do vidro (a colisão dele some)",
+		janela.quebrado and not _bate(galpao, vidro_de, vidro_ate))
+	_check("a moldura continua sólida depois de quebrar o vidro", _bate(galpao, moldura_de, moldura_ate))
 
 
 func _testa_objetos(galpao: Galpao) -> void:
@@ -197,6 +208,22 @@ func _testa_entrada(regiao: NavigationRegion3D) -> void:
 		not caminho.is_empty() and comprimento < 12.0, "%.1f m" % comprimento)
 
 
+## A pé, de fora do galpão, pela entrada norte (de x = -5,5 a -3,5, em frente à abertura): o jogador anda para o sul e chega ao
+## galpão. Antes, a pilha de pneus ficava no meio da abertura e parava o jogador ali.
+func _testa_entrada_a_pe(p) -> void:
+	var j = p.jogador
+	for x in [-5.5, -4.5, -3.5]:
+		j.global_position = Vector3(x, 0.0, -9.0)
+		j.rotation.y = PI
+		j.velocity = Vector3.ZERO
+		await _fisica(30)
+		Input.action_press(&"andar_frente")
+		await _fisica(240)
+		Input.action_release(&"andar_frente")
+		_check("a pé, pela entrada norte (x = %.1f), o jogador chega ao galpão" % x, j.global_position.z > -3.0,
+			"parou em z = %.2f" % j.global_position.z)
+
+
 func _initialize() -> void:
 	_run()
 
@@ -219,6 +246,7 @@ func _run() -> void:
 		await _testa_janelas(galpao)
 		_testa_objetos(galpao)
 		_testa_entrada(regiao)
+		await _testa_entrada_a_pe(p)
 
 	print("")
 	if _falhas == 0:

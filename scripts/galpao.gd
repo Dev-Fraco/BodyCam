@@ -107,8 +107,9 @@ func _canto(origem: Vector3, giro: float) -> void:
 	_caixa(corpo, Vector3(ESPESSURA, ALTURA, 3.0), Vector3(ESPESSURA * 0.5, ALTURA * 0.5, -1.5))
 
 
-## Uma parede de 3 m com janela. O tijolo e o batente são sólidos; a vidraça é um Vidro, que quebra com tiro e some com a
-## colisão dela. A moldura em volta do vão é colisão de caixas (esquerda, direita, embaixo e em cima do vão).
+## Uma parede de 3 m com janela. A moldura em volta do vidro é colisão de caixas, num corpo que não é o vidro, então a bala
+## que bate nela não quebra nada. O vidro é um Vidro: a colisão dele são só as faces de vidro, e a bala que o atinge o quebra.
+## As barras entre os painéis e o que não é vidro dentro do vão não têm colisão: a bala passa por essas brechas.
 func _janela(nome: String, origem: Vector3, giro: float) -> void:
 	var v := Vidro.new()
 	v.position = origem
@@ -131,29 +132,35 @@ func _janela(nome: String, origem: Vector3, giro: float) -> void:
 		for p in m.surface_get_arrays(int(i))[Mesh.ARRAY_VERTEX]:
 			lo = Vector3(minf(lo.x, p.x), minf(lo.y, p.y), minf(lo.z, p.z))
 			hi = Vector3(maxf(hi.x, p.x), maxf(hi.y, p.y), maxf(hi.z, p.z))
+	var malha_vidro := _superficies(m, vidro)
 	no.free()
 	var quadro_mi := MeshInstance3D.new()
 	quadro_mi.mesh = _superficies(m, quadro)
 	_sem_corte(quadro_mi)
 	v.add_child(quadro_mi)
 	var vidro_mi := MeshInstance3D.new()
-	vidro_mi.mesh = _superficies(m, vidro)
+	vidro_mi.mesh = malha_vidro
 	_sem_corte(vidro_mi)
 	v.add_child(vidro_mi)
-	var tamanho := hi - lo
-	var colisor_vidro := _caixa(v, Vector3(tamanho.x, tamanho.y, maxf(tamanho.z, 0.02)), (lo + hi) * 0.5)
+	# a colisão do vidro são as faces dele, não uma caixa: o que não é vidro dentro da caixa (as barras) fica livre
+	var forma := malha_vidro.create_trimesh_shape()
+	forma.backface_collision = true
+	var colisor_vidro := CollisionShape3D.new()
+	colisor_vidro.shape = forma
+	v.add_child(colisor_vidro)
 	v.configurar(colisor_vidro, vidro_mi)
-	# moldura sólida em volta do vão: esquerda, direita, embaixo e em cima (a parede tem 3 m de largura e de altura)
+	# moldura sólida em volta do vidro, num corpo próprio (a parede tem 3 m de largura e de altura)
+	var moldura := _corpo(origem, giro)
 	var l := 3.0
 	var h := ALTURA
 	if lo.x > 0.001:
-		_caixa(v, Vector3(lo.x, h, ESPESSURA), Vector3(lo.x * 0.5, h * 0.5, -ESPESSURA * 0.5))
+		_caixa(moldura, Vector3(lo.x, h, ESPESSURA), Vector3(lo.x * 0.5, h * 0.5, -ESPESSURA * 0.5))
 	if hi.x < l - 0.001:
-		_caixa(v, Vector3(l - hi.x, h, ESPESSURA), Vector3((hi.x + l) * 0.5, h * 0.5, -ESPESSURA * 0.5))
+		_caixa(moldura, Vector3(l - hi.x, h, ESPESSURA), Vector3((hi.x + l) * 0.5, h * 0.5, -ESPESSURA * 0.5))
 	if lo.y > 0.001:
-		_caixa(v, Vector3(hi.x - lo.x, lo.y, ESPESSURA), Vector3((lo.x + hi.x) * 0.5, lo.y * 0.5, -ESPESSURA * 0.5))
+		_caixa(moldura, Vector3(hi.x - lo.x, lo.y, ESPESSURA), Vector3((lo.x + hi.x) * 0.5, lo.y * 0.5, -ESPESSURA * 0.5))
 	if hi.y < h - 0.001:
-		_caixa(v, Vector3(hi.x - lo.x, h - hi.y, ESPESSURA), Vector3((lo.x + hi.x) * 0.5, (hi.y + h) * 0.5, -ESPESSURA * 0.5))
+		_caixa(moldura, Vector3(hi.x - lo.x, h - hi.y, ESPESSURA), Vector3((lo.x + hi.x) * 0.5, (hi.y + h) * 0.5, -ESPESSURA * 0.5))
 
 
 ## Objetos dentro do galpão, no meio e perto das paredes: paletes com caixas em cima, caixotes, caixas, racks, carrinho, barris,
@@ -182,8 +189,9 @@ func _objetos() -> void:
 	_objeto(_caixa_plastica(), Vector3(-4.0, 0.0, 3.2), 0.0, Vector3(0.298, 0.264, 0.408), Vector3(0.0, 0.132, 0.0), 0.0, 0.0)
 	_objeto(_caixa_plastica(), Vector3(-3.4, 0.0, 3.2), 0.0, Vector3(0.298, 0.264, 0.408), Vector3(0.0, 0.132, 0.0), 0.0, 0.0)
 	# pneus deitados, empilhados no noroeste (o modelo está em pé: gira 90° em x)
+	# (fora da linha da entrada norte, que vai de x = -6 a -3: a pilha antes ficava bem no meio dela)
 	for k in 3:
-		_objeto(_pneu(), Vector3(-4.6, 0.165 * k, -3.8), 0.0, Vector3(0.6, 0.164, 0.6), Vector3(0.0, 0.082, 0.0), 0.082, PI * 0.5)
+		_objeto(_pneu(), Vector3(-7.6, 0.165 * k, -4.6), 0.0, Vector3(0.6, 0.164, 0.6), Vector3(0.0, 0.082, 0.0), 0.082, PI * 0.5)
 	# caixas de papelão soltas no chão
 	_objeto(_caixa_papelao(), Vector3(2.2, 0.0, -1.6), 0.0, Vector3(0.388, 0.341, 0.516), Vector3(0.0, 0.17, 0.03), 0.183, 0.0)
 	_objeto(_caixa_papelao(), Vector3(2.2, 0.0, -0.9), 0.0, Vector3(0.388, 0.341, 0.516), Vector3(0.0, 0.17, 0.03), 0.183, 0.0)

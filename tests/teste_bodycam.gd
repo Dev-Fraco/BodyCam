@@ -103,15 +103,7 @@ func _run() -> void:
 	bc._tempo = 1.0
 	bc._process(0.0)
 
-	# a cruz e a moldura, em pixels da tela lógica (1280 x 720)
-	var centro := Vector2(640.0, 360.0)
-	var cruz := CameraDesenho.segmentos_cruz(centro)
-	var cruz_certa := cruz.size() == 4
-	for s in cruz:
-		cruz_certa = cruz_certa and absf((s[0] as Vector2).distance_to(centro) - CameraDesenho.CRUZ_DENTRO) < 0.001
-		cruz_certa = cruz_certa and absf((s[1] as Vector2).distance_to(centro) - CameraDesenho.CRUZ_FORA) < 0.001
-	_check("a cruz de mira tem quatro braços, do centro para fora, de 18 a 61 px", cruz_certa)
-	_check("a cruz de mira do mockup fica ligada (o laser cai no mesmo ponto)", BodycamVisual.MIRA_NA_TELA)
+	# a moldura, em pixels da tela lógica (1280 x 720); a mira é só o laser, sem cruz na tela
 	var moldura := CameraDesenho.segmentos_moldura(Vector2(1280.0, 720.0))
 	var primeiro: Array = moldura[0]
 	var segundo: Array = moldura[1]

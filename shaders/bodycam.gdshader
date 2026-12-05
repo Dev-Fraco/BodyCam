@@ -50,11 +50,12 @@ void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - vec2(0.5);
 	// a lente curva a imagem: cada pixel da tela busca um ponto mais afastado do centro, então as bordas são
-	// comprimidas e os cantos saem da moldura (preto, como numa lente olho de peixe)
+	// comprimidas. A conta é dividida pelo que ela faz no canto (r2 = 0,5), para que o canto caia na borda da cena:
+	// assim toda a tela tem imagem e não sobra faixa preta nas laterais
 	float r2 = dot(c, c);
-	vec2 curvo = c * (1.0 + fisheye * 1.8 * r2);
+	float no_canto = 1.0 + fisheye * 1.8 * 0.5;
+	vec2 curvo = c * (1.0 + fisheye * 1.8 * r2) / no_canto;
 	vec2 uv_lente = curvo + vec2(0.5);
-	float dentro = step(0.0, uv_lente.x) * step(0.0, uv_lente.y) * step(uv_lente.x, 1.0) * step(uv_lente.y, 1.0);
 	// a aberração cromática cresce para a borda: no centro a cor é limpa; nas bordas o vermelho e o azul se separam
 	float borda = smoothstep(0.05, 0.45, r2);
 	vec2 desloc = curvo * aberracao * (0.1 + 3.0 * borda);
@@ -78,7 +79,6 @@ void fragment() {
 		}
 		cor /= float(AMOSTRAS);
 	}
-	cor *= dentro;
 	float lum = dot(cor, vec3(0.299, 0.587, 0.114));
 	cor = mix(cor, vec3(lum), dessaturacao);
 	cor = mix(cor, vec3(0.1, 1.0, 0.25) * lum * 1.6, noturna);

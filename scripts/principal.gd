@@ -1,6 +1,7 @@
 extends Node3D
-## Cena principal: ambiente, mapa, jogador, bots, partida e a câmera corporal (BodycamVisual).
-## Azul: o jogador e quatro bots. Laranja: cinco bots. Mata-mata por rodada, como em um jogo de tiro tático.
+## Cena principal: ambiente, mapa, jogador, partida e a câmera corporal (BodycamVisual).
+## Sem bots (com_bots = false, o padrão), o jogador anda sozinho e a rodada dura até ele morrer. Com com_bots = true,
+## entram os bots: Azul com quatro e Laranja com cinco, em mata-mata por rodada, como num jogo de tiro tático.
 
 var mapa: Mapa
 var partida: Partida
@@ -10,6 +11,8 @@ var acustica: Acustica
 var toque: ControlesToque
 var ajustes: AjustesHud
 var editor_hud: EditorHud
+## Os bots estão desligados no jogo. Os testes que precisam deles ligam com_bots antes de a cena entrar na árvore.
+var com_bots := false
 var bots: Array[Bot] = []
 
 
@@ -34,10 +37,11 @@ func _ready() -> void:
 	add_child(acustica)
 	acustica.definir_ouvinte(jogador.camera)
 	jogador.disparou.connect(acustica.tocar_disparo)
-	for i in 4:
-		_criar_bot("Azul %d" % (i + 2), 0, i)
-	for i in 5:
-		_criar_bot("Laranja %d" % (i + 1), 1, i + 4)
+	if com_bots:
+		for i in 4:
+			_criar_bot("Azul %d" % (i + 2), 0, i)
+		for i in 5:
+			_criar_bot("Laranja %d" % (i + 1), 1, i + 4)
 	bodycam = BodycamVisual.new()
 	add_child(bodycam)
 	bodycam.seguir(jogador.camera)
