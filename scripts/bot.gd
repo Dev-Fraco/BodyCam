@@ -136,10 +136,8 @@ func _atirar(olho: Vector3, mira: Vector3) -> void:
 	var direcao: Vector3 = (mira - olho) + ruido * distancia
 	arma.registrar_tiro(_tempo)
 	disparou.emit(Acustica.novo_evento(get_instance_id(), olho, direcao, arma.id, false))
-	var r: Dictionary = Balistica.atirar(self, olho, direcao)
-	var acertado: Variant = r["alvo"]
-	if acertado is Combatente:
-		(acertado as Combatente).tomar_dano(arma.dano, bool(r["cabeca"]), self, arma.nome)
+	# a bala é um projétil de verdade: chega depois, com queda, e dá o dano quando acerta (ver Projeteis)
+	Projeteis.lancar(self, olho, direcao.normalized(), arma)
 
 
 func _patrulhar(delta: float) -> void:

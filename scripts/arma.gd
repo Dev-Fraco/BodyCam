@@ -4,9 +4,13 @@ extends RefCounted
 ## Quem atira decide o resto (raio, dano, som): aqui só fica o que é da arma.
 
 ## Duas armas: a Glock (pistola semiautomática, 9 mm, a arma inicial) e o AK-47 (fuzil automático, 7,62 × 39).
+## "velocidade" é a velocidade de boca da bala (m/s), "calibre" o diâmetro (m) e "massa" a da bala (kg): com eles a
+## bala tem a trajetória real (queda e arrasto). A 9 mm sai a uns 350 m/s; o 7,62 × 39, a uns 715 m/s.
 const CATALOGO := {
-	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "recuo": 0.035, "auto": false, "preco": 200},
-	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "recuo": 0.055, "auto": true, "preco": 2700},
+	&"glock": {"nome": "Glock", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "recuo": 0.035, "auto": false, "preco": 200,
+		"velocidade": 350.0, "calibre": 0.009, "massa": 0.008},
+	&"ak47": {"nome": "AK-47", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "recuo": 0.055, "auto": true, "preco": 2700,
+		"velocidade": 715.0, "calibre": 0.00762, "massa": 0.008},
 }
 
 var id: StringName
@@ -14,6 +18,9 @@ var nome: String
 var dano: float
 var auto: bool
 var preco: int
+var velocidade: float
+var calibre: float
+var massa: float
 var pente: int
 var reserva: int
 var municao: int
@@ -33,6 +40,9 @@ func _init(arma_id: StringName = &"glock") -> void:
 	dano = float(d["dano"])
 	auto = bool(d["auto"])
 	preco = int(d["preco"])
+	velocidade = float(d["velocidade"])
+	calibre = float(d["calibre"])
+	massa = float(d["massa"])
 	pente = int(d["pente"])
 	reserva = int(d["reserva"])
 	municao = pente

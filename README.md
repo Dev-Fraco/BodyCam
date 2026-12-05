@@ -26,11 +26,21 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 ### Mira
 
 - **Mira livre:** o mouse mexe a arma e a cruz um pouco antes de a tela inteira girar. Arma e cruz andam dentro de uma zona pequena; só o que passa dela gira a câmera. Sem movimento, tudo volta ao centro em cerca de um segundo.
-- **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve, e um **laser tático** (ponto vermelho no mundo) mostra onde a bala acerta.
+- **Mirar (botão direito):** não há luneta. A arma sobe até o peito, com um zoom leve, e um **laser tático** (ponto vermelho no mundo) mostra onde a bala acerta, já com a queda e o arrasto da trajetória real.
+
+### Balas e tiros
+
+- **Bala de verdade:** cada tiro lança um projétil (`scripts/projetil.gd`, gerenciado por `scripts/projeteis.gd`). A 9 mm sai a 350 m/s e o 7,62 × 39 a 715 m/s, com massa, calibre e arrasto do ar (`Arma.CATALOGO`). A bala cai com a gravidade e perde velocidade no ar; o coeficiente de arrasto é maior depois do som. Ela anda a cada quadro de física e checa com um raio o trecho entre a posição anterior e a nova, então não atravessa parede nem combatente de uma vez.
+- **Onde a bala passa:** o cano é apontado para o ponto que a cruz marca (`Balistica.direcao_do_cano`). A bala sai da boca do cano, então ela chega exatamente à cruz no alcance em que foi mirada e cai um pouco depois, como numa arma de verdade. A 12 m a diferença é de milímetros; a 100 m, a 9 mm cai uns 0,45 m.
+- **Clarão:** cada tiro acende um clarão na boca do cano (um quad com textura desenhada em código, aditivo, e uma luz) por 0,06 s. O clarão muda de giro e de tamanho a cada tiro.
+- **Rastro:** a bala aparece como uma faixa curta e brilhante, do tamanho de um trecho de voo (velocidade × 0,0025 s, entre 0,35 e 2 m). Quando ela bate na parede, solta uma rajada de poeira; contra um combatente, o dano e a marca de acerto da câmera corporal.
+- **Velocidade real:** a bala cruza o mapa em uns 0,1 s (a 9 mm em cerca de 0,13 s até 40 m). Na tela ela aparece como um traço rápido. `ESCALA_TEMPO` em `scripts/projeteis.gd` deixa a bala mais lenta para ver, sem mudar a trajetória (o padrão é 1.0).
+- **Bots:** os bots atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
 
 ### No celular
 
 - Joystick no canto inferior esquerdo anda. Arrastar na metade direita da tela gira o olhar.
+- Segurando ATIRAR, o mesmo dedo arrasta e mira: a arma continua disparando enquanto o olhar gira. No PC, o mouse faz o mesmo com o botão esquerdo pressionado.
 - Botões: ATIRAR, MIRAR, AGACHAR, PULAR, CORRER (segurar), RECARGA e COMPRA. Com o menu de compra aberto, os itens aparecem à esquerda.
 - Os controles aparecem só em Android e iOS. No desktop o jogo usa teclado e mouse, como antes.
 - Gerar o APK de teste (debug): `godot --headless --path . --export-debug Android build/bodycam.apk`. O preset está em `export_presets.cfg` (arm64, sem permissão de internet, pasta `tests/` fora do pacote).
@@ -68,7 +78,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda nove testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (mira livre, laser, cruz no HUD, lente e ambiente) e o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda dez testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o realismo (sons, passos, grama, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (mira livre, laser, cruz no HUD, lente e ambiente) o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) e os projéteis (queda, cruz, clarão e rastro). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -133,6 +143,7 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 
 - **Glock 19:** o pedido era a G19, mas não há modelo CC0 baixável daqui. O jogo usa a **Glock 18**, que é da mesma família (a G18 tem tiro seletivo; no jogo ela é semiautomática, como a G19). Se você baixar um modelo de G19 CC0 pelo navegador, ele pode entrar no lugar da G18 (`MODELOS_ARMA` em `scripts/jogador.gd`).
 - **Tiro de 9 mm:** é uma Walther PPQ 9 mm, não uma Glock. A diferença é pequena, mas existe.
+- **Balas simplificadas:** a bala não atravessa parede, não ricocheteia, não sofre vento e usa um coeficiente de arrasto fixo por regime (som ou não), não um valor medido por calibre. O som do disparo não espera a bala (o estalo do supersônico não existe). Na tela, a bala anda até 12 m a cada quadro com o AK-47; por isso ela aparece como um traço que pula, não como um objeto contínuo, a menos que `ESCALA_TEMPO` seja reduzido.
 - **Ciclo do fuzil:** o ferrolho do AK é um cock de espingarda, como substituto.
 - **AK-47 sem textura:** o modelo tem cor única.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
@@ -150,8 +161,9 @@ A grama é um campo de instancing (MultiMesh) com shader de vento (`scripts/gram
 
 - `scripts/arma.gd`: números das armas (`CATALOGO`: dano, cadência, recuo, precisão, pente, preço).
 - `scripts/partida.gd`: regras de rodada, prêmios e compra (`ITENS_COMPRA`: AK-47 e colete).
-- `scripts/bot.gd`: visão, reação e tiro dos bots.
-- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento e ponta do cano); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`) e o laser (`_atualizar_laser()`).
+- `scripts/bot.gd`: visão, reação e tiro dos bots (as balas são lançadas com `Projeteis.lancar`).
+- `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); a mira livre (`ZONA_MIRA_LIVRE`, `RETORNO_MIRA_LIVRE`), o clarão do tiro (`TEMPO_CLARAO`) e o laser (`_atualizar_laser()`).
+- `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira, direção do cano e a simulação completa usada pelo laser e pelos testes.
 - `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` instancia o modelo da casa com colisão triangular, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) e as camadas de cada tiro (`CAMADAS_TIRO`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).

@@ -28,13 +28,17 @@ const PASSO_ANDAR := 0.95
 const PASSO_CORRIDA := 1.5
 ## Modelos de arma (CC0, em escala real, em metros): a Glock 18 e o AK-47 (OpenGameArt, "High Poly"). O cano aponta
 ## para -Z, a frente da câmera: "giro" corrige a orientação de cada modelo; "deslocamento" afasta o modelo da câmera (a
-## coronha do AK, sem isso, entraria no plano próximo); "ponta" é onde a luz do cano acende, já com o deslocamento.
+## coronha do AK, sem isso, entraria no plano próximo); "ponta" é a boca do cano, de onde sai a bala e onde acende o
+## clarão; "clarao" é o tamanho (m) do clarão do tiro.
 const MODELOS_ARMA := {
 	&"glock": {"cena": "res://assets/modelos/armas/glock18.glb", "giro": 0.0, "deslocamento": Vector3.ZERO,
-		"ponta": Vector3(0.0, 0.0, -0.1)},
+		"ponta": Vector3(0.0, 0.0, -0.1), "clarao": 0.2},
 	&"ak47": {"cena": "res://assets/modelos/armas/ak47.glb", "giro": PI, "deslocamento": Vector3(0.0, 0.0, -0.25),
-		"ponta": Vector3(0.0, 0.0, -0.69)},
+		"ponta": Vector3(0.0, 0.0, -0.69), "clarao": 0.34},
 }
+## Clarão do tiro: uma marca de luz na boca do cano, a cada bala, por pouco tempo (s).
+const TEMPO_CLARAO := 0.06
+const LUZ_CLARAO := 6.0
 
 signal acertou(na_cabeca: bool)
 
@@ -52,11 +56,15 @@ var _queda := 0.0
 var _afundamento := 0.0
 var _tremor := 0.0
 var _segurava_tiro := false
-var _luz_cano_t := 0.0
+## Tempo que falta para o clarão do último tiro apagar (s).
+var _clarao_t := 0.0
 var _recuo_visual := 0.0
 var _arma_visual: Node3D
 var _modelo_id: StringName = &""
 var _luz_cano: OmniLight3D
+var _clarao: MeshInstance3D
+var _material_clarao: StandardMaterial3D
+var _tamanho_clarao := 0.2
 var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
 ## Mira livre (rad): quanto a cruz está deslocada do centro da câmera. Ela absorve o primeiro pedaço do giro.
@@ -84,6 +92,7 @@ func _ready() -> void:
 	_luz_cano.omni_range = 4.0
 	_luz_cano.light_energy = 0.0
 	_arma_visual.add_child(_luz_cano)
+	_criar_clarao()
 	_som_mecanico = AudioStreamPlayer.new()
 	add_child(_som_mecanico)
 	_som_passo = AudioStreamPlayer.new()
@@ -151,6 +160,8 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	_recuo_visual = 0.0
 	mira_livre = Vector2.ZERO
 	_tremor = 0.0
+	_clarao_t = 0.0
+	_clarao.visible = false
 
 
 func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
@@ -211,14 +222,24 @@ func disparar() -> void:
 	rotation.y += recuo.y
 	_tremor = minf(1.0, _tremor + 0.6)
 	_recuo_visual = 1.0
-	_luz_cano_t = 0.05
+	_disparar_clarao()
 	disparou.emit(Acustica.novo_evento(get_instance_id(), origem, direcao, arma.id, true))
-	var r: Dictionary = Balistica.atirar(self, origem, direcao)
-	var alvo: Variant = r["alvo"]
-	if alvo is Combatente:
-		var na_cabeca: bool = bool(r["cabeca"])
-		(alvo as Combatente).tomar_dano(arma.dano, na_cabeca, self, arma.nome)
-		acertou.emit(na_cabeca)
+	# a bala sai da boca do cano e segue para onde a cruz marca: o cano é apontado para o ponto da mira, então a bala
+	# passa pela cruz (e cai um pouco com a gravidade, como numa arma de verdade)
+	var mira: Vector3 = Balistica.ponto_de_mira(self, origem, direcao)
+	var cano: Vector3 = ponta_da_arma()
+	var dir_bala: Vector3 = Balistica.direcao_do_cano(cano, mira, direcao)
+	Projeteis.lancar(self, cano, dir_bala, arma, Callable(self, "_projetil_acertou"))
+
+
+## A bala de um tiro do jogador acertou um combatente: o sinal vai para a câmera corporal (a marca de acerto).
+func _projetil_acertou(na_cabeca: bool) -> void:
+	acertou.emit(na_cabeca)
+
+
+## Onde a bala sai: a boca do cano, no mundo.
+func ponta_da_arma() -> Vector3:
+	return _luz_cano.global_position
 
 
 func _atualizar_visual(delta: float) -> void:
@@ -248,8 +269,12 @@ func _atualizar_visual(delta: float) -> void:
 	# a mira livre volta ao centro quando o jogador para de girar
 	mira_livre = mira_livre.lerp(Vector2.ZERO, minf(1.0, RETORNO_MIRA_LIVRE * delta))
 	_recuo_visual = lerpf(_recuo_visual, 0.0, minf(1.0, 14.0 * delta))
-	_luz_cano_t = maxf(0.0, _luz_cano_t - delta)
-	_luz_cano.light_energy = 3.0 if _luz_cano_t > 0.0 else 0.0
+	# o clarão do tiro: a luz e a marca na boca do cano apagam juntas, em 0,06 s
+	_clarao_t = maxf(0.0, _clarao_t - delta)
+	var forca := _clarao_t / TEMPO_CLARAO
+	_clarao.visible = _clarao_t > 0.0
+	_material_clarao.albedo_color = Color(1.0, 1.0, 1.0, forca)
+	_luz_cano.light_energy = LUZ_CLARAO * forca
 	# balanço do corpo: uma batida por passo. Andando com cuidado é pouco; correndo é forte, com rolagem
 	var fase := _ciclo * PI
 	var passada := cos(fase)
@@ -291,6 +316,57 @@ func mira_na_tela() -> Vector2:
 	return Vector2(-tan(mira_livre.x), -tan(mira_livre.y)) / meia
 
 
+## Cria o clarão do cano: um quad com a textura do clarão, aditivo (a luz soma, não cobre). Fica escondido até o tiro.
+func _criar_clarao() -> void:
+	_material_clarao = StandardMaterial3D.new()
+	_material_clarao.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_material_clarao.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_material_clarao.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_material_clarao.albedo_texture = _textura_clarao()
+	_material_clarao.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+	_material_clarao.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = _material_clarao
+	_clarao = MeshInstance3D.new()
+	_clarao.mesh = quad
+	_clarao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_clarao.visible = false
+	_arma_visual.add_child(_clarao)
+
+
+## Um tiro: o clarão aparece na boca do cano, com outro giro e outro tamanho (sem ficar sempre igual).
+func _disparar_clarao() -> void:
+	_clarao_t = TEMPO_CLARAO
+	_clarao.rotation.z = randf() * TAU
+	_clarao.scale = Vector3.ONE * _tamanho_clarao * randf_range(0.85, 1.15)
+	_clarao.visible = true
+	_luz_cano.light_energy = LUZ_CLARAO
+
+
+static var _textura_clarao_cache: ImageTexture
+
+
+## A textura do clarão, desenhada em código: um núcleo claro, raios curtos em volta e borda que some. Sem arquivo.
+static func _textura_clarao() -> ImageTexture:
+	if _textura_clarao_cache != null:
+		return _textura_clarao_cache
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var u := (float(x) + 0.5) / float(n) * 2.0 - 1.0
+			var v := (float(y) + 0.5) / float(n) * 2.0 - 1.0
+			var r := sqrt(u * u + v * v)
+			var a := atan2(v, u)
+			var nucleo := exp(-r * r * 22.0)
+			var raios := pow(absf(cos(a * 3.0)), 10.0) * exp(-r * 3.2)
+			var f := clampf(nucleo + 0.8 * raios, 0.0, 1.0) * clampf(1.0 - r, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.82, 0.5, f))
+	_textura_clarao_cache = ImageTexture.create_from_image(img)
+	return _textura_clarao_cache
+
+
 ## Cria o laser tático: uma marca vermelha no mundo (não na arma), escondida até a mira no peito.
 func _criar_laser() -> void:
 	var esfera := SphereMesh.new()
@@ -319,16 +395,17 @@ func _atualizar_laser() -> void:
 	if not (mirando and vivo):
 		_laser.visible = false
 		return
+	# o laser é a trajetória da bala de verdade: sai do cano, na direção da cruz, com a queda e o arrasto
 	var origem := camera.global_position
-	var fim := origem + direcao_de_mira() * Balistica.ALCANCE
-	var consulta := PhysicsRayQueryParameters3D.create(origem, fim, Balistica.CAMADA_MUNDO | Balistica.CAMADA_COMBATENTE)
-	consulta.exclude = [get_rid()]
-	var acerto: Dictionary = get_world_3d().direct_space_state.intersect_ray(consulta)
-	if acerto.is_empty():
+	var mira: Vector3 = Balistica.ponto_de_mira(self, origem, direcao_de_mira())
+	var cano := ponta_da_arma()
+	var dir_bala: Vector3 = Balistica.direcao_do_cano(cano, mira, direcao_de_mira())
+	var previsao: Dictionary = Balistica.atirar(self, cano, dir_bala, arma.velocidade, arma.calibre, arma.massa)
+	if not bool(previsao["acertou"]):
 		_laser.visible = false
 		return
-	var ponto: Vector3 = acerto["position"]
-	var normal: Vector3 = acerto["normal"]
+	var ponto: Vector3 = previsao["ponto"]
+	var normal: Vector3 = previsao["normal"]
 	# a marca (esfera de raio 1 cm) cresce na proporção da distância: tem sempre o mesmo tamanho na tela, e fica
 	# apoiada na superfície, com metade do raio para fora
 	var distancia := origem.distance_to(ponto)
@@ -375,13 +452,16 @@ func _atualizar_modelo() -> void:
 		return
 	_modelo_id = arma.id
 	for c in _arma_visual.get_children():
-		if c != _luz_cano:
+		if c != _luz_cano and c != _clarao:
 			c.queue_free()
 	_arma_visual.add_child(_montar_modelo(arma.id))
 	var ponta := Vector3(0.0, 0.0, -0.45)
+	_tamanho_clarao = 0.2
 	if MODELOS_ARMA.has(arma.id):
 		ponta = MODELOS_ARMA[arma.id]["ponta"]
+		_tamanho_clarao = float(MODELOS_ARMA[arma.id]["clarao"])
 	_luz_cano.position = ponta
+	_clarao.position = ponta
 
 
 func _montar_modelo(id: StringName) -> Node3D:

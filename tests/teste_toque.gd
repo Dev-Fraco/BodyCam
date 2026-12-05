@@ -139,6 +139,22 @@ func _run() -> void:
 	_check("botão ATIRAR dispara", jogador.arma.municao < municao0,
 		"%d -> %d" % [municao0, jogador.arma.municao])
 
+	# mirar segurando ATIRAR: o mesmo dedo que segura o tiro arrasta e gira o olhar, e a arma continua disparando
+	var yaw_tiro: float = jogador.rotation.y
+	var municao_mirando: int = jogador.arma.municao
+	_toca(12, pos_atirar, true)
+	await _quadros(2)
+	_arrasta(12, pos_atirar, Vector2(90.0, -40.0))
+	await _quadros(1)
+	_arrasta(12, pos_atirar + Vector2(90.0, -40.0), Vector2(90.0, -40.0))
+	await _quadros(3)
+	_toca(12, pos_atirar + Vector2(180.0, -80.0), false)
+	await _quadros(2)
+	var girou: float = jogador.rotation.y - yaw_tiro
+	_check("segurando ATIRAR, arrastar com o mesmo dedo gira o olhar", absf(girou) > 0.1, "giro %.3f rad" % girou)
+	_check("arrastando segurando ATIRAR, a arma continua disparando", jogador.arma.municao < municao_mirando,
+		"%d -> %d" % [municao_mirando, jogador.arma.municao])
+
 	# RECARREGAR começa a recarga (a pente não está cheia depois dos tiros)
 	await _toca_botao(toque, 5, &"recarregar")
 	_check("botão RECARREGAR começa a recarga", jogador.arma.recarregando())

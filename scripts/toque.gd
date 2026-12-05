@@ -163,8 +163,11 @@ func _pressionar(indice: int, pos: Vector2) -> void:
 func _arrastar(indice: int, pos: Vector2, rel: Vector2) -> void:
 	if not _toques.has(indice):
 		return
-	var tipo: String = _toques[indice]["tipo"]
-	if tipo == "olhar" and jogador != null:
+	var toque: Dictionary = _toques[indice]
+	var tipo: String = toque["tipo"]
+	# o dedo que segura ATIRAR também mira: arrastar gira o olhar enquanto a arma dispara (como o mouse no PC)
+	var mira: bool = tipo == "olhar" or (tipo == "botao" and toque["acao"] == &"atirar")
+	if mira and jogador != null:
 		jogador.girar(rel.x * SENSIBILIDADE_TOQUE, rel.y * SENSIBILIDADE_TOQUE)
 	elif tipo == "joystick":
 		_mover_joystick(pos)

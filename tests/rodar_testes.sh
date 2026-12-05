@@ -18,6 +18,7 @@ TESTES=(
 	teste_realismo
 	teste_mira
 	teste_acustica
+	teste_projeteis
 )
 
 FALHAS=0
