@@ -15,6 +15,7 @@ TESTES=(
 	teste_bodycam
 	teste_partida
 	teste_toque
+	teste_realismo
 )
 
 FALHAS=0
