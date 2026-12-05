@@ -1,6 +1,6 @@
 extends SceneTree
-## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); as
-## lajes de superfície e o cenário (casa, armazém e quintal) com a malha de navegação; o balanço da câmera (passo
+## Teste (headless) do realismo: sons de tiro, recarga, passo e chuva (gravações em OGG); as
+## lajes de superfície e o cenário (galpão e quintal) com a malha de navegação; o balanço da câmera (passo
 ## tático, andar e correr); o modelo da arma na mão e o olho de peixe.
 
 var _falhas := 0
@@ -94,15 +94,19 @@ func _testa_mapa(p) -> void:
 	_check("a laje de cascalho fica no nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(cascalho) < 0.05)
 
 
-## Cenário completo: a casa de dois andares e o quintal têm colisão; os nascimentos e os pontos de patrulha estão sobre a malha de
-## navegação e são alcançáveis a partir do lado azul.
+## Cenário completo: o galpão (piso, telhado, paredes, janelas e objetos) e o quintal têm colisão; os nascimentos e os pontos de
+## patrulha estão sobre a malha de navegação e são alcançáveis a partir do lado azul.
 func _testa_cenario(p) -> void:
 	var mapa: Mapa = p.mapa
 	var regiao: NavigationRegion3D = mapa.regiao
-	var casa: Node3D = regiao.get_node_or_null("Casa")
-	var malhas_com_colisao := 0
-	if casa != null:
-		malhas_com_colisao = _corpos(casa)
+	var galpao: Node3D = regiao.get_node_or_null("Galpao")
+	var colisores := 0
+	var vidros := 0
+	var objetos := 0
+	if galpao != null:
+		colisores = _corpos(galpao)
+		vidros = _conta_vidros(galpao)
+		objetos = _conta_grupo(galpao, &"objeto_galpao")
 	var com_modelo := 0
 	for no in regiao.get_children():
 		if not (no is StaticBody3D):
@@ -111,9 +115,10 @@ func _testa_cenario(p) -> void:
 			if not (f is CollisionShape3D or f is MeshInstance3D):
 				com_modelo += 1
 				break
-	_check("a casa está no mapa, com colisão nas paredes, nas portas e nas janelas", malhas_com_colisao >= 60, str(malhas_com_colisao))
-	_check("a casa tem telhado", casa != null and casa.get_node_or_null("Teto") != null)
-	_check("a casa tem as portas abertas e a mobília do kit", casa != null and casa.find_children("Dobradica", "", true, false).size() == 8 and casa.find_children("Movel_*", "", false, false).size() == 25)
+	_check("o galpão está no mapa, com colisão no piso, nas paredes, nas janelas e nos objetos", colisores >= 30, str(colisores))
+	_check("o galpão tem telhado e piso", galpao != null and galpao.get_node_or_null("Telhado") != null and galpao.get_node_or_null("Piso") != null)
+	_check("o galpão tem cinco janelas de vidro, que quebram com tiro", vidros == 5, str(vidros))
+	_check("o galpão tem objetos de armazém dentro (paletes, caixotes, racks, barris e pneus)", objetos >= 20, str(objetos))
 	_check("o cenário tem objetos reais (barreiras e caixas militares)", com_modelo >= 4, str(com_modelo))
 
 	await _fisica(10)
@@ -144,6 +149,35 @@ func _corpos(no: Node) -> int:
 	for filho in no.get_children():
 		total += _corpos(filho)
 	return total
+
+
+## Quantas janelas de vidro (Vidro) há dentro do nó.
+func _conta_vidros(no: Node) -> int:
+	var total := 1 if no is Vidro else 0
+	for filho in no.get_children():
+		total += _conta_vidros(filho)
+	return total
+
+
+## Quantos nós do grupo dado há dentro do nó.
+func _conta_grupo(no: Node, grupo: StringName) -> int:
+	var total := 1 if no.is_in_group(grupo) else 0
+	for filho in no.get_children():
+		total += _conta_grupo(filho, grupo)
+	return total
+
+
+## A chuva é um arquivo OGG em laço, com trovão, tocando desde o começo (CC0, OpenGameArt).
+func _testa_chuva(p) -> void:
+	var chuva := p.get_node_or_null("Chuva") as AudioStreamPlayer
+	_check("há um som de chuva com trovão no ambiente", chuva != null)
+	if chuva == null:
+		return
+	var som := chuva.stream as AudioStreamOggVorbis
+	_check("a chuva é uma gravação OGG em laço", som != null and som.loop)
+	_check("a chuva toca sozinha desde o começo (autoplay)", chuva.autoplay and chuva.playing)
+	_check("a gravação da chuva dura mais de 30 s, para o laço não soar repetido", som != null and som.get_length() > 30.0,
+		"%.1f s" % (som.get_length() if som != null else 0.0))
 
 
 func _testa_jogador(p) -> void:
@@ -264,6 +298,7 @@ func _run() -> void:
 	for b in p.bots:
 		b.liberar(false)
 	_testa_mapa(p)
+	_testa_chuva(p)
 	await _testa_cenario(p)
 	await _testa_jogador(p)
 

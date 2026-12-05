@@ -147,9 +147,9 @@ func _ao_terminar(vencedor: int) -> void:
 
 func _montar_ambiente() -> void:
 	var sol := DirectionalLight3D.new()
-	# sol mais baixo e mais forte: sombras longas e luz que entra pelas janelas e portas abertas
+	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro, com a luz que entra pelas janelas e pela entrada
 	sol.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	sol.light_energy = 2.2
+	sol.light_energy = 1.3
 	sol.light_color = Color(1.0, 0.95, 0.88)
 	sol.shadow_enabled = true
 	add_child(sol)
@@ -162,10 +162,10 @@ func _montar_ambiente() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas dentro da casa e do armazém
-	env.ambient_light_energy = 0.4
+	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas dentro do galpão e no quintal
+	env.ambient_light_energy = 0.22
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.85
+	env.tonemap_exposure = 0.7
 	# contraste alto e cores um pouco dessaturadas, como numa câmera de segurança
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.2
@@ -176,3 +176,12 @@ func _montar_ambiente() -> void:
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
 	add_child(ambiente)
+	# chuva com trovão: áudio CC0 (OpenGameArt, WuxiaScrubFriday), em loop; o trovão aparece a cada volta do arquivo
+	var chuva := AudioStreamPlayer.new()
+	chuva.name = "Chuva"
+	var som := load("res://assets/sons/chuva/chuva_trovao.ogg") as AudioStreamOggVorbis
+	som.loop = true
+	chuva.stream = som
+	chuva.volume_db = -8.0
+	chuva.autoplay = true
+	add_child(chuva)

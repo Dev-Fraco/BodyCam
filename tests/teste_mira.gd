@@ -193,7 +193,7 @@ func _testa_cena() -> void:
 	_check("o contraste sobe e a exposição baixa, para o céu não estourar",
 		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 0.9,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	_check("o sol é forte e projeta sombras", sol.light_energy >= 2.0 and sol.shadow_enabled,
+	_check("o sol projeta sombras e é mais fraco (mapa mais escuro)", sol.light_energy >= 1.0 and sol.shadow_enabled,
 		"energia %.2f" % sol.light_energy)
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",

@@ -41,7 +41,7 @@ const QUALIDADES := {
 ## Os perfis de PERFIS_SEM_AREA existem para o cenário futuro: o mapa atual ainda não tem essas áreas.
 const PERFIS := {
 	"aberto": {"sala": 0.05, "amortecimento": 0.9, "wet": 0.02, "predelay_ms": 0.0},
-	"casa_pequena": {"sala": 0.35, "amortecimento": 0.5, "wet": 0.22, "predelay_ms": 4.0},
+	"galpao": {"sala": 0.7, "amortecimento": 0.3, "wet": 0.3, "predelay_ms": 12.0},
 	"casa_grande": {"sala": 0.6, "amortecimento": 0.45, "wet": 0.3, "predelay_ms": 8.0},
 	"concreto": {"sala": 0.55, "amortecimento": 0.15, "wet": 0.38, "predelay_ms": 8.0},
 	"corredor": {"sala": 0.4, "amortecimento": 0.3, "wet": 0.3, "predelay_ms": 10.0},
@@ -384,7 +384,7 @@ func _ganho_direcao(v: Dictionary) -> float:
 
 func _zonas_do_mapa() -> Array:
 	return [
-		{"area": Mapa.CASA, "perfil": "casa_pequena"},
+		{"area": Mapa.GALPAO, "perfil": "galpao"},
 	]
 
 

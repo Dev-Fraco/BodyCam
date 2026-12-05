@@ -22,7 +22,7 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 - **Recarga:** a Glock e o AK-47 têm o som do próprio carregador; o AK fecha o ferrolho depois de carregar. A arma também se mexe na recarga, no tempo de recarga de cada arma (`Arma.progresso_recarga`, `_atualizar_visual()` em `scripts/jogador.gd`): o AK-47 toca a animação `firstperson_reload` do próprio modelo (o pente sai e volta, o ferrolho fecha); a Glock desce até a altura do quadril, gira um pouco para trocar o pente e sobe de volta, feito por código.
 - **Desfoque de movimento:** a imagem borra conforme a câmera se mexe: virar, andar, correr, saltar, cair e o balanço do corpo. A cada quadro, `scripts/desfoque_movimento.gd` mede o giro e o deslocamento da câmera do jogador e converte isso no quanto a imagem anda durante uma exposição de 1/30 s (câmera de pouca luz). O filtro (`shaders/bodycam.gdshader`) esfrega a imagem nessa direção, com oito amostras por pixel. Parado, a imagem fica nítida. Nas laterais o desfoque é maior (até o dobro na borda, uniforme `desfoque_laterais`), como numa lente grande-angular: no terço central da tela ele fica como antes.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35).
-- **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e portas, e o interior fica escuro (tonemap ACES no ambiente, `_montar_ambiente()` em `scripts/principal.gd`).
+- **Imagem:** bordas escuras (vinheta), franjas de cor nas bordas (aberração cromática) e contraste alto. A luz do sol entra pelas janelas e pela entrada do galpão, e o interior fica escuro (sol 1,3, luz do ambiente 0,22 e exposição 0,7, com tonemap ACES; `_montar_ambiente()` em `scripts/principal.gd`).
 
 ### Mira
 
@@ -51,13 +51,14 @@ Mata-mata em equipe, em primeira pessoa, com a visão de uma câmera corporal (b
 
 ## O cenário
 
-Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com muro em volta e terreno ondulado. O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, na casa, nos nascimentos e na borda.
+Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com muro em volta e terreno ondulado. O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, no galpão, nos nascimentos e na borda.
 
-- **Casa de um andar no centro (16 × 14 m):** seis cômodos (sala, cozinha, banheiro, quarto, escritório e um corredor no meio), montados com o kit modular Interior Kit v1 (paredes, portas, janelas e mobília). Todas as portas ficam abertas, encostadas na parede; a folha tem colisão própria na camada 4 (`Balistica.CAMADA_PORTA`), que bloqueia o passo e a bala mas não entra no navmesh. As vidraças quebram com tiro. A planta é a tabela `LINHAS` em `scripts/casa_modular.gd`. A casa tem escala real (1:1); o que encolhe é o campo.
+- **Galpão no centro (18 × 12 m, paredes de 3 m):** fachada de tijolo, com quatro cantos (`scripts/galpao.gd`, classe `Galpao`). O muro norte tem uma entrada aberta de 3 m, sem porta, e três janelas (a última é mais alta); o muro sul tem um portão de garagem duplo de 9 m e uma parede de tijolo; os muros leste e oeste têm uma janela cada. As cinco janelas são `Vidro`: a vidraça quebra com tiro e a moldura continua sólida. O piso é de concreto, com colisão; o telhado de chapa corrugada fica acima das paredes, sem colisão. Dentro há 23 objetos de armazém, todos com colisão de caixa: três paletes de madeira no meio, com caixotes e caixas em cima; caixas de papelão e de plástico; dois racks no muro oeste; um carrinho no canto nordeste; uma caixa elétrica no muro leste; três barris no sudeste; três pneus no noroeste.
+- **Chuva e luz:** um laço de chuva com trovões (`assets/sons/chuva/chuva_trovao.ogg`, cerca de 44 s, CC0) toca o tempo todo como ambiente, sem posição, no nó `Chuva` de `scripts/principal.gd`. O teste de acústica a cala para medir só o tiro. O mapa está mais escuro: sol 1,3 (antes 2,2), luz do ambiente 0,22 (antes 0,4) e exposição 0,7 (antes 0,85). Não há shader visual de chuva (ver *Ainda falta*).
 - **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
 - **Vegetação:** 35 arbustos de Poly Haven (CC0) espalhados pelo campo (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
 - **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
-- **Nascimentos:** azul a oeste, laranja a leste. Alguns pontos de patrulha ficam dentro da casa (sala, cozinha, quarto e corredor); o teste confere que o navmesh liga o corredor a todos os cômodos.
+- **Nascimentos:** azul a oeste, laranja a leste. Alguns pontos de patrulha ficam dentro do galpão; o teste confere que a malha de navegação leva de fora ao centro, passando pela entrada norte.
 
 ## Som dos disparos
 
@@ -67,7 +68,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 - **Distância:** até 20 m o volume segue 1/d. De 20 a 100 m cai mais 12 dB, em curva suave. O passa-baixa abre até 20 m e fecha até 1,2 kHz aos 100 m; os graves somem entre 20 e 50 m. Os disparos têm +6 dB de ganho geral (`ganho_tiros_db`), somados ao ganho de cada camada (`CAMADAS_TIRO`). O piso audível (−60 dB) compara só o volume de base, sem o ganho das camadas: com o ganho atual, ele não corta a Glock dentro do alcance de 160 m e corta a AK-47 a partir de uns 175 m.
 - **Direção e panorâmica:** a panorâmica vem do `AudioStreamPlayer3D`. Volume e filtros são calculados aqui, porque o cone de emissão do Godot não atenua com a atenuação desligada. O tiro cai até 10 dB quando o ouvinte está atrás da arma (fora de 60° da direção do tiro).
 - **Oclusão:** cada parede entre a arma e a câmera (até duas) baixa 7 dB e abafa os agudos.
-- **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto e casa pequena. O perfil é escolhido pela área em que o ouvinte está (`Mapa.CASA`). Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
+- **Reverberação por ambiente:** perfis com `AudioEffectReverb`: aberto e galpão. O perfil é escolhido pela área em que o ouvinte está (`Mapa.GALPAO`). Cada um só liga enquanto há tiro ali, e desliga 3 s depois.
 - **Saturação do microfone:** um tiro a menos de 5 m satura o microfone: um compressor (limiar −6 dB, razão até 5:1) e uma distorção leve (até 0,10 de drive). A distorção foi reduzida de 0,45 para 0,10 porque, com o volume novo, ela achatava o tiro próprio. O efeito cai a 37% em 0,45 s e some em cerca de 2 s. Nunca fica permanente.
 - **Vozes:** 24 no computador, 10 no Android (qualidade "baixa"). Quando faltam vozes, um tiro mais forte e mais perto toma a voz de um som menos importante. Tiro além do alcance da arma ou abaixo de −60 dB não toca.
 - **Variações:** duas gravações por camada, sem repetir a última; ±2% de tom e ±1 dB por camada.
@@ -75,7 +76,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 - **Ajustes:** `AJUSTES_PADRAO` em `scripts/acustica.gd` (ganho, distância de referência, piso audível, graves, saturação, reverberação, oclusão, panorâmica, direção). Por arma, `CAMADAS_TIRO` em `scripts/sons.gd` (potência, alcance e ganho de cada camada).
 - **Debug:** F3 mostra as vozes, a distância, o volume, os cortes, o perfil, as paredes e a saturação do último tiro.
 
-**Medido** por `tests/teste_acustica.gd`, que grava a mistura do próprio Godot (três rodadas completas no computador de desenvolvimento): de 5 m para 20 m o tiro caiu 12,6 dB (previsto 12,0); a cauda no galpão com teto ficou 15,3 a 17,0 dB acima do pátio aberto; a diferença entre quem está na frente e atrás da arma foi de 8,8 a 10,1 dB; uma parede no meio deu 5,6 a 7,8 dB; a panorâmica chegou a 6,4 dB entre os ouvidos. Custo de atualizar as vozes: 107 µs por quadro com 24 vozes (uma medição). No celular nada disso foi medido.
+**Medido** por `tests/teste_acustica.gd`, que grava a mistura do próprio Godot, com a chuva calada e o galpão fora da cena do teste. Na última rodada: de 9 m para 15 m o tiro caiu 4,4 dB (previsto 4,4 dB); quem está na frente da arma ouviu 14,5 dB a mais que quem está atrás; uma parede no meio abafou o tiro em 8,0 dB e tirou os agudos (brilho de 0,041 para 0,018); a panorâmica chegou a 6,4 dB entre os ouvidos; o brilho a 100 m ficou em 6% do de 7 m; o tiro à queima-roupa teve pico de 0,58, sem clipe. Essas medições variam cerca de 1 dB de uma rodada para outra. Custo de atualizar as vozes: 104 a 145 µs por quadro com 24 vozes (duas medições no computador de desenvolvimento). No celular nada disso foi medido. A cauda de reverberação do galpão ainda não foi medida (ver *Ainda falta*).
 
 ## Testes
 
@@ -83,11 +84,11 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda catorze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado) os projéteis (queda, mira, clarão e rastro) e a casa modular (cômodos, portas, vidraças que quebram, rotas entre os cômodos, recarga e arbustos). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda catorze testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), os projéteis (queda, mira, clarão e rastro) e o galpão (a casca de 18 × 12 m, as janelas que quebram, os objetos com colisão e a entrada pela malha de navegação). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
-Tudo abaixo é **CC0** (domínio público).
+Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público). Onde a licença é própria ou ainda não foi verificada, a linha diz isso.
 
 **Armas (modelos)**
 
@@ -96,12 +97,12 @@ Tudo abaixo é **CC0** (domínio público).
 | High Poly Glock-18 (sem textura própria, com `Glock.png`) | OpenGameArt | a Glock na mão (`assets/modelos/armas/glock18.glb`) |
 | AK-47 weapon model CS2 (6lucius, Sketchfab) | CC-BY 4.0 (http://creativecommons.org/licenses/by/4.0/), [fonte](https://sketchfab.com/3d-models/rifle-ak-47-weapon-model-cs2-6b2244ba66274c71abdd194d0b04f731) | o AK-47 na mão, com texturas, shader e animação de recarga (`assets/modelos/armas/ak47_cs2.glb`; atribuição em `assets/modelos/armas/LICENCA_ak47.md`) |
 
-**Casa de um andar (Interior Kit v1)**
+**Galpão (fachada, objetos, paletes e texturas)**
 
-| Asset | Usado para |
-|---|---|
-| `assets/modelos/casa_moderna/*.glb` (20 modelos: paredes, portas, janelas, piso, teto e mobília) | a casa de seis cômodos (`scripts/casa_modular.gd`). As texturas vêm dentro dos GLB. As texturas PBR do kit são de Poly Haven (CC0) |
-| *Interior Kit v1 — Lifelike Home & Office Asset Pack* (licença própria: uso pessoal e comercial; não pode ser revendido nem redistribuído como pacote de assets) | os modelos acima |
+- Fachada: Poly Haven, [*Modular Factory Facade*](https://polyhaven.com/a/modular_factory_facade), CC0. Em `assets/modelos/galpao/` são usadas `parede_tijolo`, `parede_canto`, `parede_janela`, `parede_janela_alta` e `portao_garagem_duplo`; `parede_porta` e `cornija` estão sem uso.
+- Palete: Quandtum, [*Pallet*](https://opengameart.org/content/pallet) (OpenGameArt), CC0, parte do projeto *Bot Siege*; convertido de .blend para `assets/modelos/galpao/palete_quandtum.glb`. A madeira vem de `madeira_palete` (abaixo).
+- Objetos de armazém (`assets/modelos/galpao_props/`), Poly Haven, CC0: [barril](https://polyhaven.com/a/barrel_03), [caixa de papelão](https://polyhaven.com/a/cardboard_box_01), [carrinho de armazenagem](https://polyhaven.com/a/industrial_storage_cart), [pneu](https://polyhaven.com/a/old_tyre), [caixa plástica](https://polyhaven.com/a/plastic_crate_01), [caixa elétrica](https://polyhaven.com/a/utility_box_01), [caixote de madeira](https://polyhaven.com/a/wooden_crate_02) e [rack de metal](https://polyhaven.com/a/worn_metal_rack).
+- Texturas, Poly Haven, CC0: [concreto gasto](https://polyhaven.com/a/concrete_floor_worn_001) para o piso (`assets/texturas/piso_galpao/`), [chapa corrugada](https://polyhaven.com/a/corrugated_iron) para o telhado (`assets/texturas/telhado_galpao/`) e [tábuas cinzas](https://polyhaven.com/a/wood_planks_grey) para os paletes (`assets/texturas/madeira_palete/`).
 
 **Casa antiga (sem uso):** `assets/modelos/casa_dois_andares/` (*Two Story House*, de 13black_cat69, CC0, com a mobília embutida no modelo; ver `LICENCA.md`) não é mais carregada por cena nenhuma. Os arquivos continuam no repositório.
 
@@ -124,7 +125,7 @@ Tudo abaixo é **CC0** (domínio público).
 |---|---|
 | `aerial_grass_rock` | piso de grama e terreno (PBR: cor, normal, rugosidade) |
 | `bicolour_gravel` | piso de cascalho (PBR) |
-| `concrete_floor_02`, `concrete_wall_001`, `brick_wall_001`, `brown_planks_03` | pisos e paredes (PBR) |
+| `concrete_wall_001`, `brick_wall_001`, `brown_planks_03` | materiais PBR do mapa (`MATERIAIS` em `scripts/mapa.gd`); `concrete_floor_02` não tem mais uso desde que a casa saiu do mapa |
 | `kloofendal_48d_partly_cloudy_puresky` | céu (HDRI) |
 
 **Sons (gravações em OGG, em `assets/sons/`)**
@@ -134,6 +135,7 @@ Tudo abaixo é **CC0** (domínio público).
 | tiro da pistola (Glock): arquivo enviado pelo usuário (`dragon-studio-gunshot-504030.mp3`), cortado no estalo, mono, 44,1 kHz, RMS −30 dBFS | **licença não verificada** (não é CC0 comprovado) | tiro da Glock, nas duas versões (perto e distante) e nas camadas |
 | tiro de AK-47: arquivo enviado pelo usuário (`db07675a-mg_single_near_01.wav`), cortado no disparo, mono, 44,1 kHz, RMS −27 dBFS, com o grave (abaixo de 260 Hz, 350 ms) da gravação antiga do AK somado | **licença não verificada** (arquivo do usuário); o grave é da gravação antiga, The Free Firearm Sound Library, OpenGameArt | tiro do AK-47, nas duas versões (perto e distante) e nas camadas |
 | cápsula de cartucho quicando no chão: arquivo enviado pelo usuário (`4204f139-freesound_community-bouncing-shell-casings-various-sizes-32291.mp3`), quatro trechos de 1 s (`tiros/capsulas/`), mono, 44,1 kHz, RMS −30 dBFS | **licença não verificada** (arquivo do usuário, de Freesound; a licença depende do autor) | queda da cápsula da Glock, 0,33 s depois do tiro |
+| chuva com trovão em laço (`chuva_trovao.ogg`, cerca de 44 s): *rain long thunder*, WuxiaScrubFriday, CC0, [OpenGameArt](https://opengameart.org/content/rain-long-thunder) | a chuva do ambiente (nó `Chuva`, em `scripts/principal.gd`) |
 | carregador de pistola, carregador de fuzil, ferrolho (cock de espingarda) | pacotes de recarga, OpenGameArt | recargas e ciclo do AK |
 | passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
 | estalo, corpo e cauda dos disparos (derivados dos dois tiros de cada arma, por filtros, com `tools/gerar_camadas_tiros.py`) | os tiros acima | camadas dos disparos (`assets/sons/tiros/camadas/`) |
@@ -142,7 +144,7 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 
 ## Ainda falta
 
-- **Casa de um andar:** não tem escada nem segundo andar (o kit não traz escada). Não há árvores.
+- **Galpão:** a entrada norte é só uma abertura, sem porta. Não tem segundo andar nem escada. Não há árvores.
 - **Desfoque só da câmera:** os bots e outros objetos que se mexem sozinhos não borram. O desfoque vem do movimento da câmera; para borrar cada objeto seria preciso um buffer de vetores de movimento.
 - **Som de vidro quebrando:** não há. A janela quebra só com o som do disparo.
 - **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
@@ -154,13 +156,17 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Som da cápsula:** os quatro trechos vêm do arquivo que o usuário enviou (`4204f139-freesound_community-bouncing-shell-casings-various-sizes-32291.mp3`), não de um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. A cápsula cai do lado direito da arma, 1 m, 0,33 s depois do tiro da Glock; o AK-47 não tem cápsula agendada.
 - **Ciclo do fuzil:** o ferrolho do AK é um cock de espingarda, como substituto.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
-- **Casa:** a planta e a mobília são escritas à mão (`LINHAS` e `MOVEIS` em `scripts/casa_modular.gd`). Os LODs do kit não entraram no projeto: o jogo usa só os GLB. O perfil de reverberação ainda se chama `casa_pequena`, embora a casa tenha seis cômodos.
+- **Drywall e placas OSB com janela:** pedido, mas não encontrei modelo CC0 dessas peças. A Poly Haven não tem; CGTrader, TurboSquid e Fab vendem com licença própria ou paga. Nada foi criado à mão: o galpão tem só o que foi baixado.
+- **Shader visual de chuva:** não encontrei shader CC0. Os candidatos têm licença MIT (*Rain and Snow Shader with Parallax Effect*, *TCA Weather System*, *NIMBLUX Lite*) ou CC-BY 4.0 (*Weather FX Free*), e os sites deles estão fora da lista de rede do ambiente. Só o som de chuva está no jogo.
+- **Poças que geram ondas ao pisar:** não encontrei sistema CC0. O *Puddle System* é MIT e 2D, e o *Rain Drop* é 2D. Não foi feito.
+- **Chão molhado com reflexo:** a textura molhada da ambientCG (*Ground050*, CC0) não baixou: o site redireciona para um host fora da lista de rede. A Poly Haven não tem textura molhada, então o chão não reflete a chuva.
+- **Cauda de reverberação do galpão:** o teste de acústica tira o galpão da cena, então o perfil `galpao` (sala 0,7) não tem medição própria.
 - **Multiplayer.** Não há código de rede. O som dos disparos já está pensado para ele (ver *Som dos disparos*): o que viajaria pela rede é o evento do tiro, nunca o áudio.
 - **Armas do pedido de áudio:** o pedido citava M4, SCAR, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que só tem Glock e AK-47. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
 - **Perfis de acústica sem área:** casa grande, concreto, corredor e túnel existem em `PERFIS`, mas o mapa atual não tem essas áreas.
 - **Animações** de personagem. A arma tem animação de recarga só no AK-47 (a do modelo); a Glock segue com a animação feita por código.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, a casa, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, o galpão, o balanço, a animação de recarga, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
 - **Mira no peito:** a Glock usa `POSICAO_MIRA` e o AK-47 tem a sua (`mira` em `MODELOS_ARMA`, calculada pela geometria do modelo); os dois usam o mesmo zoom (`FOV_MIRA`). A mira e a boca do cano do AK-47 (`ponta`, de onde saem o clarão e a bala) ainda precisam ser conferidas em jogo: a captura de tela não bateu exatamente com a previsão da geometria. Na captura da rajada, o clarão ficou alguns centímetros à esquerda e acima da ponta visível do cano.
 - **Virada do tiro único:** com os 180° pedidos, a arma passa por cima da cabeça e sai do quadro por uns 60 ms a cada tiro único. O ângulo está em `SUBIDA_TIRO_UNICO` (`scripts/coice.gd`). A coronha não gira 70°: a arma é rígida, então a coronha só recua 5 cm (`RECUO_COLHO_TIRO_UNICO`).
 - **Ícone do app:** usa o padrão do Godot.
@@ -173,8 +179,9 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano e tamanho do clarão); o clarão do tiro (`TEMPO_CLARAO`), o laser (`_atualizar_laser()`), a arma apontada para o centro da tela (`_convergencia()`) e o coice (`_coice`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira (o centro da tela) e a simulação completa usada pelo laser e pelos testes.
 - `scripts/coice.gd`: o coice da arma, com o tiro único e a rajada como posições-chave no tempo (`tiro()`, `avancar()`, `repor()`).
-- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_casa()` monta a casa de módulos (`CasaModular`) na malha de navegação, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CASA_PLANA` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
-- `scripts/casa_modular.gd`: a casa. `LINHAS` é a planta, com um símbolo por módulo (S parede, J janela, D porta aberta, E porta que abre para o outro lado) e `MOVEIS` é a mobília. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m e célula vertical de 0,1 m: com a grade padrão de 0,25 m, o lintel das portas fechava a passagem.
+- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_galpao()` monta o galpão (`Galpao`) na malha de navegação, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_GALPAO_PLANA` marcam os pisos e as áreas planas; `GALPAO` é a área do galpão (a acústica a usa para escolher o perfil); `MATERIAIS` tem as texturas PBR; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
+- `scripts/principal.gd`: `_montar_ambiente()` monta o sol, a luz do ambiente, a exposição e o nó `Chuva`.
+- `scripts/galpao.gd`: o galpão. `construir()` monta o piso, o telhado, os cantos e os muros (`_janela()` e `_parede_reta()`); `_objetos()` põe cada objeto com a colisão dele. `scripts/vidro.gd`: a vidraça que quebra. `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m, célula de 0,2 m na horizontal e 0,1 m na vertical.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes por qualidade), `PERFIS` (reverberação de cada ambiente) e `_zonas_do_mapa()` (qual área é cada perfil).
 - `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe). `scripts/camera_animacao.gd` tem o que se mexe com o tempo (REC, nome, ID, relógio e bateria); `scripts/camera_desenho.gd` desenha a moldura, a cruz, o ponto do REC, o aviso e a bateria.

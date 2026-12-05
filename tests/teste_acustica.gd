@@ -257,8 +257,8 @@ func _testa_eventos() -> void:
 	_acustica.definir_qualidade("alta")
 	await _esvaziar()
 
-	_check("perfil pelo ponto: dentro da casa é casa_pequena; no campo aberto, é aberto",
-		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "casa_pequena"
+	_check("perfil pelo ponto: dentro do galpão é galpao; no campo aberto, é aberto",
+		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "galpao"
 		and _acustica.perfil_em(Vector3(-25.0, 1.6, -10.0)) == "aberto"
 		and _acustica.perfil_em(Vector3(20.0, 1.6, -10.0)) == "aberto")
 
@@ -319,14 +319,14 @@ func _testa_saturacao() -> void:
 ## Parte 4: o que o Master realmente mistura (medição).
 func _testa_medicoes() -> void:
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)
-	var a5 := await _gravar(_tiro(Vector3(0, 1.65, -5), Vector3(0, 0, -1), &"ak47"))
+	var a7 := await _gravar(_tiro(Vector3(0, 1.65, -7), Vector3(0, 0, -1), &"ak47"))  # 7 m: fora do galpão (z < -6)
 	# 15 m (e não 20 m): o campo tem muro a 17,5 m do centro, e um tiro de 20 m o atravessaria
 	var a15 := await _gravar(_tiro(Vector3(0, 1.65, -15), Vector3(0, 0, -1), &"ak47"))
 	_check("instrumento: cada tiro medido é captado por pelo menos 0,6 s depois de começar",
-		_duracao_apos_inicio(a5) >= 0.6 and _duracao_apos_inicio(a15) >= 0.6,
-		"%.2f s e %.2f s, taxa %.0f Hz" % [_duracao_apos_inicio(a5), _duracao_apos_inicio(a15), _sr])
-	# 9 m e não 5 m: a 5 m o tiro cai dentro da casa (reverb casa_pequena) e a 15 m no campo aberto. A reverb soma energia
-	# só ao tiro de dentro, e o teste mediria o eco, não a curva. Aos 9 m o tiro já está fora da casa, na mesma linha.
+		_duracao_apos_inicio(a7) >= 0.6 and _duracao_apos_inicio(a15) >= 0.6,
+		"%.2f s e %.2f s, taxa %.0f Hz" % [_duracao_apos_inicio(a7), _duracao_apos_inicio(a15), _sr])
+	# 9 m e 15 m, os dois fora do galpão (z < -6): a reverb do galpão soma energia só ao tiro de dentro, e o teste
+	# mediria o eco, não a curva. Por isso nenhum tiro medido nesta parte sai de dentro do galpão.
 	# Cada tiro sorteia takes e varia ±1 dB por camada, então a média de quatro tiros de cada distância é o que se
 	# compara com a curva.
 	var nivel9 := 0.0
@@ -341,12 +341,12 @@ func _testa_medicoes() -> void:
 		absf((nivel15 - nivel9) - previsto) < 2.0, "medido %.1f dB, previsto %.1f dB" % [nivel15 - nivel9, previsto])
 
 	var a100 := await _gravar(_tiro(Vector3(0, 1.65, -100), Vector3(0, 0, -1), &"ak47"))
-	_check("medido: o tiro de 100 m é mais abafado que o de 5 m (brilho cai à metade ou menos)",
-		_brilho(a100) < _brilho(a5) * 0.5, "brilho 5 m %.5f, 100 m %.5f, razão %.2f" % [
-			_brilho(a5), _brilho(a100), _brilho(a100) / _brilho(a5)])
+	_check("medido: o tiro de 100 m é mais abafado que o de 7 m (brilho cai à metade ou menos)",
+		_brilho(a100) < _brilho(a7) * 0.5, "brilho 7 m %.5f, 100 m %.5f, razão %.2f" % [
+			_brilho(a7), _brilho(a100), _brilho(a100) / _brilho(a7)])
 
-	var esq := await _gravar(_tiro(Vector3(-5, 1.65, -5), Vector3(0, 0, -1), &"ak47"))
-	var dir := await _gravar(_tiro(Vector3(5, 1.65, -5), Vector3(0, 0, -1), &"ak47"))
+	var esq := await _gravar(_tiro(Vector3(-7, 1.65, -7), Vector3(0, 0, -1), &"ak47"))
+	var dir := await _gravar(_tiro(Vector3(7, 1.65, -7), Vector3(0, 0, -1), &"ak47"))
 	_check("medido: o tiro que vem da esquerda chega mais forte à esquerda",
 		_pan_db(esq) > 3.0, "L−R %.1f dB" % _pan_db(esq))
 	_check("medido: o tiro que vem da direita chega mais forte à direita",
@@ -359,12 +359,12 @@ func _testa_medicoes() -> void:
 	_check("medido: quem está na frente da arma ouve o tiro mais forte (direção do tiro, > 6 dB)",
 		diferenca_cone > 6.0, "frente − atrás %.1f dB" % diferenca_cone)
 
-	# reverberação: o perfil da casa tem mais eco e mais sala que o campo aberto (a medição dentro da casa fica para
-	# um teste próprio, porque a casa sai da cena deste teste)
-	var casa_perfil: Dictionary = Acustica.PERFIS["casa_pequena"]
+	# reverberação: o perfil do galpão tem mais eco e mais sala que o campo aberto (a medição dentro do galpão fica para
+	# um teste próprio, porque o galpão sai da cena deste teste)
+	var galpao_perfil: Dictionary = Acustica.PERFIS["galpao"]
 	var aberto_perfil: Dictionary = Acustica.PERFIS["aberto"]
-	_check("o perfil da casa tem mais eco e sala que o campo aberto",
-		float(casa_perfil["wet"]) > float(aberto_perfil["wet"]) and float(casa_perfil["sala"]) > float(aberto_perfil["sala"]))
+	_check("o perfil do galpão tem mais eco e mais sala que o campo aberto",
+		float(galpao_perfil["wet"]) > float(aberto_perfil["wet"]) and float(galpao_perfil["sala"]) > float(aberto_perfil["sala"]))
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)
 
 	# oclusão: a mesma distância, sem e com uma parede no meio
@@ -411,11 +411,17 @@ func _run() -> void:
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	root.add_child(p)
-	# este teste mede o campo aberto a partir da origem: a casa (com a própria geometria, testada em teste_realismo)
-	# sai da cena daqui; a classificação de perfil por área continua usando a constante Mapa.CASA
-	var casa_no: Node = p.mapa.regiao.get_node_or_null("Casa")
-	if casa_no != null:
-		casa_no.free()
+	# este teste mede o campo aberto a partir da origem: o galpão (com a própria geometria, testada em teste_realismo e teste_galpao)
+	# sai da cena daqui; a classificação de perfil por área continua usando a constante Mapa.GALPAO
+	var galpao_no: Node = p.mapa.regiao.get_node_or_null("Galpao")
+	if galpao_no != null:
+		galpao_no.free()
+	# a chuva (ambiente, tocando no Master) entraria em toda gravação e mediria a chuva, não o tiro: fica calada aqui
+	# (teste_realismo confere que ela toca no jogo). Os limites deste teste não mudam.
+	var chuva := p.get_node_or_null("Chuva") as AudioStreamPlayer
+	if chuva != null:
+		chuva.stop()
+	_check("a chuva fica calada nas medições (a gravação do Master só tem o tiro)", chuva != null and not chuva.playing)
 	await _quadro(8)
 	p.partida.ativa = false
 	for b in p.bots:
