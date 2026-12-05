@@ -20,6 +20,7 @@ TESTES=(
 	teste_realismo
 	teste_casa
 	teste_mira
+	teste_mira_real
 	teste_acustica
 	teste_projeteis
 )

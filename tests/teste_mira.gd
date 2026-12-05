@@ -39,10 +39,10 @@ func _testa_giro(j: Jogador) -> void:
 	_check("um giro vira a câmera na hora, pelo tamanho do movimento",
 		is_equal_approx(j.rotation.y, 13.0 * s), "%f" % j.rotation.y)
 
-	# o laser e a bala vão para onde a câmera aponta (o centro da tela), sem desvio
+	# o laser e a bala vão para onde o olhar aponta (a mira real, o centro da tela), sem desvio
 	var direcao := j.direcao_de_mira()
-	var frente := (-j.camera.global_transform.basis.z).normalized()
-	_check("o tiro vai para onde a câmera aponta, sem desvio", direcao.is_equal_approx(frente),
+	var frente := (-j.olhos.global_transform.basis.z).normalized()
+	_check("o tiro vai para onde o olhar aponta, sem desvio", direcao.is_equal_approx(frente),
 		str(direcao) + " contra " + str(frente))
 
 	# sem entrada, o olhar não volta ao centro
@@ -133,7 +133,8 @@ func _testa_laser(j: Jogador) -> void:
 	await _fisica(2)
 
 
-## O coice é da arma: o cano sobe a cada tiro, a câmera não se mexe, e a arma volta a apontar para o centro da tela.
+## O coice é visual: o cano sobe na tela a cada tiro, a câmera não se mexe, a bala segue o eixo real, e a arma volta a
+## apontar para o centro da tela.
 func _testa_coice(j: Jogador) -> void:
 	j.global_position = Vector3.ZERO
 	j.rotation.y = 0.0
@@ -141,19 +142,26 @@ func _testa_coice(j: Jogador) -> void:
 	j.mirando = false
 	j.vivo = true
 	j._tempo = 10.0
-	j._atualizar_visual(1.0 / 60.0)
+	# a pose se acomoda antes: a mira real vem da transição do teste anterior (ADS) e leva uns 0,2 s para parar
+	for i in 60:
+		j._atualizar_visual(1.0 / 60.0)
 	var olhar_antes: float = j.olhos.rotation.x
 	var giro_antes: float = j.rotation.y
-	var cano_antes := j.direcao_da_arma()
+	var visual_antes := (j._arma_visual.global_transform.basis * Vector3.FORWARD).normalized()
+	var eixo_antes := j.direcao_da_arma()
 	j.disparar()
 	_check("o tiro não mexe na câmera",
 		is_equal_approx(j.olhos.rotation.x, olhar_antes) and is_equal_approx(j.rotation.y, giro_antes))
 	j._atualizar_visual(0.04)
-	var subiu := cano_antes.angle_to(j.direcao_da_arma())
-	_check("o tiro faz o cano subir (o coice é da arma)", subiu > 1.0, "%f rad" % subiu)
+	var visual_depois := (j._arma_visual.global_transform.basis * Vector3.FORWARD).normalized()
+	var subiu := visual_antes.angle_to(visual_depois)
+	_check("o tiro faz o cano subir na tela (o coice é visual)", subiu > 1.0, "%f rad" % subiu)
+	_check("o coice não desvia o eixo real da bala", j.direcao_da_arma().angle_to(eixo_antes) < 1e-6,
+		"%f rad" % j.direcao_da_arma().angle_to(eixo_antes))
 	j._atualizar_visual(0.5)
-	var ao_centro := j.direcao_da_arma().angle_to(j.direcao_de_mira())
-	_check("depois do coice a arma volta a apontar para o centro da tela", ao_centro < 0.005, "%f rad" % ao_centro)
+	var ao_centro := (j._arma_visual.global_transform.basis * Vector3.FORWARD).normalized().angle_to(
+		-j.camera.global_transform.basis.z)
+	_check("depois do coice a arma visual volta a apontar para o centro da tela", ao_centro < 0.005, "%f rad" % ao_centro)
 
 
 func _testa_lente() -> void:

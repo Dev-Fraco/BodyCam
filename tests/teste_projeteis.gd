@@ -143,7 +143,7 @@ func _testa_mira_e_clarao() -> void:
 
 	# a arma aponta para a mira como no jogo: a pose é atualizada a cada quadro de física
 	j._atualizar_visual(1.0 / 60.0)
-	var mira_ponto := Balistica.ponto_de_mira(j, j.camera.global_position, j.direcao_de_mira())
+	var mira_ponto := Balistica.ponto_de_mira(j, j.olhos.global_position, j.direcao_de_mira())
 	var lancados_antes := g.total_lancados
 	j.disparar()
 	_check("cada tiro lança uma bala", g.total_lancados == lancados_antes + 1)
