@@ -4,16 +4,18 @@ extends Node3D
 ## Os jogadores nascem dentro dela: o azul na ala oeste e o laranja na leste, os dois ao norte. O que encosta no chão (piso,
 ## paredes, colunas, pilha de pneus, escada e caixas) tem colisão e entra na malha de navegação dos bots. O teto tem
 ## colisão à parte, fora da malha: é o que o eco mede para saber que o lugar é um galpão (ver Eco). Cada faixa de luz do
-## teto acende um foco voltado para o piso, com feixe visível e fumaça (ver Iluminacao). O piso é concreto molhado.
+## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o reboco grey_plaster_03.
 
 const MODELO := "res://assets/modelos/garagem/garagem.glb"
 ## Altura dos nascimentos e dos pontos de patrulha. O piso da garagem tem a face de cima em y = 0,027.
 const ALTURA_PISO := 0.03
+## As faixas de luz do teto: o modelo tem 20 na metade norte, em 5 fileiras de 3,86 m (a mais perto do centro fica em
+## z ≈ -8,3). Cada uma dessas fileiras ganha FILEIRAS_NO_SUL cópias para o sul, no mesmo passo, até z ≈ 22,6.
+const PASSO_FILEIRAS := 3.86
+const FILEIRAS_NO_SUL := 8
 
 var regiao: NavigationRegion3D
 var modelo: Node3D
-## Uma base de feixe por lâmpada (a face de baixo do tubo): a fumaça usa essas posições para clarear onde cruza um feixe.
-var _bases_das_luzes := PackedVector3Array()
 ## Cinco nascimentos por time, na ala de cada lado, ao norte (a faixa de luz de teto cobre essa parte).
 var nascimento_azul: Array[Vector3] = [
 	Vector3(-18.0, ALTURA_PISO, -21.0), Vector3(-18.0, ALTURA_PISO, -19.0), Vector3(-18.0, ALTURA_PISO, -17.0),
@@ -23,7 +25,7 @@ var nascimento_laranja: Array[Vector3] = [
 	Vector3(18.0, ALTURA_PISO, -21.0), Vector3(18.0, ALTURA_PISO, -19.0), Vector3(18.0, ALTURA_PISO, -17.0),
 	Vector3(18.0, ALTURA_PISO, -15.0), Vector3(18.0, ALTURA_PISO, -13.0),
 ]
-## Pontos de patrulha dos bots: o centro, as duas alas e o sul. A luz de teto só chega até z = -8; o sul fica no escuro.
+## Pontos de patrulha dos bots: o centro, as duas alas e o sul. O sul também tem luz de teto.
 var pontos_patrulha: Array[Vector3] = [
 	Vector3(0.0, ALTURA_PISO, -20.0), Vector3(0.0, ALTURA_PISO, -12.0), Vector3(-6.0, ALTURA_PISO, -8.0),
 	Vector3(6.0, ALTURA_PISO, -8.0), Vector3(-16.0, ALTURA_PISO, -4.0), Vector3(16.0, ALTURA_PISO, -4.0),
@@ -32,7 +34,7 @@ var pontos_patrulha: Array[Vector3] = [
 ]
 
 
-## Monta a garagem: o modelo visual, a colisão das peças que a pedem, as luzes, o piso molhado, a fumaça e a malha de
+## Monta a garagem: o modelo visual, a colisão das peças que a pedem, as luzes (com as cópias no sul) e a malha de
 ## navegação.
 func construir() -> void:
 	regiao = NavigationRegion3D.new()
@@ -54,6 +56,7 @@ func construir() -> void:
 	NavigationServer3D.map_set_cell_height(regiao.get_navigation_map(), malha_nav.cell_height)
 	modelo = (load(MODELO) as PackedScene).instantiate()
 	add_child(modelo)
+	var faixas: Array[MeshInstance3D] = []
 	for mi in _malhas(modelo):
 		var nome := String(mi.name)
 		_pintar_piso(mi)
@@ -63,13 +66,36 @@ func construir() -> void:
 			_colisor(mi, self)
 		elif nome.begins_with("luz_"):
 			_luz(mi)
-	# a fumaça fica entre o piso e as lâmpadas; o shader a clareia onde ela cruza um feixe
-	add_child(Iluminacao.criar_fumaca(_bases_das_luzes))
+			faixas.append(mi)
+	_copiar_faixas_para_o_sul(faixas)
 	regiao.bake_navigation_mesh(false)
 
 
-## O piso (o material wet_road do arquivo) vira o reboco com poças, com as texturas grey_plaster_03 de 4K. O material do GLB
-## só marca a superfície.
+## O centro da malha no mundo. As faixas do GLB guardam a geometria nas coordenadas do modelo, com o nó na origem: por isso
+## o centro vem da malha, e não da posição do nó.
+func _centro_no_mundo(mi: MeshInstance3D) -> Vector3:
+	return mi.global_transform * mi.get_aabb().get_center()
+
+
+## As faixas de luz do norte (a fileira mais perto do centro, de maior z) ganham uma cópia a cada passo, para o sul, com a
+## mesma luz: o galpão fica com a mesma grade do norte até a parede do sul.
+func _copiar_faixas_para_o_sul(faixas: Array[MeshInstance3D]) -> void:
+	var z_mais_perto := -INF
+	for mi in faixas:
+		z_mais_perto = maxf(z_mais_perto, _centro_no_mundo(mi).z)
+	for mi in faixas:
+		if absf(_centro_no_mundo(mi).z - z_mais_perto) > 0.05:
+			continue
+		for k in range(1, FILEIRAS_NO_SUL + 1):
+			var copia := mi.duplicate() as MeshInstance3D
+			copia.name = "faixa_sul_%s_%d" % [mi.name, k]
+			add_child(copia)
+			copia.global_transform = mi.global_transform
+			copia.global_position += Vector3(0.0, 0.0, PASSO_FILEIRAS * k)
+			_luz(copia)
+
+
+## O piso (o material wet_road do arquivo) vira o reboco grey_plaster_03, de 4K. O material do GLB só marca a superfície.
 func _pintar_piso(mi: MeshInstance3D) -> void:
 	var malha := mi.mesh
 	for s in malha.get_surface_count():
@@ -101,7 +127,6 @@ func _luz(mi: MeshInstance3D) -> void:
 	var feixe := Iluminacao.criar_feixe(base.y - Iluminacao.ALTURA_PISO)
 	add_child(feixe)
 	feixe.global_position = base
-	_bases_das_luzes.append(base)
 
 
 func _malhas(no: Node) -> Array[MeshInstance3D]:

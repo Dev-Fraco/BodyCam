@@ -1,9 +1,12 @@
 extends SceneTree
 
-## Teste (headless) da iluminação da garagem: os 20 focos (sem sombra, apontados para o piso, saindo da face de baixo dos
-## tubos), os 20 feixes visíveis (cada um no lugar do seu foco e chegando ao piso), o piso (o shader de poças, com as texturas
-## grey_plaster_03 de 4K) e a fumaça (partículas macias e de tamanhos variados, com as lâmpadas para clarear onde
-## cruzam um feixe).
+## Teste (headless) da iluminação da garagem: os 52 focos (20 da metade norte, no modelo, e 32 copiados para o sul, até a
+## parede; sem sombra, apontados para o piso, saindo da face de baixo dos tubos), os 52 feixes visíveis (cada um no lugar do
+## seu foco e chegando ao piso) e o piso (o reboco grey_plaster_03 de 4K, sem poças nem umidade).
+
+## As luzes: 20 no modelo (4 colunas, 5 fileiras no norte) e 32 copiadas para o sul (4 colunas, 8 fileiras).
+const TOTAL := 52
+const NO_SUL := 32
 
 var _falhas := 0
 
@@ -40,7 +43,6 @@ func _run() -> void:
 	_testa_focos(p)
 	_testa_feixes(p)
 	_testa_piso(p)
-	_testa_fumaca(p)
 	if _falhas == 0:
 		print("TESTES DA ILUMINAÇÃO PASSARAM")
 	else:
@@ -52,12 +54,13 @@ func _run() -> void:
 func _testa_focos(p) -> void:
 	var mapa: Mapa = p.mapa
 	var focos := mapa.find_children("*", "SpotLight3D", false, false)
-	_check("20 focos, um por faixa de luz", focos.size() == 20, str(focos.size()))
+	_check("52 focos, um por faixa de luz (20 do norte e 32 do sul)", focos.size() == TOTAL, str(focos.size()))
 	var omnis := mapa.find_children("*", "OmniLight3D", false, false)
 	_check("nenhuma luz omni na garagem (nada de luz solta)", omnis.is_empty(), str(omnis.size()))
 	var com_sombra := 0
 	var para_baixo := 0
 	var na_faixa := 0
+	var no_sul := 0
 	for f in focos:
 		var foco := f as SpotLight3D
 		if foco.shadow_enabled:
@@ -66,9 +69,13 @@ func _testa_focos(p) -> void:
 			para_baixo += 1
 		if foco.global_position.y > 4.2 and foco.global_position.y < 4.5:
 			na_faixa += 1
-	_check("nenhum foco projeta sombra (20 mapas de sombra pesariam no celular)", com_sombra == 0, str(com_sombra))
-	_check("todos os focos apontam para o piso", para_baixo == 20, str(para_baixo))
-	_check("todos saem da face de baixo do tubo (entre 4,2 e 4,5 m)", na_faixa == 20, str(na_faixa))
+		# as cópias do sul começam depois da fileira do norte, que fica em z ≈ -8,3
+		if foco.global_position.z > -8.0:
+			no_sul += 1
+	_check("nenhum foco projeta sombra (mapas de sombra pesariam no celular)", com_sombra == 0, str(com_sombra))
+	_check("todos os focos apontam para o piso", para_baixo == TOTAL, str(para_baixo))
+	_check("todos saem da face de baixo do tubo (entre 4,2 e 4,5 m)", na_faixa == TOTAL, str(na_faixa))
+	_check("o sul tem luz até a parede (32 focos depois da fileira do norte)", no_sul == NO_SUL, str(no_sul))
 	if not focos.is_empty():
 		var f0 := focos[0] as SpotLight3D
 		_check("o foco tem o alcance e o ângulo de Iluminacao", absf(f0.spot_range - Iluminacao.ALCANCE_FOCO) < 0.01
@@ -85,7 +92,7 @@ func _testa_feixes(p) -> void:
 		var mat := mi.material_override as ShaderMaterial
 		if mat != null and mat.shader != null and mat.shader.resource_path.ends_with("feixe.gdshader"):
 			feixes.append(mi)
-	_check("20 feixes visíveis, um por foco", feixes.size() == 20, str(feixes.size()))
+	_check("52 feixes visíveis, um por foco", feixes.size() == TOTAL, str(feixes.size()))
 	var no_foco := 0
 	var no_piso := 0
 	for feixe in feixes:
@@ -97,15 +104,15 @@ func _testa_feixes(p) -> void:
 		var base_y := feixe.global_position.y - feixe.mesh.get_aabb().size.y
 		if absf(base_y - Iluminacao.ALTURA_PISO) < 0.01:
 			no_piso += 1
-	_check("cada feixe começa no lugar de um foco (nenhuma luz solta)", no_foco == 20, str(no_foco))
-	_check("cada feixe chega ao piso", no_piso == 20, str(no_piso))
+	_check("cada feixe começa no lugar de um foco (nenhuma luz solta)", no_foco == TOTAL, str(no_foco))
+	_check("cada feixe chega ao piso", no_piso == TOTAL, str(no_piso))
 	if not feixes.is_empty():
 		var intensidade: float = (feixes[0].material_override as ShaderMaterial).get_shader_parameter("intensidade")
 		_check("o feixe é suave: intensidade de até 0,1", intensidade > 0.0 and intensidade <= 0.1, str(intensidade))
 
 
-## O piso (colisao_Plane.016, com o material wet_road do GLB) usa o shader de poças e as texturas grey_plaster_03 de 4K. O
-## piso não tem rotação, porque o shader põe a tangente no eixo X e a binormal em -Z.
+## O piso (colisao_Plane.016, com o material wet_road do GLB) usa o shader piso_garagem e as texturas grey_plaster_03 de 4K,
+## sem poças. O piso não tem rotação, porque o shader põe a tangente no eixo X e a binormal em -Z.
 func _testa_piso(p) -> void:
 	# o piso é a malha colisao_ de 47 × 57 m (o Godot troca o ponto do nome por _, então procura pelo tamanho)
 	var piso: MeshInstance3D = null
@@ -118,37 +125,14 @@ func _testa_piso(p) -> void:
 	if piso == null:
 		return
 	var mat := piso.get_surface_override_material(0) as ShaderMaterial
-	_check("o piso usa o shader de poças", mat != null and mat.shader != null
-		and mat.shader.resource_path.ends_with("chao_molhado.gdshader"))
+	_check("o piso usa o shader piso_garagem", mat != null and mat.shader != null
+		and mat.shader.resource_path.ends_with("piso_garagem.gdshader"))
 	if mat == null:
 		return
-	for nome in ["tex_cor", "tex_normal", "tex_rug_ao", "tex_altura"]:
+	for nome in ["tex_cor", "tex_normal", "tex_rug_ao"]:
 		var tex := mat.get_shader_parameter(nome) as Texture2D
 		_check("a textura %s tem 4096 px" % nome, tex != null and tex.get_width() == 4096 and tex.get_height() == 4096,
 			"" if tex == null else "%d × %d" % [tex.get_width(), tex.get_height()])
-	_check("as manchas de umidade e as poças têm ruído", mat.get_shader_parameter("ruido_umidade") != null
-		and mat.get_shader_parameter("ruido_mancha") != null)
+	_check("o piso não tem poças nem umidade (sem mapa de altura nem ruído)", mat.get_shader_parameter("tex_altura") == null
+		and mat.get_shader_parameter("ruido_mancha") == null and mat.get_shader_parameter("ruido_umidade") == null)
 	_check("o piso não tem rotação (o shader assume isso)", piso.global_transform.basis.is_equal_approx(Basis.IDENTITY))
-
-
-## A fumaça: partículas macias de tamanhos e velocidades variados, que derivam devagar na horizontal, e o shader com as 20
-## lâmpadas e a altura do feixe (do teto ao piso). A caixa de visibilidade cobre a garagem inteira.
-func _testa_fumaca(p) -> void:
-	var fumaca := p.mapa.find_child("Fumaca", false, false) as GPUParticles3D
-	_check("a fumaça existe, com %d partículas" % Iluminacao.PARTICULAS, fumaca != null and fumaca.amount == Iluminacao.PARTICULAS,
-		"" if fumaca == null else str(fumaca.amount))
-	if fumaca == null:
-		return
-	var processo := fumaca.process_material as ParticleProcessMaterial
-	_check("tamanhos e velocidades variam (sem repetição visível)", processo != null
-		and processo.scale_min < processo.scale_max and processo.initial_velocity_min < processo.initial_velocity_max)
-	_check("a fumaça deriva devagar e na horizontal (sem gravidade e sem subir)", processo != null
-		and processo.gravity.is_zero_approx() and absf(processo.direction.y) < 0.001 and processo.initial_velocity_max <= 0.3)
-	var mat := fumaca.draw_pass_1.material as ShaderMaterial
-	_check("o shader da fumaça recebe as 20 lâmpadas", mat != null
-		and (mat.get_shader_parameter("lampadas") as PackedVector4Array).size() == 20)
-	var altura: float = mat.get_shader_parameter("altura_feixe")
-	_check("a altura do feixe no shader vai do teto ao piso (4,3 m)", absf(altura - 4.3) < 0.05, str(altura))
-	var caixa := fumaca.visibility_aabb
-	_check("a caixa de visibilidade cobre a garagem", caixa.has_point(Vector3(-22.0, 2.0, -26.0))
-		and caixa.has_point(Vector3(22.0, 2.0, 26.0)))
