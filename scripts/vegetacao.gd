@@ -10,7 +10,7 @@ const MODELOS := [
 ]
 const POR_MODELO := 16
 const SEMENTE := 2027
-## Área do sorteio (x, z) e o que fica de fora: o centro do campo (FORA, sem arbustos) e o galpão, com meio metro de folga.
+## Área do sorteio (x, z) e o que fica de fora: o centro do campo (FORA, sem arbustos) e as pontas dos nascimentos.
 const AREA := Rect2(-19.0, -15.0, 38.0, 30.0)
 const FORA := Rect2(-9.5, -8.5, 19.0, 17.0)
 ## Posição de cada arbusto no mundo: o eco da floresta usa (ver posicoes()).
@@ -26,7 +26,7 @@ func construir(mapa: Mapa) -> void:
 			var p := Vector2(rng.randf_range(AREA.position.x, AREA.end.x), rng.randf_range(AREA.position.y, AREA.end.y))
 			var giro := rng.randf() * TAU
 			var escala := rng.randf_range(0.9, 1.4)
-			if FORA.has_point(p) or Galpao.PEGADA.grow(0.5).has_point(p):
+			if FORA.has_point(p):
 				continue
 			var base := Basis(Vector3.UP, giro).scaled(Vector3.ONE * escala)
 			lugares.append(Transform3D(base, Vector3(p.x, mapa.altura_do_terreno(p.x, p.y), p.y)))
