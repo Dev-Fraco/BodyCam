@@ -17,8 +17,9 @@ uniform float forca_manchas : hint_range(0.0, 1.0) = 0.5;
 uniform float forca_graos : hint_range(0.0, 1.0) = 0.4;
 uniform float forca_normal : hint_range(0.0, 2.0) = 0.6;
 
-// o concreto por baixo do verniz
+// o concreto por baixo do verniz: quão lisa é a superfície e quanto ela reflete (o especular vai de 0 a 1; o padrão do Godot é 0,5)
 uniform float rugosidade_concreto : hint_range(0.0, 1.0) = 0.55;
+uniform float especular : hint_range(0.0, 1.0) = 0.5;
 
 // o verniz: quanto aparece e quão lisa é a superfície (quanto menor, mais nítido o reflexo)
 uniform float verniz : hint_range(0.0, 1.0) = 1.0;
@@ -52,6 +53,7 @@ void fragment() {
 	cor *= 1.0 - 0.35 * forca_graos * smoothstep(0.6, 0.9, graos);
 	ALBEDO = cor;
 	ROUGHNESS = rugosidade_concreto;
+	SPECULAR = especular;
 
 	NORMAL_MAP = texture(tex_normal, uv_detalhe).rgb;
 	NORMAL_MAP_DEPTH = forca_normal;
