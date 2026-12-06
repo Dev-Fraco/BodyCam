@@ -25,10 +25,29 @@ const AJUSTES_PADRAO := {
 	"saturacao_soltura_s": 0.45, # tempo para o microfone voltar ao normal depois do tiro
 	"compressao_db": 0.0,        # quanto o limiar do compressor desce com a saturação
 	"reverb_escala": 1.0,        # multiplica a parte molhada de todos os perfis (a cauda do eco)
+	"cauda_db": 0.0,             # volume da camada "cauda" (o rabo do tiro), somado ao ganho geral
 	"oclusao_parede_db": -7.0,   # volume a menos por parede entre a arma e a câmera (conta até duas)
 	"panoramica": 1.5,           # força da panorâmica (1 é o padrão do Godot)
 	"direcao_db": -10.0,         # quanto cai o tiro atrás da arma (de 120° para trás; suave a partir de 60°)
 }
+
+## Predefinições do som dos disparos: o que cada uma muda em AJUSTES_PADRAO. "atual" é o som de antes destas mudanças (nada
+## muda); "seco" é o padrão: tiros 4 dB mais altos, com a parte molhada do eco em 35% e a cauda 4 dB mais baixa. Para voltar
+## ao som de antes, troque PREDEFINIDO_ATIVO por "atual".
+const PREDEFINIDOS := {
+	"atual": {},
+	"seco": {"ganho_tiros_db": 10.0, "reverb_escala": 0.35, "cauda_db": -4.0},
+}
+const PREDEFINIDO_ATIVO := "seco"
+
+
+## Os ajustes de uma predefinição: AJUSTES_PADRAO com as mudanças dela por cima (uma cópia, que a instância pode mudar).
+static func ajustes_de(nome: String) -> Dictionary:
+	var resultado: Dictionary = AJUSTES_PADRAO.duplicate()
+	var mudancas: Dictionary = PREDEFINIDOS.get(nome, {})
+	resultado.merge(mudancas, true)
+	return resultado
+
 
 ## Qualidade: quantas vozes podem tocar ao mesmo tempo e até onde a cauda do tiro é tocada. Android começa em "baixa".
 const QUALIDADES := {
@@ -63,7 +82,7 @@ const PREFIXO_VOZ := "Acus_Voz_"
 ## Contador de tiros deste processo: o id de cada evento é (atirador, sequência).
 static var _sequencia := 0
 
-var ajustes: Dictionary = AJUSTES_PADRAO.duplicate()
+var ajustes: Dictionary = ajustes_de(PREDEFINIDO_ATIVO)
 var qualidade := "alta"
 var debug_ligado := false
 
@@ -186,9 +205,7 @@ func definir_ouvinte(no: Node3D) -> void:
 func ajustar(chave: String, valor: Variant) -> void:
 	ajustes[chave] = valor
 	if chave == "reverb_escala":
-		for nome in PERFIS:
-			var i := AudioServer.get_bus_index(PREFIXO_PERFIL + nome)
-			(AudioServer.get_bus_effect(i, 0) as AudioEffectReverb).wet = float(PERFIS[nome]["wet"]) * float(valor)
+		_aplicar_wet()
 	elif chave == "panoramica":
 		for v in _vozes:
 			(v["p"] as AudioStreamPlayer3D).panning_strength = float(valor)
@@ -246,6 +263,8 @@ func tocar_disparo(ev: Dictionary) -> bool:
 		var ganho := float(c["ganho_db"]) + 20.0 * log(potencia) / log(10.0)
 		ganho += float(ajustes["ganho_tiros_db"]) + float(ajustes["oclusao_parede_db"]) * float(paredes)
 		ganho += _rng.randf_range(-1.0, 1.0)  # ±1 dB de variação por camada: nenhum tiro sai idêntico
+		if camada == "cauda":
+			ganho += float(ajustes["cauda_db"])
 		_tocar_em(voz, Sons.arquivo_camada(arma, camada, variante), arma, origem, direcao, perfil, ganho, paredes,
 			potencia * float(PESO_CAMADA[camada]) / (1.0 + d))
 		camadas_usadas.append(camada)
@@ -396,6 +415,14 @@ func _ganho_direcao(v: Dictionary) -> float:
 	return float(ajustes["direcao_db"]) * suavizado(-0.5, 0.5, -cosseno)
 
 
+## A parte molhada de cada perfil (o eco) é a do PERFIS vezes reverb_escala. Os barramentos são únicos no jogo: cada instância,
+## ao montá-los ou ao mudar reverb_escala, põe este valor neles.
+func _aplicar_wet() -> void:
+	for nome in PERFIS:
+		var i := AudioServer.get_bus_index(PREFIXO_PERFIL + nome)
+		(AudioServer.get_bus_effect(i, 0) as AudioEffectReverb).wet = float(PERFIS[nome]["wet"]) * float(ajustes["reverb_escala"])
+
+
 func _montar_barramentos() -> void:
 	if AudioServer.get_bus_index(NOME_MICROFONE) == -1:
 		var m := _novo_barramento(NOME_MICROFONE)
@@ -418,6 +445,7 @@ func _montar_barramentos() -> void:
 			AudioServer.add_bus_effect(v, AudioEffectHighPassFilter.new())
 			AudioServer.add_bus_effect(v, AudioEffectLowPassFilter.new())
 			AudioServer.set_bus_send(v, PREFIXO_PERFIL + "aberto")
+	_aplicar_wet()
 	_mic_eq = AudioServer.get_bus_effect(AudioServer.get_bus_index(NOME_MICROFONE), 0) as AudioEffectEQ6
 	_mic_comp = AudioServer.get_bus_effect(AudioServer.get_bus_index(NOME_MICROFONE), 1) as AudioEffectCompressor
 	_mic_dist = AudioServer.get_bus_effect(AudioServer.get_bus_index(NOME_MICROFONE), 2) as AudioEffectDistortion

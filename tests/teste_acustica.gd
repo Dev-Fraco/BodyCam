@@ -220,6 +220,70 @@ func _testa_logica() -> void:
 
 
 ## Parte 2: eventos, vozes, perfis e oclusão (ainda sem medir o som).
+## As predefinições do som: "atual" é o de antes (AJUSTES_PADRAO, sem mudança); "seco" é o padrão, com a explosão 4 dB mais alta
+## (o ganho geral sobe de 6 para 10), a cauda com o mesmo volume de antes (sobe com o ganho e cai com cauda_db) e o eco em 35%.
+func _testa_predefinicoes() -> void:
+	_check("a predefinição 'atual' é o AJUSTES_PADRAO sem mudança", Acustica.ajustes_de("atual") == Acustica.AJUSTES_PADRAO)
+	var seco := Acustica.ajustes_de("seco")
+	var mudou := []
+	for chave in seco:
+		if seco[chave] != Acustica.AJUSTES_PADRAO[chave]:
+			mudou.append(chave)
+	mudou.sort()
+	_check("a predefinição 'seco' muda só o ganho dos tiros, o eco e a cauda",
+		mudou == ["cauda_db", "ganho_tiros_db", "reverb_escala"], str(mudou))
+	_check("o padrão do jogo é a predefinição 'seco'", Acustica.PREDEFINIDO_ATIVO == "seco")
+	_check("a instância começa com os valores do 'seco'",
+		float(_acustica.ajustes["ganho_tiros_db"]) == 10.0 and float(_acustica.ajustes["cauda_db"]) == -4.0
+		and float(_acustica.ajustes["reverb_escala"]) == 0.35)
+
+	var reverb := AudioServer.get_bus_effect(AudioServer.get_bus_index(Acustica.PREFIXO_PERFIL + "galpao"), 0) as AudioEffectReverb
+	var wet_cheio := float(Acustica.PERFIS["galpao"]["wet"])
+	_check("o eco do galpão sai em 35% da parte molhada do perfil", absf(reverb.wet - wet_cheio * 0.35) < 1e-4,
+		"%.3f" % reverb.wet)
+	_acustica.ajustar("reverb_escala", 1.0)
+	_check("mudar reverb_escala muda o eco do barramento na hora", absf(reverb.wet - wet_cheio) < 1e-4, "%.3f" % reverb.wet)
+	_acustica.ajustar("reverb_escala", float(seco["reverb_escala"]))
+
+	var explosao_seco: float = await _ganho_da_camada("explosao", {}, -3.0)
+	var explosao_atual: float = await _ganho_da_camada("explosao", {"ganho_tiros_db": 6.0}, -4.0)
+	var cauda_seco: float = await _ganho_da_camada("cauda", {}, -5.0)
+	var cauda_atual: float = await _ganho_da_camada("cauda", {"ganho_tiros_db": 6.0, "cauda_db": 0.0}, -6.0)
+	var cauda_corte: float = await _ganho_da_camada("cauda", {"cauda_db": -10.0}, -7.0)
+	var cauda_cheia: float = await _ganho_da_camada("cauda", {"cauda_db": 0.0}, -8.0)
+	var mais_alta := explosao_seco - explosao_atual
+	_check("o 'seco' deixa a explosão 4 dB mais alta que o 'atual' (±1 dB de sorteio por tiro)",
+		mais_alta > 1.9 and mais_alta < 6.1, "%.2f dB" % mais_alta)
+	var igual := cauda_seco - cauda_atual
+	_check("a cauda do 'seco' sai no mesmo volume que a do 'atual'", absf(igual) < 2.1, "%.2f dB" % igual)
+	var corte := cauda_corte - cauda_cheia
+	_check("cauda_db -10 corta 10 dB só a cauda (±1 dB de sorteio por tiro)", corte > -12.1 and corte < -7.9,
+		"%.2f dB" % corte)
+
+
+## O ganho (ganho_db) que a voz de uma camada recebe num tiro de SCAR-H a `z` metros, com `mudancas` por cima dos ajustes
+## atuais (que voltam depois). Cada tiro sorteia ±1 dB por camada, por isso as comparações deixam margem de 2 dB. A voz é
+## achada pela prioridade (única por camada e distância) e pela origem do tiro.
+func _ganho_da_camada(camada: String, mudancas: Dictionary, z: float) -> float:
+	var antes := {}
+	for chave in mudancas:
+		antes[chave] = _acustica.ajustes[chave]
+		_acustica.ajustar(chave, mudancas[chave])
+	_zera_saturacao()
+	var origem := Vector3(0, 1.65, z)
+	_acustica.tocar_disparo(_tiro(origem, Vector3(0, 0, -1), &"scar"))
+	await _quadro(2)
+	var prio := float(Sons.camadas_do_tiro(&"scar")["potencia"]) * float(Acustica.PESO_CAMADA[camada]) / (1.0 + absf(z))
+	var ganho := NAN
+	for v in _acustica._vozes:
+		if v.has("prio") and absf(float(v["prio"]) - prio) < 1e-6 and v.has("origem") and (v["origem"] as Vector3).is_equal_approx(origem):
+			ganho = float(v["ganho_db"])
+	await _esvaziar()
+	for chave in antes:
+		_acustica.ajustar(chave, antes[chave])
+	return ganho
+
+
 func _testa_eventos() -> void:
 	_zera_saturacao()
 	var ev := _tiro(Vector3(0, 1.65, -3), Vector3(0, 0, -1), &"scar")
@@ -423,6 +487,7 @@ func _run() -> void:
 	print("taxa de amostragem da mistura: %.0f Hz" % _sr)
 
 	_testa_logica()
+	await _testa_predefinicoes()
 	await _testa_eventos()
 	await _testa_capsula()
 	await _testa_saturacao()
