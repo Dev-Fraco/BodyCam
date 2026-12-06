@@ -5,7 +5,9 @@ Cada gravação de tiro vira três camadas, todas alinhadas ao início do estalo
   crack  - o transiente: os primeiros 40 ms, só agudos (passa-alta de 2,5 kHz)
   corpo  - o grave do disparo: 350 ms, só graves (passa-baixa de 260 Hz)
   cauda  - o eco da arma no espaço: do 50 ms ao 1,4 s, passa-baixa de 3,2 kHz
-A explosão principal é a própria gravação, sem alteração (assets/sons/tiros/*.ogg).
+A explosão principal é a própria gravação (assets/sons/tiros/*.ogg). A do AK-47 (o SCAR-H) já vem cortada em 1,315 s, com
+um fade de 15 ms: a gravação original tinha um segundo estouro em 1,32 s, depois do tiro, que o corte tira. A da 9 mm
+fica como estava. As camadas são geradas desses arquivos já cortados, então a cauda acaba no corte.
 
 Os níveis não são normalizados: cada camada guarda a energia que tinha na gravação original, e o volume relativo
 entre elas é ajustado no jogo (scripts/sons.gd). Uso (precisa de numpy e do ffmpeg):
