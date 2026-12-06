@@ -11,10 +11,13 @@ const IMPULSO_PULO := 4.8
 const SENSIBILIDADE := 0.0022
 const OLHOS_EM_PE := 1.65
 const OLHOS_AGACHADO := 1.05
-const FOV_NORMAL := 72.0
+## Campo de visão na vertical, em graus. Mais aberto que antes (72), como numa câmera corporal grande-angular: a lente
+## (shaders/bodycam.gdshader) tira um pouco do centro, que fica com cerca de 79 graus. A arma aparece menor na tela, porque
+## o modelo tem o mesmo tamanho e o campo ficou mais largo.
+const FOV_NORMAL := 88.0
 ## Mirar é "mira no peito": a arma sobe até o peito, com um zoom leve, e o laser mostra onde a bala acerta. Não há
-## alça e massa colada no olho, como numa luneta.
-const FOV_MIRA := 62.0
+## alça e massa colada no olho, como numa luneta. O zoom é o de antes: a razão entre as tangentes segue perto de 1,21.
+const FOV_MIRA := 77.0
 const LIMITE_OLHAR := 1.45
 const POSICAO_ARMA := Vector3(0.22, -0.2, -0.42)
 const POSICAO_MIRA := Vector3(0.1, -0.15, -0.34)

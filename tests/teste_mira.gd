@@ -176,8 +176,8 @@ func _testa_lente() -> void:
 		and fonte.contains("uniform float faixa_bordas : hint_range(0.0, 0.4) = 0.16;")
 		and fonte.contains("smoothstep(0.0, larg_x, dist_x) * smoothstep(0.0, larg_y, dist_y)"))
 	_check("o halo da borda existe e vem fraco", fonte.contains("uniform float halo : hint_range(0.0, 0.2) = 0.05;"))
-	_check("a aberração cresce para a borda da lente",
-		fonte.contains("float borda = smoothstep(0.05, 0.45, r2);") and fonte.contains("0.1 + 3.0 * borda"))
+	_check("a aberração cresce para a borda da lente (a curvatura ao quadrado)",
+		fonte.contains("float borda = r2 * r2;") and fonte.contains("0.1 + 3.0 * borda"))
 
 
 func _testa_cena() -> void:
@@ -208,7 +208,7 @@ func _testa_cena() -> void:
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))
-	_check("o zoom da mira é leve (FOV 62, não a luneta de 48)", Jogador.FOV_MIRA > 55.0 and Jogador.FOV_MIRA < 70.0,
+	_check("o zoom da mira é leve (FOV 77, não a luneta de 48)", Jogador.FOV_MIRA > 70.0 and Jogador.FOV_MIRA < 85.0,
 		"%.1f" % Jogador.FOV_MIRA)
 
 

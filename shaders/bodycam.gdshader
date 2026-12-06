@@ -57,15 +57,18 @@ vec2 movimento_em(vec2 c) {
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - vec2(0.5);
-	// a lente curva a imagem: cada pixel da tela busca um ponto mais afastado do centro, então as bordas são
-	// comprimidas. A conta é dividida pelo que ela faz no canto (r2 = 0,5), para que o canto caia na borda da cena:
-	// assim toda a tela tem imagem e não sobra faixa preta nas laterais
-	float r2 = dot(c, c);
-	float no_canto = 1.0 + fisheye * 1.8 * 0.5;
-	vec2 curvo = c * (1.0 + fisheye * 1.8 * r2) / no_canto;
+	// a lente curva a imagem, como uma GoPro: cada pixel busca um ponto da cena um pouco mais perto ou mais longe do centro.
+	// O raio é medido em pixels (p = c * (aspecto, 1)), para o círculo sair redondo; r2 vai de 0 no centro a 1 no canto.
+	// A escala é 1 - beta no centro e 1 no canto, e cresce com o quadrado do raio: o centro quase não curva e as bordas
+	// curvam mais. O canto cai no canto da cena, então não sobra faixa preta
+	vec2 p = c * vec2(aspecto, 1.0);
+	float r2 = dot(p, p) / (0.25 * (aspecto * aspecto + 1.0));
+	float beta = fisheye * 0.4;
+	vec2 curvo = c * ((1.0 - beta) + beta * r2);
 	vec2 uv_lente = curvo + vec2(0.5);
-	// a aberração cromática cresce para a borda: no centro a cor é limpa; nas bordas o vermelho e o azul se separam
-	float borda = smoothstep(0.05, 0.45, r2);
+	// a aberração cromática e a falha de cor seguem a curvatura (r2 ao quadrado): no centro a cor é limpa; nos lados e nos
+	// cantos o vermelho e o azul se separam, e em cima e embaixo quase não aparecem
+	float borda = r2 * r2;
 	vec2 desloc = curvo * aberracao * (0.1 + 3.0 * borda);
 	vec2 m = movimento_em(c);
 	vec3 cor;
