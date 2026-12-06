@@ -1,9 +1,10 @@
 extends SceneTree
-## Teste (headless) da mira real: a bala e o laser saem do eixo real da arma (o olhar e a posição real do braço). O que é
-## só visual (o balanço da passada, o coice que sobe o cano na tela, o tremor e a respiração da câmera, a pose da recarga
-## da pistola) não entra na trajetória. O jogador é de verdade: pousa num piso. Depois a física dele fica desligada, para ele
-## não sair do lugar, e a pose visual avança à mão, com a velocidade que o teste escolhe. Cada par de tiros comparado usa a
-## mesma semente, então a dispersão também é a mesma: se a bala muda, é porque o visual entrou na conta.
+## Teste (headless) da mira real: a bala sai do eixo real da arma (o olhar e a posição real do braço), e o laser sai do
+## mesmo cano e leva o coice por cima. O que é só visual (o balanço da passada, o tremor e a respiração da câmera, a pose
+## da recarga da pistola) não entra na bala nem no laser, e o coice fica de fora da bala. O jogador é de verdade: pousa
+## num piso. Depois a física dele fica desligada, para ele não sair do lugar, e a pose visual avança à mão, com a
+## velocidade que o teste escolhe. Cada par de tiros comparado usa a mesma semente, então a dispersão também é a mesma: se
+## a bala muda, é porque o visual entrou na conta.
 
 var _falhas := 0
 ## Os corpos do mundo de teste (piso e parede): são liberados antes de fechar, para o motor não reclamar de recursos em uso.
@@ -110,7 +111,7 @@ func _testa_balanco(arma_id: StringName) -> void:
 	await _fisica(2)
 
 
-## O laser é a mira real: não segue o balanço, o coice, o tremor nem a pose da recarga da pistola.
+## O laser é a mira: segue o coice (a marca sobe com o cano), mas não o balanço, o tremor nem a pose da recarga da pistola.
 func _testa_laser() -> void:
 	var j := await _novo_jogador("Laser")
 	j.arma.parar()
@@ -132,7 +133,14 @@ func _testa_laser() -> void:
 	var subiu := visual_0.angle_to(_direcao_visual(j))
 	j._atualizar_laser()
 	_check("no meio do coice, o cano sobe na tela (uns 3°)", subiu > 0.02, "%.3f rad" % subiu)
-	_check("no meio do coice, o laser fica onde estava",
+	var sobe := j._laser.global_position.y - marca.y
+	_check("no meio do coice, o laser sobe com o cano", j._laser.visible and sobe > 0.05, "%.3f m" % sobe)
+	_check("no meio do coice, o feixe sai do cano girado e não fica onde estava",
+		not j._feixe.global_transform.is_equal_approx(feixe))
+	# o coice acaba em 0,16 s: depois dele, o laser volta a ficar onde estava (as checagens abaixo partem dessa marca)
+	_andar(j, 0.0, 0.25)
+	j._atualizar_laser()
+	_check("depois do coice, o laser volta à marca da arma parada",
 		j._laser.global_position.distance_to(marca) < 1e-6 and j._feixe.global_transform.is_equal_approx(feixe))
 
 	j._tremor = 1.0

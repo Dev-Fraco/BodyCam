@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## Os ângulos são absolutos (a posição de tiro é zero) e cada tiro começa de onde a arma está naquele momento. Por isso a
 ## rajada não acumula: cada tiro sobe 1,5° e a arma volta à posição de tiro.
-## O coice é só visual: ele sobe o cano na tela, mas a bala já saiu no eixo real da mira (ver Jogador._atualizar_mira_real).
+## O coice é visual: ele sobe o cano na tela, e o laser vai junto (ver Jogador._atualizar_laser), mas a bala já saiu no eixo
+## real da mira (ver Jogador._atualizar_mira_real).
 ## O "pulso" (0 a 1) diz quanto do tiro está no pico: a animação de atirar da arma toca nesse ritmo.
 
 ## Subida do cano (rad), no tiro único e na rajada; mergulho abaixo da posição de tiro (rad); giro (rad) e inclinação

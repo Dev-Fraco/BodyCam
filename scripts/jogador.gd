@@ -111,9 +111,12 @@ var _base_arma := POSICAO_ARMA
 ## A mira real: a posição do braço no referencial dos olhos, sem o balanço, a recarga nem o coice. Só muda com a mira (ADS).
 ## É dela que saem a bala e o laser (ver _atualizar_mira_real).
 var _pivo_mira := POSICAO_ARMA
-## A boca real do cano e a base do cano (a direção da bala e do laser), no mundo. Quem precisa chama _atualizar_mira_real().
+## A boca real do cano e a base do cano (a direção da bala), no mundo. Quem precisa chama _atualizar_mira_real().
 var _boca_real := Vector3.ZERO
 var _base_real := Basis.IDENTITY
+## A convergência real (no referencial dos olhos): a rotação do braço que põe o cano sobre a mira, sem o coice. O laser
+## parte dela e põe o coice por cima (ver _atualizar_laser).
+var _conv_real := Basis.IDENTITY
 var _arma_visual: Node3D
 ## A parte de baixo do corpo do soldado (da cintura para baixo), com USAR_SOLDADO. Aparece ao olhar para baixo.
 var _corpo_inferior: Node3D
@@ -296,8 +299,8 @@ func disparar() -> void:
 	var origem: Vector3 = camera.global_position
 	_atualizar_mira_real()
 	# a bala sai da boca real do cano e segue o eixo real da arma (o olhar e a mira): sem a dispersão, ela cai onde o laser
-	# marca, com a queda da gravidade. O balanço, o coice, o tremor e a recarga são só visuais: não entram aqui. A dispersão
-	# só desvia um pouco, em volta desse eixo
+	# marcava no instante do tiro, com a queda da gravidade. O balanço, o coice, o tremor e a recarga são só visuais: não
+	# entram aqui (o laser segue o coice, a bala não). A dispersão só desvia um pouco, em volta desse eixo
 	var desvio := Vector3(randf_range(-disp, disp), randf_range(-disp, disp), -1.0)
 	var direcao: Vector3 = (_base_real * desvio).normalized()
 	# o coice é visual: a arma sobe e gira na tela, mas a bala já saiu no eixo real. O tamanho do coice depende do tiro
@@ -474,7 +477,7 @@ func direcao_de_mira() -> Vector3:
 	return (olhos.global_transform.basis * Vector3.FORWARD).normalized()
 
 
-## Para onde o cano aponta de verdade: a direção da bala e a do laser (sem o coice, o balanço nem a recarga).
+## Para onde o cano aponta de verdade, na mira: a direção da bala (sem o coice, o balanço nem a recarga).
 func direcao_da_arma() -> Vector3:
 	_atualizar_mira_real()
 	return (_base_real * Vector3.FORWARD).normalized()
@@ -487,6 +490,7 @@ func _atualizar_mira_real() -> void:
 	var olho := olhos.global_transform
 	var alvo := Balistica.ponto_de_mira(self, olho.origin, direcao_de_mira())
 	var conv := _convergencia(_pivo_mira, olhos.to_local(alvo), _luz_cano.position)
+	_conv_real = conv
 	_boca_real = olho * (_pivo_mira + conv * _luz_cano.position)
 	_base_real = olho.basis * conv
 
@@ -578,9 +582,10 @@ func _criar_laser() -> void:
 	add_child(_feixe)
 
 
-## O laser é a mira real: sai da boca real do cano, no eixo real da arma, e vai até onde a bala cai (com a queda e o
-## arrasto da trajetória real). Não segue o balanço, o coice, o tremor nem a recarga, que são visuais. Fica ligado com o
-## jogador vivo, porque não há ponto de mira na tela: o laser é a mira.
+## O laser é a mira, e vai junto com o coice: sai da boca do cano já com o coice (o cano sobe e gira, e a coronha recua) e
+## vai até onde a bala cairia se saísse agora, com a queda e o arrasto da trajetória real. A bala não segue o coice (ela
+## sai no eixo real), e o laser não segue o balanço, o tremor nem a recarga. Fica ligado com o jogador vivo, porque não há
+## ponto de mira na tela: o laser é a mira.
 func _atualizar_laser() -> void:
 	# o soco não tem bala: sem laser, e o jogador morto também não tem
 	if not vivo or arma.corpo_a_corpo:
@@ -588,9 +593,13 @@ func _atualizar_laser() -> void:
 		_feixe.visible = false
 		return
 	_atualizar_mira_real()
-	var cano := _boca_real
-	var previsao: Dictionary = Balistica.atirar(self, cano, _base_real * Vector3.FORWARD, arma.velocidade,
-		arma.calibre, arma.massa)
+	# o coice vem de Coice, sem o balanço: o cano gira em volta da convergência real, e a coronha recua na direção dos
+	# olhos, como na arma visual
+	var olho := olhos.global_transform
+	var base := _conv_real * Basis.from_euler(_coice.angulo)
+	var cano := olho * (_pivo_mira + Vector3(0.0, 0.0, _coice.recuo) + base * _luz_cano.position)
+	var direcao := (olho.basis * base * Vector3.FORWARD).normalized()
+	var previsao: Dictionary = Balistica.atirar(self, cano, direcao, arma.velocidade, arma.calibre, arma.massa)
 	var ponto: Vector3 = previsao["ponto"]
 	_desenhar_feixe(cano, ponto)
 	if not bool(previsao["acertou"]):
