@@ -17,12 +17,13 @@ uniform float forca_manchas : hint_range(0.0, 1.0) = 0.5;
 uniform float forca_graos : hint_range(0.0, 1.0) = 0.4;
 uniform float forca_normal : hint_range(0.0, 2.0) = 0.6;
 
-// o concreto por baixo do verniz: quão lisa é a superfície e quanto ela reflete (o especular vai de 0 a 1; o padrão do Godot é 0,5)
-uniform float rugosidade_concreto : hint_range(0.0, 1.0) = 0.55;
-uniform float especular : hint_range(0.0, 1.0) = 0.5;
+// o concreto por baixo do verniz: quão lisa é a superfície e quanto ela reflete (o especular vai de 0 a 1; no máximo, o piso
+// reflete o teto e as luzes pelas sondas; o padrão do Godot é 0,5). Com 0,05 o reflexo é nítido, como piso molhado (wet_road).
+uniform float rugosidade_concreto : hint_range(0.0, 1.0) = 0.05;
+uniform float especular : hint_range(0.0, 1.0) = 1.0;
 
 // o verniz: quanto aparece e quão lisa é a superfície (quanto menor, mais nítido o reflexo)
-uniform float verniz : hint_range(0.0, 1.0) = 1.0;
+uniform float verniz : hint_range(0.0, 1.0) = 0.6;
 uniform float rugosidade_verniz : hint_range(0.0, 0.5) = 0.07;
 
 // onde o verniz está gasto (nas manchas): menos brilho e reflexo mais borrado
