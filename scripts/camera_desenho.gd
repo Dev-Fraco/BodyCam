@@ -12,7 +12,7 @@ const BRACO_Y := 70.0
 ## Espessura do traço preto e do halo branco em volta dele (px).
 const TRACO := 9.0
 const HALO := 3.0
-const RAIO_PONTO_REC := 11.0
+const RAIO_PONTO_REC := 8.0
 ## Bateria: a margem entre o corpo e as barras, e a folga entre elas.
 const BAT_LARGURA := 52.0
 const BAT_ALTURA := 26.0

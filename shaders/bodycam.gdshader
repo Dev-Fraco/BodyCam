@@ -1,10 +1,13 @@
 shader_type canvas_item;
 
 // Filtro da câmera corporal: lente olho de peixe (GoPro), granulado do sensor, vinheta, aberração cromática leve,
-// dessaturação, visão noturna e desfoque de movimento. Tudo num passe só, para caber no celular.
+// dessaturação, visão noturna, desfoque de movimento e bordas escuras nos quatro lados. Tudo num passe só, para caber no celular.
 uniform float fisheye : hint_range(0.0, 1.0) = 0.35;
 uniform float grao : hint_range(0.0, 0.3) = 0.07;
 uniform float vinheta : hint_range(0.0, 1.0) = 0.75;
+// as quatro bordas escurecem por igual, numa faixa de 0,16 da altura da tela (a mesma em cima, embaixo e nos lados):
+// 0 não escurece, 1 apaga a borda
+uniform float bordas : hint_range(0.0, 1.0) = 0.5;
 uniform float aberracao : hint_range(0.0, 0.02) = 0.0055;
 uniform float halo : hint_range(0.0, 0.2) = 0.05;
 uniform float dessaturacao : hint_range(0.0, 1.0) = 0.45;
@@ -84,6 +87,10 @@ void fragment() {
 	cor = mix(cor, vec3(0.1, 1.0, 0.25) * lum * 1.6, noturna);
 	float dist = length(c) * 1.42;
 	cor *= mix(1.0, smoothstep(1.0, 0.25, dist), vinheta);
+	// as quatro bordas: a distância à borda mais próxima, em alturas de tela (o x vem multiplicado pelo aspecto), e o escuro
+	// vai de cheio na borda até nada a 0,16 para dentro
+	float da_borda = min(min(uv.x * aspecto, (1.0 - uv.x) * aspecto), min(uv.y, 1.0 - uv.y));
+	cor *= mix(1.0 - bordas, 1.0, smoothstep(0.0, 0.16, da_borda));
 	// falha de cor na borda da lente: um halo magenta fraco, só onde a lente curva mais
 	cor += borda * halo * vec3(1.0, 0.35, 1.0);
 	float g = ruido(uv * vec2(1280.0, 720.0) + vec2(fract(tempo) * 97.0, tempo));

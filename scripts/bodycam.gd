@@ -61,7 +61,7 @@ class Enquadro extends Control:
 ## O ponto vermelho do REC.
 class PontoRec extends Control:
 	func _init() -> void:
-		custom_minimum_size = Vector2(26.0, 26.0)
+		custom_minimum_size = Vector2(20.0, 20.0)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -286,7 +286,7 @@ func _montar() -> void:
 	var topo_esq := _caixa_editavel("rec")
 	_rec_linha = _linha(topo_esq, 14)
 	_rec_linha.add_child(PontoRec.new())
-	_rec = _rotulo_camera(_rec_linha, "REC", 46, 5)
+	_rec = _rotulo_camera(_rec_linha, "REC", 30, 3)
 
 	var topo_dir := _caixa_editavel("relogio")
 	topo_dir.alignment = BoxContainer.ALIGNMENT_BEGIN
