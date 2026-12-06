@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste (headless) do realismo: sons de tiro, recarga, passo e chuva (gravações em OGG); as
-## lajes de superfície e o cenário (galpão e quintal) com a malha de navegação; o balanço da câmera (passo
+## lajes de superfície e o cenário (quintal, nascimentos e patrulha) com a malha de navegação; o balanço da câmera (passo
 ## tático, andar e correr); o modelo da arma na mão e o olho de peixe.
 
 var _falhas := 0
@@ -117,7 +117,7 @@ func _testa_cenario(p) -> void:
 	pontos.append_array(mapa.pontos_patrulha)
 	var fora: Array = []
 	for ponto in pontos:
-		# o navmesh fica um pouco acima do piso (y ≈ 0,5): confere a posição no plano e que o ponto não é telhado
+		# o navmesh fica um pouco acima do piso (y ≈ 0,5): confere a posição no plano e que o ponto não está num nível elevado
 		var perto: Vector3 = NavigationServer3D.map_get_closest_point(nav, ponto)
 		if Vector2(perto.x, perto.z).distance_to(Vector2(ponto.x, ponto.z)) > 0.3 or perto.y > 1.0:
 			fora.append(ponto)

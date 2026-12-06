@@ -1,8 +1,8 @@
 extends SceneTree
-## Teste (headless) do centro plano, no lugar do galpão: não há galpão nem parede à vista (nenhuma caixa de 2,5 m ou mais de
-## altura no mapa); o centro é plano (a altura do terreno é zero na área toda); a borda do campo é uma barreira invisível
-## (colisão sem malha, nos quatro lados); e a malha de navegação atravessa o campo de um lado ao outro, em linha reta. A medida
-## vem do próprio jogo: os nós do mapa, a altura do terreno e a malha de navegação.
+## Teste (headless) do centro plano: não há parede à vista (nenhuma caixa de 2,5 m ou mais de altura no mapa); o centro é
+## plano (a altura do terreno é zero na área toda); a borda do campo é uma barreira invisível (colisão sem malha, nos quatro
+## lados); e a malha de navegação atravessa o campo de um lado ao outro, em linha reta. A medida vem do próprio jogo: os nós
+## do mapa, a altura do terreno e a malha de navegação.
 
 var _falhas := 0
 
@@ -66,10 +66,9 @@ func _run() -> void:
 	var mapa: Mapa = p.mapa
 	var regiao: NavigationRegion3D = mapa.regiao
 
-	_check("não há galpão no mapa (nenhum nó Galpao)", regiao.get_node_or_null("Galpao") == null)
 	var altas := _caixas_altas(mapa, 2.5)
 	_check("nenhuma parede à vista: nenhuma caixa de 2,5 m ou mais no mapa", altas == 0, str(altas))
-	_check("o centro plano é a área do galpão com 2 m de folga (22 × 16 m)",
+	_check("o centro plano mede 22 × 16 m",
 		Mapa.ZONA_CENTRO_PLANO == Rect2(-11.0, -8.0, 22.0, 16.0))
 
 	var maior := 0.0

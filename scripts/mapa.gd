@@ -1,7 +1,7 @@
 class_name Mapa
 extends Node3D
-## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, um centro plano (onde ficava
-## o galpão, sem construção), arbustos, caixas e coberturas. Não há parede: a borda do campo é uma barreira invisível.
+## Mapa de treino: um campo reduzido em 30% (de 90 × 50 m para 63 × 35 m), com terreno ondulado, um centro plano (sem
+## construção), arbustos, caixas e coberturas. Não há parede: a borda do campo é uma barreira invisível.
 ## Terreno, caixas e coberturas têm colisão e entram na malha de navegação dos bots. Os nascimentos ficam nas pontas:
 ## azul a oeste, laranja a leste. Há duas zonas de piso com superfície diferente (grama e cascalho): o passo do jogador
 ## muda de som em cada uma.
@@ -40,8 +40,7 @@ const MATERIAIS := {
 ## Zonas de piso em metros (x, z), já reduzidas: a grama é o canto sudoeste; o cascalho, o nordeste.
 const ZONA_GRAMA := Rect2(-32.0 * ESCALA_MAPA, 8.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA)
 const ZONA_CASCALHO := Rect2(18.0 * ESCALA_MAPA, -23.0 * ESCALA_MAPA, 14.0 * ESCALA_MAPA, 10.0 * ESCALA_MAPA)
-## Centro plano, onde ficava o galpão: 22 × 16 m (os 18 × 12 m do galpão com 2 m de folga). O terreno não sobe dentro dele,
-## e o relevo começa a subir a 4 m da borda.
+## Centro plano: 22 × 16 m. O terreno não sobe dentro dele, e o relevo começa a subir a 4 m da borda.
 const ZONA_CENTRO_PLANO := Rect2(-11.0, -8.0, 22.0, 16.0)
 ## Coberturas reais (Poly Haven, CC0). O tamanho e o centro da colisão vêm da medição do modelo em escala 1:1.
 const MODELO_BARREIRA := "res://assets/modelos/concrete_road_barrier/concrete_road_barrier_1k.gltf"

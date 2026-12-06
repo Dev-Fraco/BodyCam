@@ -10,7 +10,7 @@ const MODELOS := [
 ]
 const POR_MODELO := 16
 const SEMENTE := 2027
-## Área do sorteio (x, z) e o que fica de fora: o galpão, com folga, e as pontas dos nascimentos.
+## Área do sorteio (x, z) e o que fica de fora: o centro do campo (FORA, sem arbustos) e as pontas dos nascimentos.
 const AREA := Rect2(-19.0, -15.0, 38.0, 30.0)
 const FORA := Rect2(-9.5, -8.5, 19.0, 17.0)
 

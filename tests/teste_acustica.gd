@@ -319,14 +319,12 @@ func _testa_saturacao() -> void:
 ## Parte 4: o que o Master realmente mistura (medição).
 func _testa_medicoes() -> void:
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)
-	var a7 := await _gravar(_tiro(Vector3(0, 1.65, -7), Vector3(0, 0, -1), &"scar"))  # 7 m: fora do galpão (z < -6)
-	# 15 m (e não 20 m): o campo tem muro a 17,5 m do centro, e um tiro de 20 m o atravessaria
+	var a7 := await _gravar(_tiro(Vector3(0, 1.65, -7), Vector3(0, 0, -1), &"scar"))
+	# 15 m (e não 20 m): o campo tem barreira invisível a 17,5 m do centro, e um tiro de 20 m a atravessaria
 	var a15 := await _gravar(_tiro(Vector3(0, 1.65, -15), Vector3(0, 0, -1), &"scar"))
 	_check("instrumento: cada tiro medido é captado por pelo menos 0,6 s depois de começar",
 		_duracao_apos_inicio(a7) >= 0.6 and _duracao_apos_inicio(a15) >= 0.6,
 		"%.2f s e %.2f s, taxa %.0f Hz" % [_duracao_apos_inicio(a7), _duracao_apos_inicio(a15), _sr])
-	# 9 m e 15 m, os dois fora do galpão (z < -6): a reverb do galpão soma energia só ao tiro de dentro, e o teste
-	# mediria o eco, não a curva. Por isso nenhum tiro medido nesta parte sai de dentro do galpão.
 	# Cada tiro sorteia takes e varia ±1 dB por camada, então a média de quatro tiros de cada distância é o que se
 	# compara com a curva.
 	var nivel9 := 0.0
@@ -359,11 +357,6 @@ func _testa_medicoes() -> void:
 	_check("medido: quem está na frente da arma ouve o tiro mais forte (direção do tiro, > 6 dB)",
 		diferenca_cone > 6.0, "frente − atrás %.1f dB" % diferenca_cone)
 
-	# reverberação: o perfil do galpão (sem área no mapa atual, para um interior futuro) tem mais eco e mais sala que o campo aberto.
-	var galpao_perfil: Dictionary = Acustica.PERFIS["galpao"]
-	var aberto_perfil: Dictionary = Acustica.PERFIS["aberto"]
-	_check("o perfil do galpão tem mais eco e mais sala que o campo aberto",
-		float(galpao_perfil["wet"]) > float(aberto_perfil["wet"]) and float(galpao_perfil["sala"]) > float(aberto_perfil["sala"]))
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)
 
 	# oclusão: a mesma distância, sem e com uma parede no meio

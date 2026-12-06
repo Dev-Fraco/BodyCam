@@ -166,7 +166,7 @@ func _montar_ambiente() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas dentro do galpão e no quintal
+	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas no quintal
 	env.ambient_light_energy = 0.22
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.7
