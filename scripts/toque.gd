@@ -1,18 +1,20 @@
 class_name ControlesToque
 extends CanvasLayer
-## Controles de toque para celular. Um dedo no joystick (esquerda) anda; arrastar na metade direita gira o olhar;
-## os botões atiram, miram, agacham, pulam, correm, recarregam e abrem a compra. Cada toque manda a mesma ação
-## do teclado (InputEventAction), então o jogo não precisa saber de qual aparelho veio o comando.
+## Controles de toque para celular. Um dedo no joystick (esquerda) anda, e quanto mais ele é empurrado mais rápido o
+## boneco vai, até correr; arrastar na metade direita gira o olhar; os botões atiram, agacham, pulam, recarregam, abrem
+## a compra e ligam ou desligam a mira (MIRAR: um toque liga, o próximo desliga). Quase todo toque manda a mesma ação do
+## teclado (InputEventAction), então o jogo não sabe de qual aparelho veio o comando. A mira é a exceção: fica guardada
+## no jogador, porque o toque só alterna e não segura.
 
 const LIMIAR_JOYSTICK := 0.12
 const SENSIBILIDADE_TOQUE := 1.4
 const RAIO_JOYSTICK := 95.0
 const ALCANCE_JOYSTICK := 150.0
 ## Raio de cada botão antes da escala do layout (a posição e a escala vêm do LayoutHud).
-const RAIO_BOTAO := {"recarregar": 50.0, "mirar": 60.0, "atirar": 80.0, "correr": 50.0, "agachar": 55.0,
-	"pular": 55.0, "comprar": 40.0}
-const ROTULO_BOTAO := {"recarregar": "RECARGA", "mirar": "MIRAR", "atirar": "ATIRAR", "correr": "CORRER",
-	"agachar": "AGACHAR", "pular": "PULAR", "comprar": "COMPRA"}
+const RAIO_BOTAO := {"recarregar": 50.0, "mirar": 60.0, "atirar": 80.0, "agachar": 55.0, "pular": 55.0,
+	"comprar": 40.0}
+const ROTULO_BOTAO := {"recarregar": "RECARGA", "mirar": "MIRAR", "atirar": "ATIRAR", "agachar": "AGACHAR",
+	"pular": "PULAR", "comprar": "COMPRA"}
 
 ## Só liga em celular (Android e iOS). No desktop fica desligado; o teste liga à mão.
 var ativo := false
@@ -157,6 +159,12 @@ func _botao_em(pos: Vector2) -> Dictionary:
 func _pressionar(indice: int, pos: Vector2) -> void:
 	var b := _botao_em(pos)
 	if not b.is_empty():
+		if b["acao"] == &"mirar":
+			# MIRAR não segura: cada toque liga ou desliga a mira, e tirar o dedo não muda nada
+			_toques[indice] = {"tipo": "mira"}
+			if jogador != null and jogador.vivo:
+				jogador.alternar_mira()
+			return
 		_toques[indice] = {"tipo": "botao", "acao": b["acao"]}
 		_mandar(b["acao"], 1.0)
 		return
@@ -207,7 +215,8 @@ func _mover_joystick(pos: Vector2) -> void:
 	_aplicar_joystick()
 
 
-## Converte o joystick em quatro ações de andar, cada uma com a força do lado para onde o dedo foi.
+## Converte o joystick em quatro ações de andar, cada uma com a força do lado para onde o dedo foi. A força do empurrão
+## inteiro também vai na ação correr: é ela que leva o boneco de andar (empurrão leve) a correr (até o fim).
 func _aplicar_joystick() -> void:
 	var v := _joy_vetor
 	if v.length() < LIMIAR_JOYSTICK:
@@ -216,6 +225,7 @@ func _aplicar_joystick() -> void:
 	_mandar(&"andar_tras", maxf(0.0, v.y))
 	_mandar(&"andar_esq", maxf(0.0, -v.x))
 	_mandar(&"andar_dir", maxf(0.0, v.x))
+	_mandar(&"correr", clampf(v.length(), 0.0, 1.0))
 
 
 ## Manda uma ação para o Input, como se fosse uma tecla. Só manda quando a força muda.
@@ -231,6 +241,13 @@ func _mandar(acao: StringName, forca: float) -> void:
 	Input.parse_input_event(ev)
 
 
+## Se o botão aparece apertado: MIRAR acende enquanto a mira estiver ligada; os outros, enquanto o dedo estiver neles.
+func _aceso(acao: StringName) -> bool:
+	if acao == &"mirar":
+		return jogador != null and jogador.mira_alternada
+	return float(_forcas.get(acao, 0.0)) > 0.0
+
+
 func _desenhar(c: Control) -> void:
 	if not ativo:
 		return
@@ -244,7 +261,7 @@ func _desenhar(c: Control) -> void:
 		c.draw_string(fonte, Vector2(24.0, 136.0), "COMPRA", HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			Color(1.0, 0.82, 0.25, 0.95))
 	for b in _botoes():
-		var apertado: bool = float(_forcas.get(b["acao"], 0.0)) > 0.0
+		var apertado: bool = _aceso(b["acao"])
 		var rotulo: String = b["rotulo"]
 		if b.has("retangulo"):
 			# item do menu de compra: faixa escura com nome e preço, legível sobre o chão claro

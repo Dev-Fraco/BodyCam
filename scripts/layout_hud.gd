@@ -11,7 +11,7 @@ const ESCALA_MAX := 1.6
 
 ## Elementos editáveis: os blocos da câmera corporal e os botões de toque.
 const BLOCOS := ["rec", "relogio", "placar", "feed", "bateria", "vida", "municao"]
-const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "correr", "agachar", "pular", "comprar"]
+const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "agachar", "pular", "comprar"]
 const NOMES := {
 	"rec": "REC",
 	"relogio": "CÂMERA E RELÓGIO",
@@ -24,7 +24,6 @@ const NOMES := {
 	"recarregar": "RECARGA",
 	"mirar": "MIRAR",
 	"atirar": "ATIRAR",
-	"correr": "CORRER",
 	"agachar": "AGACHAR",
 	"pular": "PULAR",
 	"comprar": "COMPRA",
@@ -43,7 +42,6 @@ const PADRAO := {
 	"recarregar": {"ancora": Vector2(1, 1), "desl": Vector2(-430, -230)},
 	"mirar": {"ancora": Vector2(1, 1), "desl": Vector2(-280, -230)},
 	"atirar": {"ancora": Vector2(1, 1), "desl": Vector2(-130, -230)},
-	"correr": {"ancora": Vector2(1, 1), "desl": Vector2(-430, -380)},
 	"agachar": {"ancora": Vector2(1, 1), "desl": Vector2(-280, -380)},
 	"pular": {"ancora": Vector2(1, 1), "desl": Vector2(-130, -380)},
 	"comprar": {"ancora": Vector2(1, 1), "desl": Vector2(-70, -520)},

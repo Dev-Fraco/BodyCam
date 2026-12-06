@@ -61,6 +61,8 @@ signal acertou(na_cabeca: bool)
 var olhos: Node3D
 var camera: Camera3D
 var mirando := false
+## A mira ligada pelo botão MIRAR do toque: cada toque liga ou desliga (no PC, o botão direito do mouse segura).
+var mira_alternada := false
 ## Passos dados desde o início (o teste confere) e o piso do último passo.
 var passos_dados := 0
 var superficie := "concreto"
@@ -144,12 +146,17 @@ func girar(dx: float, dy: float) -> void:
 	olhos.rotation.x = clampf(olhos.rotation.x + delta.y, -LIMITE_OLHAR, LIMITE_OLHAR)
 
 
+## Liga ou desliga a mira do toque (o botão MIRAR).
+func alternar_mira() -> void:
+	mira_alternada = not mira_alternada
+
+
 func _physics_process(delta: float) -> void:
 	_tempo += delta
 	_atualizar_modelo()
 	if vivo:
 		agachado = Input.is_action_pressed(&"agachar")
-		mirando = Input.is_action_pressed(&"mirar")
+		mirando = mira_alternada or Input.is_action_pressed(&"mirar")
 		definir_altura(lerpf(altura, ALTURA_AGACHADO if agachado else ALTURA_EM_PE, minf(1.0, 12.0 * delta)))
 		olhos.position.y = lerpf(olhos.position.y, OLHOS_AGACHADO if agachado else OLHOS_EM_PE, minf(1.0, 12.0 * delta))
 		_mover(delta)
@@ -175,6 +182,7 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	corpo.visible = false
 	_arma_visual.visible = true
 	_coice.repor()
+	mira_alternada = false
 	_tremor = 0.0
 	_clarao_t = 0.0
 	_clarao.visible = false
@@ -196,8 +204,9 @@ func _mover(delta: float) -> void:
 		veloc = VELOCIDADE_AGACHADO
 	elif mirando:
 		veloc = VELOCIDADE_ANDAR * 0.65
-	elif entrada.length() > 0.1 and Input.is_action_pressed(&"correr"):
-		veloc = VELOCIDADE_CORRER
+	elif entrada.length() > 0.1:
+		# de andar a correr pela força: o SHIFT do teclado segura 1; o analógico manda o quanto foi empurrado
+		veloc = lerpf(VELOCIDADE_ANDAR, VELOCIDADE_CORRER, clampf(Input.get_action_strength(&"correr"), 0.0, 1.0))
 	var alvo_h := Vector3.ZERO
 	if direcao.length() > 0.001:
 		alvo_h = direcao.normalized() * veloc

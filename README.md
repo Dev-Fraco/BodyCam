@@ -43,9 +43,9 @@ Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de ani
 - **Janelas:** nenhum mapa atual tem janela, mas o sistema fica no código. Cada janela tem vidro (`scripts/vidro.gd`), e a colisão dele são só as faces de vidro. A bala que bate no vidro o quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade.
 ### No celular
 
-- Joystick no canto inferior esquerdo anda. Arrastar na metade direita da tela gira o olhar.
+- Joystick no canto inferior esquerdo anda: quanto mais ele é empurrado, mais rápido, de andar até correr. Arrastar na metade direita da tela gira o olhar.
 - Segurando ATIRAR, o mesmo dedo arrasta e mira: a arma continua disparando enquanto o olhar gira. No PC, o mouse faz o mesmo com o botão esquerdo pressionado.
-- Botões: ATIRAR, MIRAR, AGACHAR, PULAR, CORRER (segurar), RECARGA e COMPRA. Com o menu de compra aberto, os itens aparecem à esquerda.
+- Botões: ATIRAR, MIRAR, AGACHAR, PULAR, RECARGA e COMPRA. MIRAR liga a mira com um toque e desliga com o próximo. Com o menu de compra aberto, os itens aparecem à esquerda.
 - Os controles aparecem só em Android e iOS. No desktop o jogo usa teclado e mouse, como antes.
 - **Editar HUD:** o botão AJUSTES (canto superior esquerdo, logo abaixo do REC) abre um painel com EDITAR HUD, RESTAURAR HUD PADRÃO e FECHAR. No editor, arraste o REC, a câmera (nome, ID e relógio), o placar, o feed de mortes, a bateria, a vida, a munição e cada botão (joystick incluído); os botões − e + mudam o tamanho do que está selecionado. SALVAR grava no aparelho (`user://layout_hud.cfg`); CANCELAR volta ao que estava antes. O X de acerto, a moldura e o menu de compra não são editáveis. Um layout salvo antes desta versão continua nos lugares antigos até tocar em RESTAURAR HUD PADRÃO.
 - Gerar o APK de teste (debug): `godot --headless --path . --export-debug Android build/bodycam.apk`. O preset está em `export_presets.cfg` (arm64, sem permissão de internet, pasta `tests/` fora do pacote).

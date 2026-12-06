@@ -1,7 +1,8 @@
 extends SceneTree
 ## Teste (headless) dos controles de toque: manda toques de verdade pelo Input e vê o que acontece no jogador.
-## Um dedo no joystick anda, arrastar na metade direita gira o olhar, os botões atiram, recarregam, pulam, agacham,
-## correm (com o joystick ao mesmo tempo) e compram pelo menu. Com o toque desligado, nada chega ao jogo.
+## Um dedo no joystick anda, e quanto mais ele é empurrado mais o boneco corre; arrastar na metade direita gira o olhar;
+## os botões atiram, recarregam, pulam, agacham, miram (um toque liga a mira e o próximo desliga) e compram pelo menu.
+## Com o toque desligado, nada chega ao jogo.
 
 var _falhas := 0
 
@@ -72,7 +73,7 @@ func _run() -> void:
 
 	var tela: Vector2 = root.get_visible_rect().size
 	var todos_cabem := true
-	for acao in [&"comprar", &"atirar", &"mirar", &"recarregar", &"correr", &"agachar", &"pular"]:
+	for acao in [&"comprar", &"atirar", &"mirar", &"recarregar", &"agachar", &"pular"]:
 		var c: Vector2 = toque.posicao_do_botao(acao)
 		if c.x < 0.0 or c.y < 0.0 or c.x > tela.x or c.y > tela.y:
 			todos_cabem = false
@@ -179,16 +180,39 @@ func _run() -> void:
 	await _quadros(3)
 	_check("soltar AGACHAR levanta", not jogador.agachado)
 
-	# dois dedos: CORRER no botão e o joystick para a frente ao mesmo tempo
-	var pos_correr: Vector2 = toque.posicao_do_botao(&"correr")
-	_toca(8, pos_correr, true)
-	_toca(9, jc + Vector2(0.0, -95.0), true)
+	# analógico: quanto mais o dedo empurra, mais rápido o boneco anda (de andar até correr); não há botão de correr
+	var raio_j: float = toque.raio_do("joystick")
+	_toca(9, jc + Vector2(0.0, -raio_j * 0.37), true)
 	await _quadros(30)
-	var correndo := Vector2(jogador.velocity.x, jogador.velocity.z).length()
-	_check("correr com o joystick ao mesmo tempo acelera", correndo > 4.5, "%.2f m/s" % correndo)
-	_toca(9, jc + Vector2(0.0, -95.0), false)
-	_toca(8, pos_correr, false)
+	var velocidade_pouco := Vector2(jogador.velocity.x, jogador.velocity.z).length()
+	_toca(9, jc + Vector2(0.0, -raio_j * 0.37), false)
+	await _quadros(20)
+	_toca(9, jc + Vector2(0.0, -raio_j), true)
+	await _quadros(30)
+	var velocidade_tudo := Vector2(jogador.velocity.x, jogador.velocity.z).length()
+	_toca(9, jc + Vector2(0.0, -raio_j), false)
 	await _quadros(4)
+	_check("empurrando o analógico pouco, o boneco já anda", velocidade_pouco > 3.8, "%.2f m/s" % velocidade_pouco)
+	_check("empurrando o analógico até o fim, o boneco corre", velocidade_tudo > 5.5, "%.2f m/s" % velocidade_tudo)
+	_check("quanto mais empurra, mais rápido", velocidade_tudo > velocidade_pouco + 1.0,
+		"%.2f e %.2f m/s" % [velocidade_pouco, velocidade_tudo])
+	_check("o botão CORRER saiu do HUD", not LayoutHud.BOTOES.has("correr") and not LayoutHud.PADRAO.has("correr"))
+
+	# MIRAR é um interruptor: um toque liga a mira, tirar o dedo não desliga, e o próximo toque desliga
+	await _toca_botao(toque, 10, &"mirar")
+	await _quadros(3)
+	_check("tocar MIRAR liga a mira", jogador.mirando)
+	await _quadros(5)
+	_check("tirar o dedo do MIRAR mantém a mira ligada", jogador.mirando)
+	await _toca_botao(toque, 10, &"mirar")
+	await _quadros(3)
+	_check("tocar MIRAR de novo desliga a mira", not jogador.mirando)
+	# renascer não deixa a mira ligada: quem morre e volta não nasce mirando
+	await _toca_botao(toque, 10, &"mirar")
+	await _quadros(3)
+	jogador.reviver(jogador.global_position, jogador.rotation.y)
+	await _quadros(3)
+	_check("renascer tira a mira", not jogador.mirando)
 
 	# com o toque desligado, nada chega ao jogo
 	toque.ativo = false

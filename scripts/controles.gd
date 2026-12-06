@@ -13,8 +13,13 @@ static func registrar() -> void:
 	_tecla(&"andar_tras", KEY_S)
 	_tecla(&"andar_esq", KEY_A)
 	_tecla(&"andar_dir", KEY_D)
+	# o analógico do toque já tem a sua zona morta (LIMIAR_JOYSTICK, em toque.gd); a do Godot (0,2) comeria os
+	# empurrões leves, que são os de andar devagar
+	for nome in [&"andar_frente", &"andar_tras", &"andar_esq", &"andar_dir"]:
+		InputMap.action_set_deadzone(nome, 0.0)
 	_tecla(&"pular", KEY_SPACE)
 	_tecla(&"agachar", KEY_CTRL)
+	# SHIFT segura correr (força 1); no toque, a força do empurrão do analógico vai nessa mesma ação (ver toque.gd)
 	_tecla(&"correr", KEY_SHIFT)
 	_tecla(&"recarregar", KEY_R)
 	_tecla(&"comprar", KEY_B)
