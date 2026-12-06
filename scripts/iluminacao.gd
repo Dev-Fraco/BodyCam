@@ -1,10 +1,10 @@
 class_name Iluminacao
 extends RefCounted
-## Luz, chão molhado e fumaça da garagem (ver Mapa). Cada lâmpada do teto acende um SpotLight3D voltado para o piso, sem
-## sombra, e tem um feixe visível: um cone elíptico do tamanho do tubo (shaders/feixe.gdshader). O piso usa o material de
-## concreto molhado (shaders/chao_molhado.gdshader). A fumaça são partículas macias que clareiam onde cruzam um feixe
-## (shaders/fumaca.gdshader). Texturas, malhas e partículas são geradas aqui, em tempo de execução: o projeto não traz
-## imagens para isso.
+## Luz, piso molhado e fumaça da garagem (ver Mapa). Cada lâmpada do teto acende um SpotLight3D voltado para o piso, sem
+## sombra, e tem um feixe visível: um cone elíptico do tamanho do tubo (shaders/feixe.gdshader). O piso usa as texturas
+## grey_plaster_03 (assets/texturas/piso_garagem/) com o shader de poças (shaders/chao_molhado.gdshader). A fumaça são
+## partículas macias que clareiam onde cruzam um feixe (shaders/fumaca.gdshader). Ruídos, malhas e partículas são gerados
+## aqui, em tempo de execução; o piso é a exceção, com imagens do projeto.
 
 ## O tubo da lâmpada tem 3,07 m no eixo X e 0,15 m de espessura. O feixe começa na face de baixo do tubo e abre por metro de
 ## queda: MEIA_TUBO é a meia extensão no topo (X ao longo do tubo, Z de lado a lado) e ABERTURA, quanto cresce por metro.
@@ -27,9 +27,9 @@ const TAMANHO_TEXTURA := 512
 static var _texturas: Dictionary = {}
 
 
-## Ruído tileável: para o grão e as manchas de umidade do concreto, as poças e o relevo do piso.
-static func ruido(semente: int, frequencia: float, relevo: bool = false) -> NoiseTexture2D:
-	var chave := "ruido_%d_%f_%s" % [semente, frequencia, str(relevo)]
+## Ruído tileável: para as manchas de umidade e as poças do piso, e para o feixe.
+static func ruido(semente: int, frequencia: float) -> NoiseTexture2D:
+	var chave := "ruido_%d_%f" % [semente, frequencia]
 	if _texturas.has(chave):
 		return _texturas[chave]
 	var fonte := FastNoiseLite.new()
@@ -41,22 +41,23 @@ static func ruido(semente: int, frequencia: float, relevo: bool = false) -> Nois
 	textura.height = TAMANHO_TEXTURA
 	textura.seamless = true
 	textura.noise = fonte
-	textura.as_normal_map = relevo
-	textura.bump_strength = 3.0
 	_texturas[chave] = textura
 	return textura
 
 
-## Material do piso: o concreto molhado. A cor e a rugosidade secas vêm do material do GLB, então o piso continua o mesmo.
-static func material_chao(cor: Color, rugosidade: float) -> ShaderMaterial:
+## Material do piso: o reboco cinza das texturas grey_plaster_03 (4K) e o shader de poças. Os ruídos das poças e da umidade
+## são gerados aqui.
+static func material_chao() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/chao_molhado.gdshader")
-	mat.set_shader_parameter("cor_concreto", Vector3(cor.r, cor.g, cor.b))
-	mat.set_shader_parameter("rugosidade_seca", rugosidade)
-	mat.set_shader_parameter("ruido_cor", ruido(3, 0.03))
-	# poças de uns 30 a 50 cm: o ruído tem cerca de 6 manchas por tile de 5 m
-	mat.set_shader_parameter("ruido_pocas", ruido(11, 0.012))
-	mat.set_shader_parameter("relevo", ruido(29, 0.12, true))
+	var base := "res://assets/texturas/piso_garagem/grey_plaster_03_"
+	mat.set_shader_parameter("tex_cor", load(base + "diff_4k.jpg"))
+	mat.set_shader_parameter("tex_normal", load(base + "nor_4k.webp"))
+	mat.set_shader_parameter("tex_rug_ao", load(base + "rough_ao_4k.jpg"))
+	mat.set_shader_parameter("tex_altura", load(base + "disp_4k.png"))
+	# poças de uns 50 cm a 1 m (o ruído tem cerca de 6 manchas por tile de 5 m); a umidade vem em manchas de uns metros
+	mat.set_shader_parameter("ruido_mancha", ruido(11, 0.012))
+	mat.set_shader_parameter("ruido_umidade", ruido(3, 0.03))
 	return mat
 
 

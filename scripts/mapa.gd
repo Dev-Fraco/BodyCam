@@ -68,13 +68,14 @@ func construir() -> void:
 	regiao.bake_navigation_mesh(false)
 
 
-## O piso (o material wet_road do arquivo) vira concreto molhado. A cor e a rugosidade secas são as do material do GLB.
+## O piso (o material wet_road do arquivo) vira o reboco com poças, com as texturas grey_plaster_03 de 4K. O material do GLB
+## só marca a superfície.
 func _pintar_piso(mi: MeshInstance3D) -> void:
 	var malha := mi.mesh
 	for s in malha.get_surface_count():
 		var original := malha.surface_get_material(s) as StandardMaterial3D
 		if original and original.resource_name.to_lower().begins_with("wet_road"):
-			mi.set_surface_override_material(s, Iluminacao.material_chao(original.albedo_color, original.roughness))
+			mi.set_surface_override_material(s, Iluminacao.material_chao())
 
 
 ## Colisão com a forma exata da malha (triângulos), no lugar dela. Quem está sob a região entra na malha de navegação;

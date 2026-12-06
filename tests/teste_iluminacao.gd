@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Teste (headless) da iluminação da garagem: os 20 focos (sem sombra, apontados para o piso, saindo da face de baixo dos
-## tubos), os 20 feixes visíveis (cada um no lugar do seu foco e chegando ao piso), o piso de concreto molhado (o shader, com
-## a cor e a rugosidade secas do GLB) e a fumaça (partículas macias e de tamanhos variados, com as lâmpadas para clarear onde
+## tubos), os 20 feixes visíveis (cada um no lugar do seu foco e chegando ao piso), o piso (o shader de poças, com as texturas
+## grey_plaster_03 de 4K) e a fumaça (partículas macias e de tamanhos variados, com as lâmpadas para clarear onde
 ## cruzam um feixe).
 
 var _falhas := 0
@@ -104,8 +104,8 @@ func _testa_feixes(p) -> void:
 		_check("o feixe é suave: intensidade de até 0,1", intensidade > 0.0 and intensidade <= 0.1, str(intensidade))
 
 
-## O piso (colisao_Plane.016, com o material wet_road do GLB) é concreto molhado: o shader, com a cor seca do arquivo e as
-## texturas de ruído. O piso não tem rotação, porque a tangente do relevo (ver o shader) assume isso.
+## O piso (colisao_Plane.016, com o material wet_road do GLB) usa o shader de poças e as texturas grey_plaster_03 de 4K. O
+## piso não tem rotação, porque o shader põe a tangente no eixo X e a binormal em -Z.
 func _testa_piso(p) -> void:
 	# o piso é a malha colisao_ de 47 × 57 m (o Godot troca o ponto do nome por _, então procura pelo tamanho)
 	var piso: MeshInstance3D = null
@@ -118,15 +118,17 @@ func _testa_piso(p) -> void:
 	if piso == null:
 		return
 	var mat := piso.get_surface_override_material(0) as ShaderMaterial
-	_check("o piso usa o shader de concreto molhado", mat != null and mat.shader != null
+	_check("o piso usa o shader de poças", mat != null and mat.shader != null
 		and mat.shader.resource_path.ends_with("chao_molhado.gdshader"))
 	if mat == null:
 		return
-	var cor: Vector3 = mat.get_shader_parameter("cor_concreto")
-	_check("a cor seca é a do GLB (cinza claro, 0,22)", absf(cor.x - 0.22) < 0.001 and absf(cor.z - 0.215) < 0.001, str(cor))
-	_check("as texturas de poças e de relevo estão prontas", mat.get_shader_parameter("ruido_pocas") != null
-		and mat.get_shader_parameter("relevo") != null)
-	_check("o piso não tem rotação (a tangente do relevo assume isso)", piso.global_transform.basis.is_equal_approx(Basis.IDENTITY))
+	for nome in ["tex_cor", "tex_normal", "tex_rug_ao", "tex_altura"]:
+		var tex := mat.get_shader_parameter(nome) as Texture2D
+		_check("a textura %s tem 4096 px" % nome, tex != null and tex.get_width() == 4096 and tex.get_height() == 4096,
+			"" if tex == null else "%d × %d" % [tex.get_width(), tex.get_height()])
+	_check("as manchas de umidade e as poças têm ruído", mat.get_shader_parameter("ruido_umidade") != null
+		and mat.get_shader_parameter("ruido_mancha") != null)
+	_check("o piso não tem rotação (o shader assume isso)", piso.global_transform.basis.is_equal_approx(Basis.IDENTITY))
 
 
 ## A fumaça: partículas macias de tamanhos e velocidades variados, que derivam devagar na horizontal, e o shader com as 20
