@@ -257,10 +257,9 @@ func _testa_eventos() -> void:
 	_acustica.definir_qualidade("alta")
 	await _esvaziar()
 
-	_check("perfil pelo ponto: sem área no mapa, todo ponto é aberto (o centro também)",
-		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "aberto"
-		and _acustica.perfil_em(Vector3(-25.0, 1.6, -10.0)) == "aberto"
-		and _acustica.perfil_em(Vector3(20.0, 1.6, -10.0)) == "aberto")
+	_check("perfil pelo ponto: no centro da garagem é galpão; fora dela, ao ar livre, é aberto",
+		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "galpao"
+		and _acustica.perfil_em(Vector3(0.0, 1.6, -60.0)) == "aberto")
 
 	# oclusão: a contagem de paredes é feita antes e depois de colocar a parede provisória
 	var sem := _acustica.contar_paredes(Vector3(0, 1.65, -12))
@@ -318,9 +317,13 @@ func _testa_saturacao() -> void:
 
 ## Parte 4: o que o Master realmente mistura (medição).
 func _testa_medicoes() -> void:
+	# a cauda de eco fica desligada nesta parte, para medir só o tiro direto (como num campo aberto): a garagem é o lugar
+	# dos tiros, e a cauda dela entraria nas medições. O eco tem teste próprio (teste_eco.gd)
+	var eco_antes := float(_acustica.ajustes["reverb_escala"])
+	_acustica.ajustar("reverb_escala", 0.0)
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)
 	var a7 := await _gravar(_tiro(Vector3(0, 1.65, -7), Vector3(0, 0, -1), &"scar"))
-	# 15 m (e não 20 m): o campo tem barreira invisível a 17,5 m do centro, e um tiro de 20 m a atravessaria
+	# tiros a 7 m e a 15 m, as distâncias usadas nesta medição
 	var a15 := await _gravar(_tiro(Vector3(0, 1.65, -15), Vector3(0, 0, -1), &"scar"))
 	_check("instrumento: cada tiro medido é captado por pelo menos 0,6 s depois de começar",
 		_duracao_apos_inicio(a7) >= 0.6 and _duracao_apos_inicio(a15) >= 0.6,
@@ -388,6 +391,7 @@ func _testa_medicoes() -> void:
 	print("DESEMPENHO _process com %d vozes ativas: %.1f us por quadro (computador de desenvolvimento, não Android)" % [
 		vozes, custo])
 	await _esvaziar()
+	_acustica.ajustar("reverb_escala", eco_antes)
 
 
 func _initialize() -> void:
@@ -403,12 +407,6 @@ func _run() -> void:
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	root.add_child(p)
-	# a chuva (ambiente, tocando no Master) entraria em toda gravação e mediria a chuva, não o tiro: fica calada aqui
-	# (teste_realismo confere que ela toca no jogo). Os limites deste teste não mudam.
-	var chuva := p.get_node_or_null("Chuva") as AudioStreamPlayer
-	if chuva != null:
-		chuva.stop()
-	_check("a chuva fica calada nas medições (a gravação do Master só tem o tiro)", chuva != null and not chuva.playing)
 	await _quadro(8)
 	p.partida.ativa = false
 	for b in p.bots:
@@ -420,7 +418,7 @@ func _run() -> void:
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)  # altura dos olhos, como no jogo
 	_camera.make_current()
 	_acustica.definir_ouvinte(_camera)
-	# o eco (a cauda de cada lugar) tem teste próprio (teste_eco.gd): aqui o tiro é medido num campo aberto
+	# o eco (a cauda de cada lugar) tem teste próprio (teste_eco.gd): a parte 4 (medições) desliga a cauda
 	await _quadro(3)
 	print("taxa de amostragem da mistura: %.0f Hz" % _sr)
 

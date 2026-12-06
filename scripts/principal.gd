@@ -36,8 +36,6 @@ func _ready() -> void:
 	acustica = Acustica.new()
 	add_child(acustica)
 	acustica.definir_ouvinte(jogador.camera)
-	# os arbustos do campo: a floresta (e o eco que se espalha nela) sai da posição real de cada um
-	acustica.definir_vegetacao(mapa.arbustos.posicoes())
 	jogador.disparou.connect(acustica.tocar_disparo)
 	if com_bots:
 		for i in 4:
@@ -153,42 +151,20 @@ func _ao_terminar(vencedor: int) -> void:
 
 
 func _montar_ambiente() -> void:
-	var sol := DirectionalLight3D.new()
-	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro
-	sol.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	sol.light_energy = 1.3
-	sol.light_color = Color(1.0, 0.95, 0.88)
-	sol.shadow_enabled = true
-	add_child(sol)
-	# céu HDRI real (CC0, Poly Haven): dá a luz de fundo e os reflexos do ambiente
-	var ceu := PanoramaSkyMaterial.new()
-	ceu.panorama = load("res://assets/ceu/kloofendal_48d_partly_cloudy_puresky_1k.hdr")
-	var sky := Sky.new()
-	sky.sky_material = ceu
+	# a garagem é fechada: não há sol nem céu. A luz vem das faixas do teto (ver Mapa) e de uma luz fraca do ambiente,
+	# para o fundo da garagem não ficar preto
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	# luz do céu mais fraca e tonemap ACES: contraste alto, sombras fundas no quintal
-	env.ambient_light_energy = 0.22
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.02, 0.02, 0.025)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.62, 0.66)
+	env.ambient_light_energy = 0.3
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.7
+	env.tonemap_exposure = 0.9
 	# contraste alto e cores um pouco dessaturadas, como numa câmera de segurança
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.2
 	env.adjustment_saturation = 0.9
-	env.fog_enabled = true
-	env.fog_density = 0.0015
-	env.fog_light_color = Color(0.7, 0.72, 0.75)
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
 	add_child(ambiente)
-	# chuva com trovão: áudio CC0 (OpenGameArt, WuxiaScrubFriday), em loop; o trovão aparece a cada volta do arquivo
-	var chuva := AudioStreamPlayer.new()
-	chuva.name = "Chuva"
-	var som := load("res://assets/sons/chuva/chuva_trovao.ogg") as AudioStreamOggVorbis
-	som.loop = true
-	chuva.stream = som
-	chuva.volume_db = -8.0
-	chuva.autoplay = true
-	add_child(chuva)

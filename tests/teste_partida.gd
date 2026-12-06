@@ -32,12 +32,12 @@ func _run() -> void:
 	_check("começa na compra, rodada 1, placar zero", p.partida.fase == p.partida.Fase.COMPRA
 		and p.partida.rodada == 1 and p.partida.placar == [0, 0])
 
-	# navegação: há caminho do lado azul até o laranja, pela passagem do meio (espera o mapa de navegação sincronizar)
+	# navegação: há caminho do nascimento azul ao laranja, pela garagem (espera o mapa de navegação sincronizar)
 	await _quadros(10)
 	var mapa_nav: RID = p.mapa.regiao.get_navigation_map()
 	var caminho: PackedVector3Array = NavigationServer3D.map_get_path(mapa_nav,
-		Vector3(-40.0, 0.0, -2.0), Vector3(40.0, 0.0, -2.0), true)
-	_check("há caminho entre os dois lados do mapa", caminho.size() >= 2, str(caminho.size()))
+		p.mapa.nascimento_azul[0], p.mapa.nascimento_laranja[0], true)
+	_check("há caminho entre os dois nascimentos, pela garagem", caminho.size() >= 2, str(caminho.size()))
 
 	# compra: as armas são grátis por enquanto (preço 0), então o SCAR-H compra mesmo sem dinheiro; o colete ainda custa
 	var jogador = p.jogador
@@ -94,8 +94,11 @@ func _run() -> void:
 	for b in p.bots:
 		if b.time == 0:
 			b.tomar_dano(999.0, false, null, "Pistola")
-	solitario.global_position = Vector3(30.0, 0.0, -20.0)
-	jogador.global_position = Vector3(20.0, 0.0, -20.0)
+	# dentro da garagem, no corredor do nascimento laranja (z = -21), a 10 m do jogador: a linha entre os dois fica livre
+	var laranja: Vector3 = p.mapa.nascimento_laranja[0]
+	solitario.global_position = laranja
+	jogador.global_position = Vector3(laranja.x - 10.0, laranja.y, laranja.z)
+	solitario.rotation.y = PI * 0.5  # de frente para o jogador, que está a oeste
 	jogador.rotation.y = -PI * 0.5  # de frente para o bot, que está a leste
 	var vida_antes: float = jogador.vida
 	await _quadros(240)

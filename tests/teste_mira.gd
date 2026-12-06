@@ -186,17 +186,20 @@ func _testa_cena() -> void:
 		b.liberar(false)
 
 	var amb: WorldEnvironment = _acha(p, WorldEnvironment)
-	var sol: DirectionalLight3D = _acha(p, DirectionalLight3D)
 	var env := amb.environment
 	_check("o tonemap é ACES (contraste alto, luz que estoura na janela)",
 		env.tonemap_mode == Environment.TONE_MAPPER_ACES, str(env.tonemap_mode))
-	_check("a luz do céu é fraca, então o interior fica escuro",
+	_check("a luz do ambiente é fraca, então o fundo da garagem fica escuro",
 		env.ambient_light_energy <= 0.5, str(env.ambient_light_energy))
-	_check("o contraste sobe e a exposição baixa, para o céu não estourar",
+	_check("o contraste sobe e a exposição baixa, para as luzes não estourarem",
 		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 0.9,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	_check("o sol projeta sombras e é mais fraco (mapa mais escuro)", sol.light_energy >= 1.0 and sol.shadow_enabled,
-		"energia %.2f" % sol.light_energy)
+	# a garagem é fechada: nada de sol, e a luz vem das 20 faixas do teto (luzes de cena, sem sombra)
+	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
+	# só as luzes do mapa (as faixas do teto): o clarão do cano do jogador também é uma OmniLight3D
+	var luzes: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
+	_check("a garagem não tem sol e tem as 20 luzes das faixas do teto", sois == 0 and luzes == 20,
+		"sol %d, luzes %d" % [sois, luzes])
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))

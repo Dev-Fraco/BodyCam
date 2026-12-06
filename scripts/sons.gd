@@ -6,12 +6,10 @@ extends RefCounted
 
 const TAXA := 44100
 const PASTA := "res://assets/sons/"
-## Passos por piso. Concreto tem seis (três de cada pé); grama, um de cada pé; cascalho, um só (o tom varia).
+## Passos por piso. A garagem é de concreto: seis gravações, três de cada pé. Um piso sem som próprio usa o concreto.
 const PASSOS := {
 	"concreto": ["passos/concreto_l1.ogg", "passos/concreto_r1.ogg", "passos/concreto_l2.ogg",
 		"passos/concreto_r2.ogg", "passos/concreto_l3.ogg", "passos/concreto_r3.ogg"],
-	"grama": ["passos/grama_l1.ogg", "passos/grama_r1.ogg"],
-	"cascalho": ["passos/cascalho.ogg"],
 }
 ## Quantos sons diferentes um passo pode ter. O jogador sorteia entre 0 e este valor menos um; um piso com menos
 ## arquivos repete os seus.
@@ -151,8 +149,6 @@ static func preparar() -> void:
 	ferrolho()
 	for v in PASSO_VARIANTES:
 		passo("concreto", v)
-		passo("grama", v)
-		passo("cascalho", v)
 
 
 static func _carregar(arquivo: String) -> AudioStream:

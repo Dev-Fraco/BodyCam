@@ -2,7 +2,7 @@
 
 Tiro em primeira pessoa, com a visão de uma câmera corporal (bodycam): REC, nome e ID da câmera, data e hora com o fuso, bateria, moldura escura de GoPro, granulado, vinheta e lente olho de peixe na tela. Feito em Godot 4.6, para Android e desktop.
 
-**Estado:** protótipo jogável sozinho, no modo livre: o jogador anda pelo mapa, compra (SCAR-H e colete) e tira a rodada até morrer. Os bots estão desligados (`com_bots` em `scripts/principal.gd`); as partidas por time continuam no código e os testes as usam. Três armas (pistola, SCAR-H e soco) e colete. Ainda não tem multiplayer.
+**Estado:** protótipo jogável sozinho, no modo livre: o jogador anda pelo mapa, compra (SCAR-H e colete) e tira a rodada até morrer. Os bots estão desligados (`com_bots` em `scripts/principal.gd`); as partidas por time continuam no código e os testes as usam. Três armas (pistola, SCAR-H e soco) e colete. Ainda não tem multiplayer. O mapa é uma garagem subterrânea (ver *O cenário*).
 
 ## Como abrir e jogar
 
@@ -19,14 +19,14 @@ Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de ani
 
 ### Movimento e câmera
 
-- **Passos:** a cada passo, um som do piso sob o pé (concreto, grama ou cascalho), em volume baixo (andando, entre −20 e −14 dB; ao pousar, −12 dB). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
+- **Passos:** a cada passo, um som de concreto (o único piso do mapa, a garagem), em volume baixo (andando, entre −20 e −14 dB; ao pousar, −12 dB). Agachado ou mirando, os passos são curtos e táticos. Andando, passos normais. Correndo, passadas longas com balanço forte e leve rolagem da câmera e campo de visão um pouco mais aberto.
 - **Pouso:** cair de uma altura afunda a câmera e toca um baque.
 - **Soco** (corpo a corpo, sem munição): a mão que todo combatente tem, no cinturão (ver *No celular*). Um soco por aperto do botão ATIRAR, com dano 35, cadência de 0,45 s e alcance de 1,3 m (centro a centro), e não atravessa parede. Os braços são os do SCAR-H e da pistola (`FPS_Hands`), amarrados ao esqueleto do pacote *PSX First Person Arms* (`assets/modelos/bracos/bracos_soco.glb`, ver *Assets e créditos*): o punho fechado parado, o andar sem arma (no ritmo dos passos) e um soco por aperto, alternando o braço esquerdo e o direito. O soco ainda não tem som.
 - **Corpo do soldado** (modelo da Sketchfab, CC-BY 4.0): o corpo do jogador é o soldado do modelo *Soldier Full Tactical Gear*. As mangas e as luvas dele substituem os braços de cada arma (cada arma segue com o próprio esqueleto e as próprias animações), e a parte de baixo do corpo, da cintura para baixo, aparece ao olhar para baixo. Para voltar ao que havia antes, `USAR_SOLDADO = false` em `scripts/jogador.gd`.
 - **Recarga:** a pistola e o SCAR-H têm o som do próprio carregador; o SCAR-H fecha o ferrolho depois de carregar. A recarga é a animação do próprio modelo: o clipe percorre a recarga no tempo de cada arma (`Arma.progresso_recarga`; os pontos `recarga` em `MODELOS_ARMA` marcam em que parte do clipe fica cada etapa). Ao terminar, a pose volta à de segurar em 0,2 s (`RETORNO_RECARGA`), sem salto.
 - **Desfoque de movimento:** a imagem borra conforme a câmera se mexe: virar, andar, correr, saltar, cair e o balanço do corpo. A cada quadro, `scripts/desfoque_movimento.gd` mede o giro e o deslocamento da câmera do jogador e converte isso no quanto a imagem anda durante uma exposição de 1/30 s (câmera de pouca luz). O filtro (`shaders/bodycam.gdshader`) esfrega a imagem nessa direção, com oito amostras por pixel. Parado, a imagem fica nítida. Nas laterais o desfoque é maior (até o dobro na borda, uniforme `desfoque_laterais`), como numa lente grande-angular: no terço central da tela ele fica como antes.
 - **Lente:** a tela é curvada como uma GoPro (olho de peixe). O valor está no shader `shaders/bodycam.gdshader` (`fisheye`, padrão 0,35). A conta é dividida pelo que a lente faz no canto, então a imagem cobre a tela toda, sem faixa preta nas laterais (antes, 25% da tela caía fora da cena). O preço: o centro fica cerca de 1,3 vez mais aproximado do que antes.
-- **Imagem:** bordas escurecidas de leve pela vinheta (`vinheta` no shader, padrão 0,75; para tirar, `vinheta = 0`), franjas de cor nas bordas (aberração cromática) e contraste alto. O mapa é escuro (sol 1,3, luz do ambiente 0,22 e exposição 0,7, com tonemap ACES; `_montar_ambiente()` em `scripts/principal.gd`).
+- **Imagem:** bordas escurecidas de leve pela vinheta (`vinheta` no shader, padrão 0,75; para tirar, `vinheta = 0`), franjas de cor nas bordas (aberração cromática) e contraste alto. A garagem é escura: sem sol nem céu, com luz do ambiente 0,3, exposição 0,9 e contraste 1,2, com tonemap ACES (`_montar_ambiente()` em `scripts/principal.gd`). A luz vem das faixas do teto.
 
 ### Mira
 
@@ -42,7 +42,7 @@ Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de ani
 - **Rastro:** a bala aparece como uma faixa curta e brilhante, do tamanho de um trecho de voo (velocidade × 0,0025 s, entre 0,35 e 2 m). Quando ela bate na parede, solta uma rajada de poeira; contra um combatente, o dano e a marca de acerto da câmera corporal.
 - **Velocidade real:** a bala cruza o mapa em uns 0,1 s (a 9 mm em cerca de 0,13 s até 40 m). Na tela ela aparece como um traço rápido. `ESCALA_TEMPO` em `scripts/projeteis.gd` deixa a bala mais lenta para ver, sem mudar a trajetória (o padrão é 1.0).
 - **Bots:** desligados no jogo (`com_bots = false` em `scripts/principal.gd`). Quando ligados, atiram com as mesmas balas, então também chegam com queda e levam tempo para acertar.
-- **Janelas:** nenhum mapa atual tem janela, mas o sistema fica no código. Cada janela tem vidro (`scripts/vidro.gd`), e a colisão dele são só as faces de vidro. A bala que bate no vidro o quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade.
+- **Janelas:** a garagem não tem janela, mas o sistema fica no código. Cada janela tem vidro (`scripts/vidro.gd`), e a colisão dele são só as faces de vidro. A bala que bate no vidro o quebra: os cacos saem em partículas, o vidro some e a bala segue, perdendo 15% da velocidade.
 ### No celular
 
 - Joystick no canto inferior esquerdo anda: quanto mais ele é empurrado, mais rápido, de andar até correr. Arrastar na metade direita da tela gira o olhar.
@@ -55,14 +55,15 @@ Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de ani
 
 ## O cenário
 
-Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com terreno ondulado e uma barreira invisível em volta (não há parede à vista). O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, no centro plano (`ZONA_CENTRO_PLANO`, 22 × 16 m), nos nascimentos e na borda.
+A garagem é o mapa inteiro: uma garagem subterrânea (arquivo *Underground Garage Scene*, enviado pelo usuário) com uma sala de 46,9 × 53,7 m e o teto a cerca de 6,6 m. Não há nada fora das paredes. O OBJ é convertido por `tools/montar_garagem.py` (Blender em modo de fundo) para `assets/modelos/garagem/garagem.glb`, que sai em metros, com Y para cima, e é carregado por `scripts/mapa.gd`.
 
-- **Centro plano:** 22 × 16 m, sem construção e sem paredes, com o terreno plano e a grama por cima (`ZONA_CENTRO_PLANO`, em `scripts/mapa.gd`).
-- **Chuva e luz:** um laço de chuva com trovões (`assets/sons/chuva/chuva_trovao.ogg`, cerca de 44 s, CC0) toca o tempo todo como ambiente, sem posição, no nó `Chuva` de `scripts/principal.gd`. O teste de acústica a cala para medir só o tiro. O mapa está mais escuro: sol 1,3 (antes 2,2), luz do ambiente 0,22 (antes 0,4) e exposição 0,7 (antes 0,85). Não há shader visual de chuva (ver *Ainda falta*).
-- **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
-- **Vegetação:** arbustos de Poly Haven (CC0) espalhados pelo campo, fora do centro plano (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
-- **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
-- **Nascimentos:** azul a oeste, laranja a leste. O teste confere que a malha de navegação atravessa o campo de um lado ao outro, pelo centro, em linha reta.
+- **Peças e marcas:** o prefixo do nome de cada peça diz ao jogo o que ela faz. `colisao_` (17 peças: piso, paredes, colunas, pilha de pneus, escada e caixas) ganha colisão e entra na malha de navegação dos bots. `teto_` (2 lajes) tem colisão à parte, fora da malha: é o que o eco mede. `luz_` (20 faixas) vira uma luz de cena. As outras 91 são só visuais. Ao todo, 130 malhas e 724 mil triângulos.
+- **Luz:** 20 luzes de cena (alcance de 12 m, energia 1,2), logo abaixo das faixas (que ficam a 4,4 m), sem sombra: 20 mapas de sombra pesariam no celular. Não há sol.
+- **Nascimentos:** azul na ala oeste (x = −18 m) e laranja na leste (x = +18 m), cinco de cada, de z = −21 a −13 m, sob a faixa de luz. Os dois times ficam a 36 m, e o caminho entre eles é a reta (o teste confere que não dá volta).
+- **Patrulha dos bots:** 12 pontos (`pontos_patrulha`): o centro, as duas alas, o norte e o sul. A luz do teto chega até z = −8 m; o sul fica no escuro.
+- **Navegação:** a malha sai das colisões, com agente de 0,2 m de raio, 1,8 m de altura e degrau de 0,2 m; célula de 0,2 m na horizontal e 0,1 m na vertical.
+- **Passos:** só o som de concreto. A garagem é o único piso; o campo (grama e cascalho) saiu.
+- **Eco:** o lugar é galpão, medido no centro e nos nascimentos (ver *Eco*).
 
 ## Som dos disparos
 
@@ -80,7 +81,7 @@ Feito em `scripts/acustica.gd` (classe `Acustica`, criada pela cena principal). 
 - **Ajustes:** `AJUSTES_PADRAO` em `scripts/acustica.gd` (ganho, distância de referência, piso audível, graves, saturação, reverberação, oclusão, panorâmica, direção). Por arma, `CAMADAS_TIRO` em `scripts/sons.gd` (potência, alcance e ganho de cada camada).
 - **Debug:** F3 mostra as vozes, a distância, o volume, os cortes, o perfil, as paredes e a saturação do último tiro.
 
-**Medido** por `tests/teste_acustica.gd`, que grava a mistura do próprio Godot, com a chuva calada. Na última rodada: de 9 m para 15 m o tiro caiu 5,3 dB (previsto 4,4 dB, tolerância de 2 dB); quem está na frente da arma ouviu 12,3 dB a mais que quem está atrás; uma parede no meio abafou o tiro em 7,7 dB e tirou os agudos (brilho de 0,038 para 0,019); a panorâmica chegou a 6,3 dB entre os ouvidos; o brilho a 100 m ficou em 5% do de 7 m; o tiro à queima-roupa teve pico de 0,58, sem clipe. Essas medições variam cerca de 1 dB de uma rodada para outra. Custo de atualizar as vozes: 104 a 145 µs por quadro com 24 vozes (duas medições no computador de desenvolvimento). No celular nada disso foi medido.
+**Medido** por `tests/teste_acustica.gd`, que grava a mistura do próprio Godot. Na parte de medição, a cauda do eco fica desligada (`reverb_escala` 0), para medir só o tiro direto; o eco tem teste próprio. Na última rodada: de 9 m para 15 m o tiro caiu 5,7 dB (previsto 4,4 dB, tolerância de 2 dB); quem está na frente da arma ouviu 14,5 dB a mais que quem está atrás; uma parede no meio abafou o tiro em 7,6 dB e tirou os agudos (brilho de 0,036 para 0,021); a panorâmica chegou a 6,4 dB entre os ouvidos; o brilho a 100 m ficou em 3% do de 7 m; o tiro à queima-roupa teve pico de 0,57, sem clipe. Essas medições variam cerca de 1 dB de uma rodada para outra. Custo de atualizar as vozes: 104 a 145 µs por quadro com 24 vozes (duas medições no computador de desenvolvimento). No celular nada disso foi medido.
 
 ### Eco
 
@@ -89,7 +90,7 @@ O eco é a cauda de reverberação do lugar: um perfil de `AudioEffectReverb` po
 - **Lugar pela geometria:** `Eco.analisar_ambiente` lança oito raios horizontais de 40 m e um para cima (25 m). Corredor: duas paredes laterais a até 4,5 m e um trecho livre de 12 m ou mais no mesmo eixo. Casa: teto, e média das paredes até 7 m. Galpão: teto, e média acima de 7 m. Floresta: 12 arbustos ou mais a menos de 8 m. Sem nada disso, aberto.
 - **Ajuste:** `reverb_escala` em `AJUSTES_PADRAO` multiplica a parte molhada de todos os perfis (0 tira a cauda; 1 é o padrão). `ajustar("reverb_escala", valor)` vale na hora.
 
-**Medido** por `tests/teste_eco.gd`, no mix do Master, com o mesmo tiro (mesma distância e direção) em cada lugar. Sem reverb, o que sobra do tiro em casa, no galpão, no corredor e na floresta, comparado ao campo aberto, fica entre −50 e −58 dB: nenhuma cópia. A cauda do galpão (de 100 a 300 ms depois do tiro) fica 8,6 dB acima da casa e 23 dB acima do campo; de 600 a 1000 ms, fica 13 dB acima da casa. Com `reverb_escala` 0,5, a cauda do galpão cai 5,8 dB. O teste mede o sinal, não o peso do eco comparado a um ouvido: isso ainda precisa de ouvido.
+**Medido** por `tests/teste_eco.gd`, no mix do Master, com o mesmo tiro (mesma distância e direção) em cada lugar. Sem reverb, o que sobra do tiro em casa, no galpão, no corredor e na floresta, comparado ao campo aberto, fica entre −52 e −68 dB: nenhuma cópia. A cauda do galpão (de 100 a 300 ms depois do tiro) fica 8,7 dB acima da casa e 24 dB acima do campo; de 600 a 1000 ms, fica 13 dB acima da casa. Com `reverb_escala` 0,5, a cauda do galpão cai 6,0 dB. O teste mede o sinal, não o peso do eco comparado a um ouvido: isso ainda precisa de ouvido.
 
 ## Testes
 
@@ -97,7 +98,7 @@ O eco é a cauda de reverberação do lugar: um perfil de `AudioEffectReverb` po
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda dezoito testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, o modo livre (sem bots), os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), o eco dos tiros (lugares, cópias do tiro e a cauda de cada lugar, medidas no mix), os projéteis (queda, mira, clarão, rastro e a janela de vidro, que quebra e deixa a bala passar) os braços do soco e o soldado do jogador (peças, juntas e o interruptor `USAR_SOLDADO`), e o centro plano (sem parede, o terreno plano no centro, a barreira invisível na borda e a malha de navegação atravessando o campo). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda dezoito testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, o modo livre (sem bots), os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), o eco dos tiros (lugares, cópias do tiro e a cauda de cada lugar, medidas no mix), os projéteis (queda, mira, clarão, rastro e a janela de vidro, que quebra e deixa a bala passar) os braços do soco e o soldado do jogador (peças, juntas e o interruptor `USAR_SOLDADO`), e a garagem (o modelo e as marcas, a colisão de cada peça, as luzes sem sombra, os nascimentos sob o teto, a malha de navegação e a ausência do campo antigo). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -123,27 +124,9 @@ Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público
 
 - *Soldier Full Tactical Gear*, de DanlyVostok ([perfil](https://sketchfab.com/1799danly)), no [Sketchfab](https://sketchfab.com/3d-models/soldier-full-tactical-gear-850593a8c7114c188395ba1849a66eb9), licença [CC-BY 4.0](http://creativecommons.org/licenses/by/4.0/). Usado em `assets/modelos/soldado/`, com as mudanças listadas em `assets/modelos/soldado/LICENCA.md`: o modelo foi cortado nos braços e na parte de baixo do corpo.
 
-**Vegetação (CC0, Poly Haven)**
+**Garagem (licença não verificada)**
 
-| Asset | Usado para |
-|---|---|
-| `shrub_02_cc0`, `shrub_03_cc0`, `wild_rooibos_bush_cc0` | arbustos no campo (`scripts/vegetacao.gd`), ver `assets/modelos/vegetacao/LICENCA.md` |
-
-**Quintal (CC0, Poly Haven)**
-
-| Asset | Usado para |
-|---|---|
-| `concrete_road_barrier` | barreira de concreto |
-| `old_military_crate` | caixa militar |
-
-**Texturas e céu (Poly Haven)**
-
-| Asset | Usado para |
-|---|---|
-| `aerial_grass_rock` | piso de grama e terreno (PBR: cor, normal, rugosidade) |
-| `bicolour_gravel` | piso de cascalho (PBR) |
-| `concrete_wall_001`, `brown_planks_03` | materiais PBR do mapa (`MATERIAIS` em `scripts/mapa.gd`) |
-| `kloofendal_48d_partly_cloudy_puresky` | céu (HDRI) |
+- *Underground Garage Scene*, enviado pelo usuário (`f8a11be8-Underground_Garage_Scene.zip`). O OBJ veio sem o arquivo de materiais (MTL) e sem texturas, e o zip não traz autor nem licença. A malha virou `assets/modelos/garagem/garagem.glb` (com `tools/montar_garagem.py`), e as cores são as que o próprio script define. Antes de distribuir o jogo, conferir a origem e a licença.
 
 **Sons (gravações em OGG, em `assets/sons/`)**
 
@@ -152,9 +135,8 @@ Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público
 | tiro da pistola: arquivo enviado pelo usuário (`dragon-studio-gunshot-504030.mp3`), cortado no estalo, mono, 44,1 kHz, RMS −30 dBFS | **licença não verificada** (não é CC0 comprovado) | tiro da pistola, nas duas versões (perto e distante) e nas camadas |
 | tiro de AK-47 (usado pelo SCAR-H): arquivo enviado pelo usuário (`db07675a-mg_single_near_01.wav`), cortado no disparo, mono, 44,1 kHz, RMS −27 dBFS, com o grave (abaixo de 260 Hz, 350 ms) da gravação antiga do AK somado | **licença não verificada** (arquivo do usuário); o grave é da gravação antiga, The Free Firearm Sound Library, OpenGameArt | tiro do SCAR-H (a gravação do AK-47), nas duas versões (perto e distante) e nas camadas |
 | cápsula de cartucho quicando no chão: arquivo enviado pelo usuário (`4204f139-freesound_community-bouncing-shell-casings-various-sizes-32291.mp3`), quatro trechos de 1 s (`tiros/capsulas/`), mono, 44,1 kHz, RMS −30 dBFS | **licença não verificada** (arquivo do usuário, de Freesound; a licença depende do autor) | queda da cápsula da pistola, 0,33 s depois do tiro |
-| chuva com trovão em laço (`chuva_trovao.ogg`, cerca de 44 s): *rain long thunder*, WuxiaScrubFriday, CC0, [OpenGameArt](https://opengameart.org/content/rain-long-thunder) | a chuva do ambiente (nó `Chuva`, em `scripts/principal.gd`) |
 | carregador de pistola, carregador de fuzil, ferrolho (cock de espingarda) | pacotes de recarga, OpenGameArt | recargas e ferrolho do SCAR-H |
-| passos em concreto, grama e cascalho | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
+| passos em concreto | pacotes de passos, OpenGameArt (Fantozzi, DifferentSteps) | passos |
 | estalo, corpo e cauda dos disparos (derivados dos dois tiros de cada arma, por filtros, com `tools/gerar_camadas_tiros.py`) | os tiros acima | camadas dos disparos (`assets/sons/tiros/camadas/`) |
 
 **Eco (pesquisa, sem arquivo de terceiros)**
@@ -168,15 +150,11 @@ O eco não usa som de terceiros: é a reverberação de cada lugar (ver *Som dos
 - sets comerciais (Sound Ideas, asoundeffect, BOOM), vendidos com licença própria;
 - OpenAIR, com a licença de cada IR no download, não verificada.
 
-Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
-
 ## Ainda falta
 
 - **Desfoque só da câmera:** os bots e outros objetos que se mexem sozinhos não borram. O desfoque vem do movimento da câmera; para borrar cada objeto seria preciso um buffer de vetores de movimento.
 - **Som de vidro quebrando:** não há. A janela quebra só com o som do disparo.
 - **Brechas da janela:** a janela da versão anterior deixava a bala passar pelas barras entre os painéis, porque foi assim que entendi o pedido. Esse código saiu do projeto e continua no histórico do git. Se a próxima casa tiver janela, falta decidir se as barras são brechas ou sólidas.
-- **Terreno sem solo próprio:** o relevo usa a textura de grama em toda a parte; o passo de terra não tem som próprio e usa o de concreto fora das zonas de grama e cascalho.
-
 - **Modelo do SCAR-H e braços em primeira pessoa:** são o `FP_ScarH.fbx` enviado pelo usuário e os `FPS_Hands` dele, com as texturas. A licença deles não foi verificada e precisa ser conferida antes de distribuir o jogo; os braços da pistola são esses mesmos. O resto da pistola (esqueleto, animações e arma) é do pacote CC-BY 4.0, que exige crédito (ver *Assets e créditos*).
 - **Braços do soco:** o esqueleto e os clipes vêm do pacote *PSX First Person Arms* enviado pelo usuário, com autor e licença não verificados; a malha dos braços é a `FPS_Hands` do SCAR-H, como nas outras armas. Conferir antes de distribuir o jogo.
 - **Som da pistola:** o tiro é o arquivo que o usuário enviou (`dragon-studio-gunshot-504030.mp3`), não um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. Só há uma gravação, então as duas versões da pistola e as camadas são iguais (não há variação entre tiros).
@@ -184,17 +162,14 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Som do SCAR-H (gravação do AK-47):** o tiro é o arquivo que o usuário enviou (`db07675a-mg_single_near_01.wav`), não um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. O arquivo quase não tem grave (abaixo de 150 Hz, menos de 1% da energia), então o grave dos primeiros 350 ms foi somado da gravação antiga do AK; sem ele, a camada `corpo` cai cerca de 20 dB. As duas versões são iguais, como na pistola.
 - **Som da cápsula:** os quatro trechos vêm do arquivo que o usuário enviou (`4204f139-freesound_community-bouncing-shell-casings-various-sizes-32291.mp3`), não de um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. A cápsula cai do lado direito da arma, 1 m, 0,33 s depois do tiro da pistola; o SCAR-H não tem cápsula agendada.
 - **Ciclo do fuzil:** o ferrolho do SCAR-H é um cock de espingarda, como substituto.
-- **Cascalho:** um único passo gravado (o tom varia a cada passo).
 - **Drywall e placas OSB com janela:** pedido, mas não encontrei modelo CC0 dessas peças. A Poly Haven não tem; CGTrader, TurboSquid e Fab vendem com licença própria ou paga. Não há drywall de verdade nem placa OSB com janela no jogo.
-- **Shader visual de chuva:** não encontrei shader CC0. Os candidatos têm licença MIT (*Rain and Snow Shader with Parallax Effect*, *TCA Weather System*, *NIMBLUX Lite*) ou CC-BY 4.0 (*Weather FX Free*), e os sites deles estão fora da lista de rede do ambiente. Só o som de chuva está no jogo.
-- **Poças que geram ondas ao pisar:** não encontrei sistema CC0. O *Puddle System* é MIT e 2D, e o *Rain Drop* é 2D. Não foi feito.
-- **Chão molhado com reflexo:** a textura molhada da ambientCG (*Ground050*, CC0) não baixou: o site redireciona para um host fora da lista de rede. A Poly Haven não tem textura molhada, então o chão não reflete a chuva.
+- **Reflexo no chão:** a garagem tem o material `wet_road` (escuro e de rugosidade baixa na conversão), mas não há textura molhada nem reflexo de céu: o brilho que aparece é só o das luzes do teto. Uma textura molhada CC0 (ambientCG, *Ground050*) não baixou: o site redireciona para um host fora da lista de rede.
 - **Multiplayer.** Não há código de rede. O som dos disparos já está pensado para ele (ver *Som dos disparos*): o que viajaria pela rede é o evento do tiro, nunca o áudio.
 - **Armas do pedido de áudio:** o pedido citava M4, UMP, UZI, Magnum, Desert Eagle, espingardas e sniper, e um modo Battle Royale. Nada disso existe neste projeto, que tem a pistola e o SCAR-H. Cada arma nova é uma entrada em `CAMADAS_TIRO`, mas precisa das próprias gravações.
 - **Variação e camadas do som:** duas gravações por arma, então a variação é limitada. Estalo, corpo e cauda são derivados por filtro das mesmas gravações, não gravados à parte. Falta a camada mecânica (ação do ferrolho ou da corrediça). A cauda da 9 mm é fraca e fica perto do ruído de fundo.
-- **Perfis de acústica sem área:** casa, galpão e corredor existem em `PERFIS`, mas o mapa atual não tem teto, então casa e galpão só aparecem nos testes (que montam caixas com teto).
+- **Perfis de acústica:** o mapa é uma sala só. O teste confere o perfil galpão no centro e nos nascimentos; casa e corredor existem em `PERFIS`, mas só aparecem nos testes.
 - **Personagem completo:** os bots são a cápsula de teste (`CapsuleMesh` em `scripts/combatente.gd`). O personagem completo que o usuário vai enviar ainda não entrou, então não há animação de andar, agachar ou tiro para ele. As armas tocam os próprios clipes (ver *Armas*). O SCAR-H tem outros dois clipes no arquivo, que não são usados: `L96_Weapon_Rig` (um quadro só, pose de outro fuzil) e `PoseLib` (0,38 s, uma biblioteca de poses). A pistola usa um clipe só, `Pistola`, de 3,29 s: a recarga (`Reload`, até 2,708 s) e o disparo (`Fire`, a partir de 2,709 s) em sequência, com o repouso no começo do disparo. Os outros clipes do pacote (andar, correr, mirar...) ficam no arquivo sem uso.
-- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, os arbustos, o balanço, as animações das armas, o desfoque de movimento e o som dos disparos não foram avaliados num celular.
+- **Teste em celular de verdade:** os controles de toque e o realismo são testados headless, com toques simulados e capturas de tela. O editor do HUD também foi testado só com toques simulados; o APK ainda precisa ser instalado e jogado num aparelho; a lente, o balanço, as animações das armas, o desfoque de movimento e o som dos disparos não foram avaliados num celular. A garagem (130 malhas, 724 mil triângulos e 20 luzes de cena) também não foi medida no aparelho.
 - **Mira no peito:** a pistola e o SCAR-H têm cada um o seu `mira` em `MODELOS_ARMA` (pistola `(-0.0661, -0.0001, -0.30)`, SCAR-H `(0, -0.17, -0.36)`): com elas, a boca do cano da pistola (com a alça logo acima) e a objetiva do SCAR-H ficam sobre o ponto do laser, no centro da tela. O zoom é leve (`FOV_NORMAL` 72 para `FOV_MIRA` 62). Essas posições foram ajustadas em capturas de tela de uma renderização por software (Xvfb), não num aparelho nem com um jogador olhando pela câmera: a conferência com o olho e no celular ainda falta. A boca do cano (`ponta`) da pistola foi medida na renderização, com vistas laterais e de cima em projeção ortográfica (sem ambiguidade de profundidade): é a ponta visível do cano, e o laser e o clarão saem dela. Na mira, a boca cai em (640, 360), o centro da tela.
 - **Eco:** é a reverberação de cada lugar (`AudioEffectReverb`), não uma resposta ao impulso medida. Não há reflexões de tempo certo, então o corredor e o galpão têm uma cauda lisa, sem o eco distinto de uma parede que devolve o som. O eco ainda não foi ouvido por uma pessoa: as medições são do sinal mixado, não de um ouvido.
 - **Ícone do app:** usa o padrão do Godot.
@@ -207,10 +182,10 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano, tamanho do clarão, clipe e os pontos de repouso, disparo e recarga); o clarão do tiro (`TEMPO_CLARAO`), o laser (`_atualizar_laser()`), a arma apontada para o centro da tela (`_convergencia()`) e o coice (`_coice`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira (o centro da tela) e a simulação completa usada pelo laser e pelos testes.
 - `scripts/coice.gd`: o coice da arma, com o tiro único e a rajada como posições-chave no tempo (`tiro()`, `avancar()`, `repor()`), e o `pulso`, que diz quanto do tiro está no pico e comanda o clipe de disparo.
-- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_perimetro()` põe a barreira invisível em volta, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CENTRO_PLANO` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR de cada material; `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
-- `scripts/principal.gd`: `_montar_ambiente()` monta o sol, a luz do ambiente, a exposição e o nó `Chuva`.
-- `scripts/vidro.gd`: a vidraça que quebra (nenhum mapa atual tem janela). `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m, célula de 0,2 m na horizontal e 0,1 m na vertical.
-- `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
+- `scripts/mapa.gd`: a garagem. `construir()` carrega o `garagem.glb`, põe a colisão das peças `colisao_`, as lajes `teto_` e as luzes `luz_` (com `ALCANCE_LUZ`, `ENERGIA_LUZ`, `COR_LUZ` e `QUEDA_LUZ`), e faz a malha de navegação; `nascimento_azul`, `nascimento_laranja` e `pontos_patrulha` ficam no topo da classe. `tools/montar_garagem.py` converte o OBJ.
+- `scripts/principal.gd`: `_montar_ambiente()` monta só o ambiente: fundo, luz do ambiente, tonemap, exposição e contraste (sem sol, céu, névoa nem chuva).
+- `scripts/vidro.gd`: a vidraça que quebra (a garagem não tem janela).
+- `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS`, só o concreto, para os passos; funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica e direção), `QUALIDADES` (vozes e alcance da cauda por qualidade) e `PERFIS` (a reverberação de cada ambiente, que é o eco). `scripts/eco.gd`: a geometria do lugar (`analisar_ambiente()`).
 - `scripts/bodycam.gd` e `shaders/bodycam.gdshader`: a câmera corporal (HUD e filtro, inclusive o olho de peixe). `scripts/camera_animacao.gd` tem o que se mexe com o tempo (REC, nome, ID, relógio e bateria); `scripts/camera_desenho.gd` desenha a moldura, o ponto do REC, o aviso e a bateria.
 - `scripts/toque.gd`: o joystick, o arrasto para olhar e os botões do celular. Posição e tamanho vêm do `LayoutHud`.

@@ -1,7 +1,7 @@
 extends SceneTree
-## Teste (headless) do realismo: sons de tiro, recarga, passo e chuva (gravações em OGG); as
-## lajes de superfície e o cenário (quintal, nascimentos e patrulha) com a malha de navegação; o balanço da câmera (passo
-## tático, andar e correr); o modelo da arma na mão e o olho de peixe.
+## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); o cenário (nascimentos e patrulha sobre
+## a malha de navegação da garagem); o balanço da câmera (passo tático, andar e correr); o modelo da arma na mão e o olho
+## de peixe.
 
 var _falhas := 0
 
@@ -66,48 +66,18 @@ func _testa_sons() -> void:
 	_check("a recarga de pistola e a de fuzil são diferentes", sons[2] != sons[3])
 
 	var concreto: Array = []
-	var grama: Array = []
-	var cascalho: Array = []
 	for v in Sons.PASSO_VARIANTES:
 		concreto.append(Sons.passo("concreto", v))
-		grama.append(Sons.passo("grama", v))
-		cascalho.append(Sons.passo("cascalho", v))
 	_check("o passo tem 6 variantes (3 de cada pé no concreto)", Sons.PASSO_VARIANTES == 6)
 	_check("no concreto, pé esquerdo e direito têm arquivos diferentes", concreto[0] != concreto[1] and concreto[1] != concreto[2])
-	_check("passo na grama soa diferente do concreto", grama[0] != concreto[0])
-	_check("passo no cascalho soa diferente do concreto e da grama", cascalho[0] != concreto[0] and cascalho[0] != grama[0])
-	_check("todos os passos são OGG", concreto[0] is AudioStreamOggVorbis and grama[0] is AudioStreamOggVorbis
-		and cascalho[0] is AudioStreamOggVorbis)
+	_check("todos os passos são OGG", concreto[0] is AudioStreamOggVorbis and concreto[5] is AudioStreamOggVorbis)
 
 
-func _testa_mapa(p) -> void:
-	var zonas := {}
-	var marcadas := 0
-	for no in p.mapa.regiao.get_children():
-		if no.has_meta("superficie"):
-			marcadas += 1
-			zonas[String(no.get_meta("superficie"))] = no.global_position
-	_check("o mapa tem exatamente duas lajes de superfície", marcadas == 2, str(marcadas))
-	var grama := Vector3(Mapa.ZONA_GRAMA.get_center().x, 0.01, Mapa.ZONA_GRAMA.get_center().y)
-	var cascalho := Vector3(Mapa.ZONA_CASCALHO.get_center().x, 0.01, Mapa.ZONA_CASCALHO.get_center().y)
-	_check("a laje de grama fica no canto sudoeste", zonas.has("grama") and zonas["grama"].distance_to(grama) < 0.05)
-	_check("a laje de cascalho fica no nordeste", zonas.has("cascalho") and zonas["cascalho"].distance_to(cascalho) < 0.05)
-
-
-## Cenário completo: o quintal tem colisão e objetos reais; os nascimentos e os pontos de patrulha estão sobre a malha de
-## navegação e são alcançáveis a partir do lado azul.
+## Cenário: os nascimentos e os pontos de patrulha estão sobre a malha de navegação da garagem e são alcançáveis a partir
+## do lado azul.
 func _testa_cenario(p) -> void:
 	var mapa: Mapa = p.mapa
 	var regiao: NavigationRegion3D = mapa.regiao
-	var com_modelo := 0
-	for no in regiao.get_children():
-		if not (no is StaticBody3D):
-			continue
-		for f in no.get_children():
-			if not (f is CollisionShape3D or f is MeshInstance3D):
-				com_modelo += 1
-				break
-	_check("o cenário tem objetos reais (barreiras e caixas militares)", com_modelo >= 4, str(com_modelo))
 
 	await _fisica(10)
 	var nav: RID = regiao.get_navigation_map()
@@ -117,7 +87,7 @@ func _testa_cenario(p) -> void:
 	pontos.append_array(mapa.pontos_patrulha)
 	var fora: Array = []
 	for ponto in pontos:
-		# o navmesh fica um pouco acima do piso (y ≈ 0,5): confere a posição no plano e que o ponto não está num nível elevado
+		# o navmesh fica na face de cima do piso (y ≈ 0,03): confere a posição no plano e que o ponto não está num nível elevado
 		var perto: Vector3 = NavigationServer3D.map_get_closest_point(nav, ponto)
 		if Vector2(perto.x, perto.z).distance_to(Vector2(ponto.x, ponto.z)) > 0.3 or perto.y > 1.0:
 			fora.append(ponto)
@@ -130,19 +100,6 @@ func _testa_cenario(p) -> void:
 		if caminho.is_empty() or Vector2(caminho[caminho.size() - 1].x, caminho[caminho.size() - 1].z).distance_to(Vector2(ponto.x, ponto.z)) > 0.5:
 			inalcancaveis.append(ponto)
 	_check("todos os pontos de patrulha são alcançáveis a partir do nascimento azul", inalcancaveis.is_empty(), str(inalcancaveis))
-
-
-## A chuva é um arquivo OGG em laço, com trovão, tocando desde o começo (CC0, OpenGameArt).
-func _testa_chuva(p) -> void:
-	var chuva := p.get_node_or_null("Chuva") as AudioStreamPlayer
-	_check("há um som de chuva com trovão no ambiente", chuva != null)
-	if chuva == null:
-		return
-	var som := chuva.stream as AudioStreamOggVorbis
-	_check("a chuva é uma gravação OGG em laço", som != null and som.loop)
-	_check("a chuva toca sozinha desde o começo (autoplay)", chuva.autoplay and chuva.playing)
-	_check("a gravação da chuva dura mais de 30 s, para o laço não soar repetido", som != null and som.get_length() > 30.0,
-		"%.1f s" % (som.get_length() if som != null else 0.0))
 
 
 func _testa_jogador(p) -> void:
@@ -197,21 +154,13 @@ func _testa_jogador(p) -> void:
 	_check("0,2 s depois da recarga, a pose volta ao repouso",
 		absf(j._animacao_arma.current_animation_position - segurar) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
 
-	# superfície sob o pé: grama, cascalho e concreto
-	var centro_grama := Mapa.ZONA_GRAMA.get_center()
-	j.global_position = Vector3(centro_grama.x, 1.0, centro_grama.y)
+	# superfície sob o pé: a garagem é de concreto, e um passo conta e guarda o piso
+	j.global_position = Vector3(0.0, 1.0, -10.0)
 	await _fisica(40)
-	_check("em cima da grama, o piso é grama", j._superficie_sob_pe() == "grama", j._superficie_sob_pe())
+	_check("no piso da garagem, o piso é concreto", j._superficie_sob_pe() == "concreto", j._superficie_sob_pe())
 	var antes: int = j.passos_dados
 	j._dar_passo()
-	_check("um passo na grama conta e guarda o piso", j.passos_dados == antes + 1 and j.superficie == "grama")
-	var centro_cascalho := Mapa.ZONA_CASCALHO.get_center()
-	j.global_position = Vector3(centro_cascalho.x, 1.0, centro_cascalho.y)
-	await _fisica(40)
-	_check("em cima do cascalho, o piso é cascalho", j._superficie_sob_pe() == "cascalho", j._superficie_sob_pe())
-	j.global_position = Vector3(-10.0, 1.0, -10.0)
-	await _fisica(40)
-	_check("no concreto, o piso é concreto", j._superficie_sob_pe() == "concreto", j._superficie_sob_pe())
+	_check("um passo conta e guarda o piso", j.passos_dados == antes + 1 and j.superficie == "concreto")
 
 	# daqui para baixo o motor de física fica parado: a velocidade é dada à mão e a parte visual roda sozinha
 	j.set_physics_process(false)
@@ -277,8 +226,6 @@ func _run() -> void:
 	p.jogador.dinheiro = 5000
 	for b in p.bots:
 		b.liberar(false)
-	_testa_mapa(p)
-	_testa_chuva(p)
 	await _testa_cenario(p)
 	await _testa_jogador(p)
 
