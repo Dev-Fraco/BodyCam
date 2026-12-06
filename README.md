@@ -55,14 +55,24 @@ Cada arma troca de modelo na mão, e cada modelo toca os próprios clipes de ani
 
 ## O cenário
 
-Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com terreno ondulado e uma barreira invisível em volta (não há parede à vista). O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, no centro plano (`ZONA_CENTRO_PLANO`, 22 × 16 m), nos nascimentos e na borda.
+Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão anterior (`ESCALA_MAPA` em `scripts/mapa.gd`), com terreno ondulado e uma barreira invisível em volta (não há parede à vista). O relevo é ruído suave gerado pelo código e fica plano só nas zonas de piso, no centro plano (`ZONA_CENTRO_PLANO`, 22 × 16 m), nos nascimentos, na borda e sob o galpão.
 
 - **Centro plano:** 22 × 16 m, sem construção e sem paredes, com o terreno plano e a grama por cima (`ZONA_CENTRO_PLANO`, em `scripts/mapa.gd`).
 - **Chuva e luz:** um laço de chuva com trovões (`assets/sons/chuva/chuva_trovao.ogg`, cerca de 44 s, CC0) toca o tempo todo como ambiente, sem posição, no nó `Chuva` de `scripts/principal.gd`. O teste de acústica a cala para medir só o tiro. O mapa está mais escuro: sol 1,3 (antes 2,2), luz do ambiente 0,22 (antes 0,4) e exposição 0,7 (antes 0,85). Não há shader visual de chuva (ver *Ainda falta*).
 - **Quintal:** blocos de concreto nas pontas, caixas de papelão e madeira, barreiras de concreto e caixas militares.
-- **Vegetação:** 35 arbustos de Poly Haven (CC0) espalhados pelo campo (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
+- **Vegetação:** arbustos de Poly Haven (CC0) espalhados pelo campo, fora do centro plano e do galpão (`scripts/vegetacao.gd`). Não há árvores nem lâminas de grama: o chão é a textura de grama do relevo.
 - **Pisos:** grama no canto sudoeste e cascalho no nordeste; o passo muda de som em cada uma. Fora dessas zonas, o passo usa o som de concreto.
 - **Nascimentos:** azul a oeste, laranja a leste. O teste confere que a malha de navegação atravessa o campo de um lado ao outro, pelo centro, em linha reta.
+
+### Galpão
+
+No canto sudeste há um galpão de 15 × 11 m (`Galpao.PEGADA`), com paredes de chapa ondulada, uma parede destruída com uma abertura grande a oeste, uma divisória de reboco, teto de chapa com claraboias, pilares de metal, porta ao sul e janela a leste. A estrutura é de caixas feitas no Blender, não um modelo de galpão pronto: `tools/montar_galpao.py` gera a geometria, os objetos, os decalques e a luz do sol, e `scripts/galpao.gd` (classe `Galpao`, criada por `scripts/mapa.gd`) monta tudo no Godot. O terreno sob ele é plano e não tem arbustos nem pontos de patrulha.
+
+- **Cobertura:** containers, barricadas de madeira, barris, caixas, uma caixa de ferramentas e prateleiras de aço. Cada objeto real tem a caixa de colisão do tamanho medido. As superfícies usam texturas PBR (cor, normal, rugosidade e oclusão) em projeção triplanar, então a textura não estica nas paredes.
+- **Passagens:** a porta sul aberta, a abertura oeste e a janela leste deixam passar os tiros; a parede fechada e a parede oeste inteira seguram. A janela e a claraboia não têm colisão (ver *Ainda falta*).
+- **Sol:** o Blender lança um raio de cada ponto do piso na direção do sol, a mesma de `Galpao.ROTACAO_SOL` (o sol do `scripts/principal.gd`), e marca o que chega até ele. A máscara (`assets/texturas/galpao/luz_sol.png`) vira uma luz aditiva no piso, com um feixe por abertura (`shaders/feixe_sol.gdshader`) e poeira em partículas. Cerca de 7,7% do piso recebe sol.
+- **Decalques:** grafite (três), marcas de bala (duas) e uma rachadura, desenhados por código (`tools/gerar_decalques.py`) e colados um pouco fora da parede, de frente para o lado de fora.
+- **Gerar de novo:** `blender -b --factory-startup -P tools/montar_galpao.py` (testado com o Blender 4.0.2) e `python3 tools/gerar_decalques.py` (precisa de numpy e Pillow).
 
 ## Som dos disparos
 
@@ -103,7 +113,7 @@ O eco é geométrico, feito em `scripts/eco.gd`, sem arquivo de resposta ao impu
 GODOT=/caminho/do/godot bash tests/rodar_testes.sh
 ```
 
-Roda dezoito testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, o modo livre (sem bots), os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), o eco dos tiros (geometria, lugares, fila de ecos e medições do eco no mix, com o tiro direto mudo), os projéteis (queda, mira, clarão, rastro e a janela de vidro, que quebra e deixa a bala passar) os braços do soco e o soldado do jogador (peças, juntas e o interruptor `USAR_SOLDADO`), e o centro plano (sem parede, o terreno plano no centro, a barreira invisível na borda e a malha de navegação atravessando o campo). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
+Roda dezenove testes headless: armas, som, combate, câmera corporal, a partida inteira com bots, o modo livre (sem bots), os controles de toque, o HUD editável (layout, âncoras, painel, editor e toques), o realismo (sons, passos, lajes de superfície, o cenário com a malha de navegação, a chuva, balanço e lente), a mira (giro direto da câmera, laser, lente e ambiente), o coice da arma (tiro único, rajada e giro para os lados), o som dos disparos (curvas, vozes, perfis, oclusão, saturação e medições do áudio mixado, com a chuva calada), o eco dos tiros (geometria, lugares, fila de ecos e medições do eco no mix, com o tiro direto mudo), os projéteis (queda, mira, clarão, rastro e a janela de vidro, que quebra e deixa a bala passar) os braços do soco e o soldado do jogador (peças, juntas e o interruptor `USAR_SOLDADO`), e o centro plano (sem parede, o terreno plano no centro, a barreira invisível na borda e a malha de navegação atravessando o campo), e o galpão (os dados do Blender, a passagem dos tiros, o sol contra os raios do Godot, os objetos, os decalques e o terreno em volta). Passa só se nenhum teste falhar e nenhum log tiver erro de script ou de shader.
 
 ## Assets e créditos
 
@@ -145,6 +155,17 @@ Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público
 |---|---|
 | `concrete_road_barrier` | barreira de concreto |
 | `old_military_crate` | caixa militar |
+
+**Galpão (CC0, Poly Haven, e próprio)**
+
+| Asset | Usado para |
+|---|---|
+| `steel_frame_shelves_01`, `Barrel_01`, `plastic_crate_01`, `wooden_crate_02`, `cardboard_box_01`, `metal_tool_chest` | objetos do galpão (`assets/modelos/<nome>/`) |
+| `hangar_concrete_floor`, `corrugated_iron`, `peeling_painted_wall`, `plaster_grey_04`, `damaged_plaster`, `container_side`, `weathered_planks`, `rusty_metal_02` | texturas PBR das superfícies (`TEXTURAS` em `scripts/galpao.gd`, em `assets/texturas/<nome>/`) |
+| geometria, aberturas, posição dos objetos e máscara do sol | próprio, gerado por `tools/montar_galpao.py` (`assets/modelos/galpao/`, `assets/texturas/galpao/luz_sol.png`) |
+| grafite (3), marcas de bala (2) e uma rachadura | próprio, desenhados por `tools/gerar_decalques.py` (`assets/texturas/galpao/decalques/`); a Poly Haven não tem grafite nem marca de bala |
+
+Links e licenças: `assets/modelos/galpao/LICENCA.md`.
 
 **Texturas e céu (Poly Haven)**
 
@@ -195,7 +216,10 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - **Som da cápsula:** os quatro trechos vêm do arquivo que o usuário enviou (`4204f139-freesound_community-bouncing-shell-casings-various-sizes-32291.mp3`), não de um som CC0 verificado. A licença precisa ser conferida antes de distribuir o jogo. A cápsula cai do lado direito da arma, 1 m, 0,33 s depois do tiro da pistola; o SCAR-H não tem cápsula agendada.
 - **Ciclo do fuzil:** o ferrolho do SCAR-H é um cock de espingarda, como substituto.
 - **Cascalho:** um único passo gravado (o tom varia a cada passo).
-- **Drywall e placas OSB com janela:** pedido, mas não encontrei modelo CC0 dessas peças. A Poly Haven não tem; CGTrader, TurboSquid e Fab vendem com licença própria ou paga. Nada foi criado à mão.
+- **Drywall e placas OSB com janela:** pedido, mas não encontrei modelo CC0 dessas peças. A Poly Haven não tem; CGTrader, TurboSquid e Fab vendem com licença própria ou paga. O galpão tem só divisórias de reboco, feitas como caixas no Blender com a textura de reboco da Poly Haven: não há drywall de verdade nem placa OSB com janela.
+- **Galpão sem modelo pronto:** a estrutura é de caixas com textura, feitas por código. Não foi usado um modelo de galpão nem de container pronto; containers e divisórias são caixas, e o detalhe vem das texturas, dos decalques e da luz. Um modelo de verdade daria mais realismo.
+- **Janela e claraboia do galpão sem colisão:** o vidro é só visual, então a bala atravessa a janela leste e a claraboia. Não usam `scripts/vidro.gd`, que quebra o vidro.
+- **Sol só visto por renderização por software:** a luz e a poeira foram conferidas com Xvfb, não numa GPU de verdade nem num celular. Na conferência de sombra, 1 de 228 amostras do piso diverge entre o Blender e o Godot (dentro da tolerância de duas); esse caso ainda não foi investigado.
 - **Shader visual de chuva:** não encontrei shader CC0. Os candidatos têm licença MIT (*Rain and Snow Shader with Parallax Effect*, *TCA Weather System*, *NIMBLUX Lite*) ou CC-BY 4.0 (*Weather FX Free*), e os sites deles estão fora da lista de rede do ambiente. Só o som de chuva está no jogo.
 - **Poças que geram ondas ao pisar:** não encontrei sistema CC0. O *Puddle System* é MIT e 2D, e o *Rain Drop* é 2D. Não foi feito.
 - **Chão molhado com reflexo:** a textura molhada da ambientCG (*Ground050*, CC0) não baixou: o site redireciona para um host fora da lista de rede. A Poly Haven não tem textura molhada, então o chão não reflete a chuva.
@@ -217,8 +241,12 @@ Os arbustos (`scripts/vegetacao.gd`) são MultiMesh, um por modelo.
 - `scripts/jogador.gd`: passos, balanço, pouso e o modelo na mão (`MODELOS_ARMA`: cena, giro, deslocamento, ponta do cano, tamanho do clarão, clipe e os pontos de repouso, disparo e recarga); o clarão do tiro (`TEMPO_CLARAO`), o laser (`_atualizar_laser()`), a arma apontada para o centro da tela (`_convergencia()`) e o coice (`_coice`).
 - `scripts/projetil.gd`: uma bala em voo (gravidade, arrasto, passo com raio). `scripts/projeteis.gd`: o gerenciador das balas (rastro, dano, poeira e `ESCALA_TEMPO`). `scripts/balistica.gd`: constantes do ar, ponto de mira (o centro da tela) e a simulação completa usada pelo laser e pelos testes.
 - `scripts/coice.gd`: o coice da arma, com o tiro único e a rajada como posições-chave no tempo (`tiro()`, `avancar()`, `repor()`), e o `pulso`, que diz quanto do tiro está no pico e comanda o clipe de disparo.
-- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_perimetro()` põe a barreira invisível em volta, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO` e `ZONA_CENTRO_PLANO` marcam os pisos e as áreas planas; `MATERIAIS` tem as texturas PBR e a absorção do som de cada material (`absorcao`); `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
-- `scripts/principal.gd`: `_montar_ambiente()` monta o sol, a luz do ambiente, a exposição e o nó `Chuva`.
+- `scripts/mapa.gd`: o cenário. `_terreno()` gera o relevo, `_perimetro()` põe a barreira invisível em volta, `_quintal()` põe as caixas e as coberturas; `ESCALA_MAPA` reduz o campo; `ZONA_GRAMA`, `ZONA_CASCALHO`, `ZONA_CENTRO_PLANO` e a pegada do galpão (`Galpao.PEGADA`) marcam os pisos e as áreas planas; `construir()` monta o galpão depois do quintal; `MATERIAIS` tem as texturas PBR e a absorção do som de cada material (`absorcao`); `pontos_patrulha`, `nascimento_azul` e `nascimento_laranja` ficam no topo da classe.
+- `scripts/galpao.gd`: o galpão no Godot: as malhas e a colisão (`_montar_geometria()`), os materiais (`TEXTURAS`), os objetos, os decalques e a luz do sol (`_montar_luz()`).
+- `tools/montar_galpao.py`: o galpão no Blender: a pegada (`X0`, `Z0`, `X1`, `Z1`), a geometria, as aberturas, os objetos, os decalques e a máscara do sol. Grava em `assets/modelos/galpao/` e `assets/texturas/galpao/luz_sol.png`.
+- `tools/gerar_decalques.py`: os desenhos de grafite, de marca de bala e de rachadura.
+- `shaders/feixe_sol.gdshader`: o feixe de luz que entra pelas aberturas (cor, intensidade e queda).
+- `scripts/principal.gd`: `_montar_ambiente()` monta o sol (a rotação é `Galpao.ROTACAO_SOL`), a luz do ambiente, a exposição e o nó `Chuva`.
 - `scripts/vidro.gd`: a vidraça que quebra (nenhum mapa atual tem janela). `scripts/vegetacao.gd`: os arbustos. No `construir()` de `scripts/mapa.gd`, o navmesh tem altura de agente de 1,8 m, célula de 0,2 m na horizontal e 0,1 m na vertical.
 - `scripts/sons.gd`: escolhe os arquivos de som (`PASSOS` para os passos, funções `tiro_9mm()`, `tiro_ak47()`, `recarga_pistola()`, `recarga_fuzil()` e `ferrolho()`) as camadas de cada tiro (`CAMADAS_TIRO`) e a cápsula que cai depois da pistola (`CAPSULA`, agendada em `scripts/acustica.gd`).
 - `scripts/acustica.gd`: o som dos disparos. `AJUSTES_PADRAO` (volume, graves, saturação, reverberação, oclusão, panorâmica, direção e eco), `QUALIDADES` (vozes, ecos e raios por qualidade), `PERFIS` (reverberação de cada ambiente) e `_agendar_ecos()` (os ecos de cada tiro). `scripts/eco.gd`: a geometria do eco (`analisar_ambiente()`, `reflexoes()` e `espalhamento()`).

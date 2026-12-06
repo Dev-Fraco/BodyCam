@@ -26,6 +26,7 @@ TESTES=(
 	teste_mira_real
 	teste_acustica
 	teste_eco
+	teste_galpao
 	teste_projeteis
 )
 

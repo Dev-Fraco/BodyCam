@@ -56,16 +56,18 @@ const CENTRO_CAIXA_MILITAR := Vector3(0.0, 0.15, -0.18)
 var regiao: NavigationRegion3D
 ## Arbustos do campo: o eco da floresta lê as posições deles (ver Vegetacao.posicoes).
 var arbustos: Vegetacao
+## O galpão do canto sudeste (ver Galpao): tem colisão, entra na navegação e fica sobre o piso plano.
+var galpao: Galpao
 var _ruido: FastNoiseLite
-## Zonas que ficam planas: a terra não sobe nelas (a laje de grama, a de cascalho, o centro e as pontas de nascimento).
+## Zonas que ficam planas: a terra não sobe nelas (a laje de grama, a de cascalho, o centro, o galpão e as pontas de nascimento).
 var _zonas_planas: Array[Rect2] = [
-	ZONA_GRAMA, ZONA_CASCALHO, ZONA_CENTRO_PLANO,
+	ZONA_GRAMA, ZONA_CASCALHO, ZONA_CENTRO_PLANO, Galpao.PEGADA,
 	Rect2(-LIMITE_X, -LIMITE_Z, 5.0, ARENA_Z_ORIGINAL * ESCALA_MAPA),
 	Rect2(LIMITE_X - 5.0, -LIMITE_Z, 5.0, ARENA_Z_ORIGINAL * ESCALA_MAPA),
 ]
 var pontos_patrulha: Array[Vector3] = [
 	Vector3(-17.5, 0.0, -14.0), Vector3(-3.5, 0.0, -14.0), Vector3(3.5, 0.0, -14.0), Vector3(17.5, 0.0, -14.0),
-	Vector3(-17.5, 0.0, 14.0), Vector3(-3.5, 0.0, 14.0), Vector3(3.5, 0.0, 14.0), Vector3(17.5, 0.0, 14.0),
+	Vector3(-17.5, 0.0, 14.0), Vector3(-3.5, 0.0, 14.0), Vector3(3.5, 0.0, 14.0), Vector3(9.0, 0.0, 14.0),
 	Vector3(-14.0, 0.0, 0.0), Vector3(14.0, 0.0, 0.0), Vector3(-9.0, 0.0, -7.0), Vector3(9.0, 0.0, 7.0),
 ]
 var nascimento_azul: Array[Vector3] = [
@@ -106,6 +108,10 @@ func construir() -> void:
 	_zona(ZONA_CASCALHO, TIPO_CASCALHO, "cascalho")
 	_perimetro()
 	_quintal()
+	# o galpão do canto sudeste: paredes, teto e objetos têm colisão e entram no mapa de navegação (ver Galpao)
+	galpao = Galpao.new()
+	regiao.add_child(galpao)
+	galpao.construir()
 	# arbustos espalhados pelo campo
 	arbustos = Vegetacao.new()
 	add_child(arbustos)
@@ -211,14 +217,14 @@ func _quintal() -> void:
 	_bloco(Vector3(-18.9, 0.6, -7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
 	_bloco(Vector3(-18.9, 0.6, 7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
 	_bloco(Vector3(18.9, 0.6, -7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
-	_bloco(Vector3(18.9, 0.6, 7.0), Vector3(2.5, 1.2, 1.5), TIPO_CAIXA)
 	_bloco(Vector3(-10.0, 0.6, 12.0), Vector3(3.0, 1.2, 2.0), TIPO_CAIXA)
 	_bloco(Vector3(10.0, 0.6, -12.0), Vector3(3.0, 1.2, 2.0), TIPO_CAIXA)
-	# coberturas reais, com colisão do tamanho do modelo
+	# coberturas reais, com colisão do tamanho do modelo. (O canto sudeste é do galpão: nada de quintal lá.)
 	_prop(MODELO_BARREIRA, Vector3(-22.0 * s, 0.0, -18.0 * s), 0.0, TAMANHO_BARREIRA, CENTRO_BARREIRA)
-	_prop(MODELO_BARREIRA, Vector3(22.0 * s, 0.0, 18.0 * s), PI * 0.5, TAMANHO_BARREIRA, CENTRO_BARREIRA)
 	_prop(MODELO_CAIXA_MILITAR, Vector3(-26.0, 0.0, 12.6), 0.0, TAMANHO_CAIXA_MILITAR, CENTRO_CAIXA_MILITAR)
 	_prop(MODELO_CAIXA_MILITAR, Vector3(14.0, 0.0, 4.5), PI * 0.5, TAMANHO_CAIXA_MILITAR, CENTRO_CAIXA_MILITAR)
+	# a barreira do nordeste (no cascalho, plano) repõe a do sudeste, que saiu para o galpão
+	_prop(MODELO_BARREIRA, Vector3(22.0 * s, 0.0, -18.0 * s), PI * 0.5, TAMANHO_BARREIRA, CENTRO_BARREIRA)
 
 
 func _bloco(pos: Vector3, tamanho: Vector3, tipo: String) -> StaticBody3D:

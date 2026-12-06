@@ -154,8 +154,9 @@ func _ao_terminar(vencedor: int) -> void:
 
 func _montar_ambiente() -> void:
 	var sol := DirectionalLight3D.new()
-	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro
-	sol.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+	# sol mais baixo e mais fraco que antes: sombras longas e um mapa mais escuro. A rotação é a do galpão: a luz que
+	# entra por suas aberturas (ver Galpao) só bate onde o Blender calculou
+	sol.rotation_degrees = Galpao.ROTACAO_SOL
 	sol.light_energy = 1.3
 	sol.light_color = Color(1.0, 0.95, 0.88)
 	sol.shadow_enabled = true
