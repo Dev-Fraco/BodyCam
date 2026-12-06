@@ -64,6 +64,19 @@ func _run() -> void:
 
 	bc.mostrar_menu(true, "COMPRA\n1   SCAR-H   $0")
 	_check("menu aparece com as opções", bc._menu.visible and bc._menu.text.contains("SCAR-H"))
+
+	# a moldura escura de GoPro: preta e opaca nos cantos, vazada no centro (onde fica a imagem)
+	var borda_gopro: TextureRect = null
+	for filho in bc.get_children():
+		if filho is TextureRect:
+			borda_gopro = filho
+	_check("a câmera tem a moldura escura de GoPro", borda_gopro != null and borda_gopro.texture != null)
+	if borda_gopro != null and borda_gopro.texture != null:
+		var img: Image = borda_gopro.texture.get_image()
+		var canto: Color = img.get_pixel(5, 5)
+		var meio: Color = img.get_pixel(836, 470)
+		_check("a moldura é preta nos cantos e vazada no centro", canto.a > 0.9 and canto.r < 0.05 and meio.a < 0.05,
+			"canto %.2f, centro %.2f" % [canto.a, meio.a])
 	bc.mostrar_menu(false)
 	_check("menu fecha", not bc._menu.visible)
 

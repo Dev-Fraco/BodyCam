@@ -221,6 +221,14 @@ func _montar() -> void:
 	filtro.material = _filtro_mat
 	add_child(filtro)
 
+	# a moldura escura de GoPro: as bordas pretas arredondadas do mockup, sobre a lente e sob o HUD
+	var moldura := TextureRect.new()
+	moldura.texture = load("res://assets/hud/moldura_gopro.png") as Texture2D
+	moldura.set_anchors_preset(Control.PRESET_FULL_RECT)
+	moldura.stretch_mode = TextureRect.STRETCH_SCALE
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(moldura)
+
 	_enquadro = Enquadro.new()
 	_enquadro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_enquadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
