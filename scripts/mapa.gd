@@ -188,22 +188,21 @@ func _iluminar_piso(piso: MeshInstance3D) -> void:
 	mat.set_shader_parameter("area_luz", Vector4(origem.x, origem.y, tamanho.x, tamanho.y))
 
 
-## As sondas de reflexo do piso: duas, uma em cada metade da garagem. Cada uma tira uma imagem da sala uma vez, no começo,
-## e reflete com a caixa da sala (box projection), para o reflexo do teto e das luzes cair no lugar certo. Têm 2 m de
-## sobreposição, para a passagem de uma para a outra ser suave.
+## A sonda de reflexo do piso: uma só, cobrindo a sala inteira (a caixa do mapa, com meio metro de folga). Ela tira uma
+## imagem da sala uma vez, no começo, e reflete com a caixa da sala (box projection), para o reflexo do teto e das luzes
+## cair no lugar certo. O motor só põe o reflexo numa malha que cabe inteira dentro da caixa da sonda: com duas sondas pela
+## metade, o piso (57 m de comprimento) não cabia em nenhuma e ficava sem reflexo.
 func _sondas_de_reflexo() -> void:
-	var sala := _caixa_do_mapa()
-	var metade := sala.size.z * 0.5
-	for k in 2:
-		var sonda := ReflectionProbe.new()
-		sonda.name = "sonda_reflexo_%d" % k
-		sonda.update_mode = ReflectionProbe.UPDATE_ONCE
-		sonda.box_projection = true
-		sonda.size = Vector3(sala.size.x, sala.size.y, metade + 2.0)
-		sonda.blend_distance = 2.0
-		sonda.cull_mask = CAMADA_DO_MAPA
-		add_child(sonda)
-		sonda.global_position = Vector3(sala.get_center().x, sala.position.y + sala.size.y * 0.5, sala.position.z + metade * (k + 0.5))
+	var sala := _caixa_do_mapa().grow(0.5)
+	var sonda := ReflectionProbe.new()
+	sonda.name = "sonda_reflexo"
+	sonda.update_mode = ReflectionProbe.UPDATE_ONCE
+	sonda.box_projection = true
+	sonda.size = sala.size
+	sonda.blend_distance = 1.0
+	sonda.cull_mask = CAMADA_DO_MAPA
+	add_child(sonda)
+	sonda.global_position = sala.get_center()
 
 
 ## A caixa da sala no mundo: a união das malhas do modelo (piso, paredes e teto).

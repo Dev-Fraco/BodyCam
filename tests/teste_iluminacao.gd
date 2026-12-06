@@ -187,29 +187,25 @@ func _testa_mapa_de_luz(piso: MeshInstance3D, mat: ShaderMaterial) -> void:
 	_check("toda a sala recebe luz de alguma lâmpada (menor luz %.2f; mínimo 0,30)" % menor, menor >= 0.30, "%.3f" % menor)
 
 
-## As sondas de reflexo: duas, uma em cada metade da garagem, com a caixa da sala (box projection), tiradas uma vez no
-## começo, e só com as malhas do mapa. Juntas, cobrem a sala inteira.
+## A sonda de reflexo: uma só, com a caixa da sala (box projection), tirada uma vez no começo e só com as malhas do mapa.
+## A caixa cobre a sala inteira, e o piso cabe inteiro nela: o motor só põe o reflexo numa malha que cabe na caixa da sonda.
 func _testa_sondas(p) -> void:
 	var sondas: Array[ReflectionProbe] = []
 	for no in p.mapa.find_children("*", "ReflectionProbe", false, false):
 		sondas.append(no as ReflectionProbe)
-	_check("duas sondas de reflexo, uma em cada metade da garagem", sondas.size() == 2, str(sondas.size()))
-	var uma_vez := 0
-	var com_caixa := 0
-	var na_camada := 0
-	var caixa_total := AABB()
-	var primeira := true
-	for s in sondas:
-		if s.update_mode == ReflectionProbe.UPDATE_ONCE:
-			uma_vez += 1
-		if s.box_projection:
-			com_caixa += 1
-		if s.cull_mask == Mapa.CAMADA_DO_MAPA:
-			na_camada += 1
-		var caixa_sonda := AABB(s.global_position - s.size * 0.5, s.size)
-		caixa_total = caixa_sonda if primeira else caixa_total.merge(caixa_sonda)
-		primeira = false
-	_check("as sondas são tiradas uma vez (sem custo a cada quadro)", uma_vez == sondas.size(), str(uma_vez))
-	_check("as sondas usam a caixa da sala (box projection)", com_caixa == sondas.size(), str(com_caixa))
-	_check("as sondas só veem as malhas do mapa (sem personagens)", na_camada == sondas.size(), str(na_camada))
-	_check("as sondas cobrem a sala inteira", caixa_total.grow(0.01).encloses(p.mapa._caixa_do_mapa()))
+	_check("uma sonda de reflexo cobre a sala", sondas.size() == 1, str(sondas.size()))
+	if sondas.is_empty():
+		return
+	var s := sondas[0]
+	_check("a sonda é tirada uma vez (sem custo a cada quadro)", s.update_mode == ReflectionProbe.UPDATE_ONCE)
+	_check("a sonda usa a caixa da sala (box projection)", s.box_projection)
+	_check("a sonda só vê as malhas do mapa (sem personagens)", s.cull_mask == Mapa.CAMADA_DO_MAPA, str(s.cull_mask))
+	var caixa_sonda := AABB(s.global_position - s.size * 0.5, s.size)
+	_check("a caixa da sonda cobre a sala inteira", caixa_sonda.grow(0.01).encloses(p.mapa._caixa_do_mapa()))
+	var piso: MeshInstance3D = null
+	for no in p.mapa.find_children("colisao_*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		if mi.get_aabb().size.x > 40.0 and mi.get_aabb().size.z > 50.0:
+			piso = mi
+	_check("o piso cabe inteiro na caixa da sonda (senão o motor não põe o reflexo nele)", piso != null
+		and caixa_sonda.grow(0.01).encloses(piso.global_transform * piso.get_aabb()))
