@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://com5hsda5bsgs"
-path="res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.ctex"
+path.bptc="res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.bptc.ctex"
+path.astc="res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/modelos/scar/FPS_Hands_AO.png"
-dest_files=["res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.ctex"]
+dest_files=["res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.bptc.ctex", "res://.godot/imported/FPS_Hands_AO.png-2727b51e62b4e21f4b934b0dd27ccd42.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
