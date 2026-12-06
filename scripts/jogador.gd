@@ -25,12 +25,17 @@ const RAIO_FEIXE := 0.0009
 const PASSO_TATICO := 0.55
 const PASSO_ANDAR := 0.95
 const PASSO_CORRIDA := 1.5
+## Os braços em primeira pessoa (a malha FPS_Hands) são os mesmos do SCAR e da pistola; os do soco têm o esqueleto do PSX.
+const MAOS_TEXTURAS := {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "normal": "res://assets/modelos/scar/FPS_Hands_N.png",
+	"ao": "res://assets/modelos/scar/FPS_Hands_AO.png"}
 ## Modelos de arma, em escala real (em metros). O cano aponta para -Z, a frente da câmera. "giro" corrige a orientação de
 ## cada modelo; "escala" leva o modelo ao tamanho real (as unidades do FBX não são metros); "deslocamento" põe o modelo na
 ## mão (o cabo fica na origem do braço). "ponta" é a boca do cano, de onde sai a bala e onde acende o clarão; "clarao" é o
 ## tamanho (m) do clarão. "clipe" é a animação do próprio modelo, e "segurar", "disparo" e "recarga" são os tempos (s) dela:
 ## o repouso, o ponto do tiro (o gatilho e a culatra) e os pontos que a recarga percorre, espaçados igualmente de 0 a 1.
 ## "texturas" liga as malhas aos mapas PBR do modelo (cor, normal, metal, rugosidade e oclusão); "*" vale para todas.
+## O soco não atira, então o modelo dele são só os braços ("bracos": true): a guarda (o punho fechado) é o clipe parado, e
+## os jabs e o andar são os outros clipes dele (ver _animar_bracos). Sem "ponta" e "clarao", que são da boca do cano.
 const MODELOS_ARMA := {
 	&"pistola": {"cena": "res://assets/modelos/pistola/pistola_fp.glb", "escala": 0.2455, "giro": PI,
 		"deslocamento": Vector3(0.0027, -1.076, 0.2896), "ponta": Vector3(0.0657, 0.0006, -0.1815), "clarao": 0.2,
@@ -47,19 +52,22 @@ const MODELOS_ARMA := {
 				"metal": "res://assets/modelos/scar/ScarH_Body_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Body_R.png"},
 			"BUTTSTOCK_BARREL": {"albedo": "res://assets/modelos/scar/ScarH_Buttock_D.png", "normal": "res://assets/modelos/scar/ScarH_Buttock_N.png",
 				"metal": "res://assets/modelos/scar/ScarH_Buttock_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Buttock_R.png"},
-			"FPS_Hands": {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "normal": "res://assets/modelos/scar/FPS_Hands_N.png",
-				"ao": "res://assets/modelos/scar/FPS_Hands_AO.png"}}},
+			"FPS_Hands": MAOS_TEXTURAS}},
+	&"soco": {"cena": "res://assets/modelos/bracos/bracos_soco.glb", "escala": 1.0, "giro": PI,
+		"deslocamento": Vector3(-0.22, -1.493, 0.42), "bracos": true,
+		"texturas": {"FPS_Hands": MAOS_TEXTURAS}},
 }
 ## Depois da recarga, a pose da arma volta ao repouso em tantos segundos (sem salto).
 const RETORNO_RECARGA := 0.2
 ## Clarão do tiro: uma marca de luz na boca do cano, a cada bala, por pouco tempo (s).
 const TEMPO_CLARAO := 0.06
 const LUZ_CLARAO := 6.0
-## O soco: DURACAO_SOCO segundos de golpe (a mão vai e volta). Acerta quem está num cone de COS_CONE_SOCO (cosseno do ângulo
-## até a frente), sem parede no meio. ALTURA_PEITO é onde o soco pega no corpo do alvo (m).
-const DURACAO_SOCO := 0.22
+## O soco acerta quem está num cone de COS_CONE_SOCO (cosseno do ângulo até a frente), sem parede no meio. ALTURA_PEITO é
+## onde o soco pega no corpo do alvo (m). O golpe é o clipe dos braços (ver _tocar_jab); TRANSICAO_BRACOS é o tempo (s) em que
+## a pose se mistura ao trocar de clipe (da guarda ao andar, ao golpe e de volta).
 const COS_CONE_SOCO := 0.6
 const ALTURA_PEITO := 1.3
+const TRANSICAO_BRACOS := 0.12
 
 signal acertou(na_cabeca: bool)
 
@@ -106,9 +114,9 @@ var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
 var _laser: MeshInstance3D
 var _feixe: MeshInstance3D
-## A mão do soco (o modelo é montado em _montar_soco) e o tempo do golpe: 1 é repouso; 0 é o começo do soco.
-var _punho: Node3D
-var _soco_t := 1.0
+## O soco: o braço que bate no próximo golpe (o esquerdo e o direito, alternados) e o tempo que falta para o golpe acabar (s).
+var _proximo_soco: StringName = &"soco_esquerdo"
+var _soco_restante := 0.0
 
 
 func _ready() -> void:
@@ -279,7 +287,7 @@ func _projetil_acertou(na_cabeca: bool) -> void:
 ## aparece na mira como num tiro. Não gasta munição; a cadência é a da arma.
 func _socar() -> void:
 	arma.registrar_tiro(_tempo)
-	_soco_t = 0.0
+	_tocar_jab()
 	_tremor = minf(1.0, _tremor + 0.15)
 	var frente := -global_transform.basis.z
 	frente.y = 0.0
@@ -306,56 +314,38 @@ func _socar() -> void:
 		acertou.emit(false)
 
 
-## A mão vai para a frente e volta em DURACAO_SOCO segundos; no ponto do golpe, o punho também desce.
-func _animar_soco(delta: float) -> void:
-	_soco_t = minf(1.0, _soco_t + delta / DURACAO_SOCO)
-	if _punho != null:
-		var golpe := sin(_soco_t * PI)
-		_punho.position = Vector3(0.0, -0.01 * golpe, -0.2 * golpe)
-		_punho.rotation = Vector3(-0.35 * golpe, 0.0, 0.0)
+## O golpe do soco: o braço do lado da vez bate (o esquerdo, depois o direito, e assim por diante). O clipe toca na velocidade
+## que faz o golpe acabar junto com a cadência da arma, quando o próximo soco já pode sair.
+func _tocar_jab() -> void:
+	var golpe := _proximo_soco
+	_proximo_soco = &"soco_direito" if golpe == &"soco_esquerdo" else &"soco_esquerdo"
+	if _animacao_arma == null:
+		return
+	var intervalo := arma.cadencia()
+	# a velocidade global volta a 1 (o andar a deixa mais rápida); o golpe toca na velocidade que o faz caber na cadência
+	_animacao_arma.speed_scale = 1.0
+	_animacao_arma.play(golpe, TRANSICAO_BRACOS, _animacao_arma.get_animation(golpe).length / intervalo)
+	_soco_restante = intervalo
 
 
-## O soco na mão, sem modelo: a manga, o antebraço, a palma e os quatro nós dos dedos, de caixas e cilindros em metros.
-## O pulso fica na origem da arma, e a frente é -Z.
-func _montar_soco() -> Node3D:
-	var mao := Node3D.new()
-	_punho = mao
-	var pele := StandardMaterial3D.new()
-	pele.albedo_color = Color(0.78, 0.6, 0.48)
-	pele.roughness = 0.85
-	var tecido := StandardMaterial3D.new()
-	tecido.albedo_color = Color(0.1, 0.1, 0.11)
-	tecido.roughness = 0.95
-	var antebraco := CylinderMesh.new()
-	antebraco.top_radius = 0.04
-	antebraco.bottom_radius = 0.045
-	antebraco.height = 0.2
-	_peca(mao, antebraco, Vector3(0.0, -0.02, 0.12), pele, Vector3(PI * 0.5, 0.0, 0.0))
-	var manga := CylinderMesh.new()
-	manga.top_radius = 0.05
-	manga.bottom_radius = 0.05
-	manga.height = 0.1
-	_peca(mao, manga, Vector3(0.0, -0.02, 0.2), tecido, Vector3(PI * 0.5, 0.0, 0.0))
-	var palma := BoxMesh.new()
-	palma.size = Vector3(0.095, 0.085, 0.075)
-	_peca(mao, palma, Vector3(0.0, 0.0, -0.035), pele)
-	var junta := BoxMesh.new()
-	junta.size = Vector3(0.082, 0.02, 0.03)
-	for i in 4:  # os dedos dobrados, um sobre o outro, de cima para baixo, na frente da palma
-		_peca(mao, junta, Vector3(0.0, 0.03 - 0.02 * i, -0.085), pele)
-	var polegar := BoxMesh.new()
-	polegar.size = Vector3(0.03, 0.03, 0.06)
-	_peca(mao, polegar, Vector3(-0.052, -0.01, -0.045), pele)
-	return mao
-
-
-static func _peca(pai: Node3D, malha: Mesh, posicao: Vector3, material: Material, giro := Vector3.ZERO) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = malha
-	m.material_override = material
-	m.position = posicao
-	m.rotation = giro
-	pai.add_child(m)
+## A pose dos braços do soco, a cada quadro. Um golpe toca até o fim (ver _tocar_jab). Sem golpe, andando no chão, o clipe do
+## andar roda no ritmo dos passos ("ciclos" são os ciclos por segundo: um ciclo do clipe são dois passos); parado, a guarda
+## (o punho fechado).
+func _animar_bracos(delta: float, ciclos: float) -> void:
+	if _animacao_arma == null:
+		return
+	if _soco_restante > 0.0:
+		_soco_restante = maxf(0.0, _soco_restante - delta)
+		if _soco_restante > 0.0:
+			return
+	if ciclos > 0.0:
+		if _animacao_arma.current_animation != "andar":
+			_animacao_arma.play(&"andar", TRANSICAO_BRACOS)
+		_animacao_arma.speed_scale = ciclos * _animacao_arma.get_animation(&"andar").length
+	else:
+		if _animacao_arma.current_animation != "guarda":
+			_animacao_arma.play(&"guarda", TRANSICAO_BRACOS)
+		_animacao_arma.speed_scale = 1.0
 
 
 ## Onde a bala sai: a boca real do cano, no mundo (sem o balanço, o coice nem a recarga, que são só visuais).
@@ -372,8 +362,8 @@ func _atualizar_visual(delta: float) -> void:
 	var movendo := clampf(horizontal / VELOCIDADE_ANDAR, 0.0, 1.0) if no_chao else 0.0
 	_movimento = lerpf(_movimento, movendo, minf(1.0, 8.0 * delta))
 	# passos: a distância andada no chão marca os passos; cada passo dá um som e uma batida do balanço
+	var passo := PASSO_TATICO if cuidado else lerpf(PASSO_ANDAR, PASSO_CORRIDA, _intensidade)
 	if no_chao and horizontal > 0.2:
-		var passo := PASSO_TATICO if cuidado else lerpf(PASSO_ANDAR, PASSO_CORRIDA, _intensidade)
 		var antes := floorf(_ciclo)
 		_ciclo += horizontal * delta / passo
 		if floorf(_ciclo) != antes:
@@ -415,7 +405,8 @@ func _atualizar_visual(delta: float) -> void:
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
 	# recarga e tiro: a pose vem da animação própria do modelo (ver _animar_arma); a arma não desce por código
 	if arma.corpo_a_corpo:
-		_animar_soco(delta)
+		# o andar dos braços vai no ritmo dos passos: um ciclo do clipe são dois passos
+		_animar_bracos(delta, horizontal / (2.0 * passo) if no_chao and horizontal > 0.2 else 0.0)
 	elif _animacao_arma != null:
 		_animar_arma(delta)
 	var destino: Vector3 = alvo_arma + balanco
@@ -430,10 +421,13 @@ func _atualizar_visual(delta: float) -> void:
 	var oscila := Vector3((batida - 0.5) * lerpf(0.012, 0.03, _intensidade) * _movimento * cuidado_f ,
 		passada * lerpf(0.006, 0.02, _intensidade) * _movimento * cuidado_f,
 		passada * 0.025 * _movimento * _intensidade)
-	var frente_camera := (camera.global_transform.basis * Vector3.FORWARD).normalized()
-	var mira_local: Vector3 = camera.to_local(Balistica.ponto_de_mira(self, camera.global_position, frente_camera))
-	_arma_visual.basis = (_convergencia(_arma_visual.position, mira_local, _luz_cano.position)
-		* Basis.from_euler(oscila) * Basis.from_euler(_coice.angulo))
+	# o soco não converge para a mira: os braços seguem a câmera e o balanço, sem virar para o centro da tela
+	var convergencia := Basis.IDENTITY
+	if not arma.corpo_a_corpo:
+		var frente_camera := (camera.global_transform.basis * Vector3.FORWARD).normalized()
+		var mira_local: Vector3 = camera.to_local(Balistica.ponto_de_mira(self, camera.global_position, frente_camera))
+		convergencia = _convergencia(_arma_visual.position, mira_local, _luz_cano.position)
+	_arma_visual.basis = convergencia * Basis.from_euler(oscila) * Basis.from_euler(_coice.angulo)
 
 
 ## Onde a arma fica quando se mira: cada modelo pode ter a sua (o SCAR põe a alça sobre o centro da tela); senão, a padrão.
@@ -652,17 +646,15 @@ func _atualizar_modelo() -> void:
 	var ponta := Vector3(0.0, 0.0, -0.45)
 	_tamanho_clarao = 0.2
 	if MODELOS_ARMA.has(arma.id):
-		ponta = MODELOS_ARMA[arma.id]["ponta"]
-		_tamanho_clarao = float(MODELOS_ARMA[arma.id]["clarao"])
+		ponta = MODELOS_ARMA[arma.id].get("ponta", ponta)
+		_tamanho_clarao = float(MODELOS_ARMA[arma.id].get("clarao", _tamanho_clarao))
 	_luz_cano.position = ponta
 	_clarao.position = ponta
 
 
 func _montar_modelo(id: StringName) -> Node3D:
 	_animacao_arma = null
-	_punho = null
-	if id == &"soco":
-		return _montar_soco()
+	_soco_restante = 0.0
 	if not MODELOS_ARMA.has(id):
 		return Node3D.new()
 	var cfg: Dictionary = MODELOS_ARMA[id]
@@ -673,6 +665,12 @@ func _montar_modelo(id: StringName) -> Node3D:
 	modelo.position = cfg["deslocamento"]
 	_aplicar_texturas(modelo, cfg["texturas"])
 	_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if cfg.get("bracos", false):
+		# os braços do soco: a guarda (o punho fechado) é o repouso, e o andar também roda em loop (ver _animar_bracos)
+		_animacao_arma.get_animation(&"guarda").loop_mode = Animation.LOOP_LINEAR
+		_animacao_arma.get_animation(&"andar").loop_mode = Animation.LOOP_LINEAR
+		_animacao_arma.play(&"guarda")
+		return modelo
 	_pose_anterior = float(cfg["segurar"])
 	_retorno_t = RETORNO_RECARGA
 	_animacao_arma.play(cfg["clipe"])

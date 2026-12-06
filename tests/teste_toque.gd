@@ -259,6 +259,27 @@ func _run() -> void:
 	_check("ATIRAR com o soco na mão soca quem está na frente", alvo.vida < vida_alvo,
 		"%.0f -> %.0f" % [vida_alvo, alvo.vida])
 	_check("o soco não gasta munição", jogador.arma.id == &"soco" and jogador.arma.municao == 0)
+	# os braços do soco alternam: o primeiro golpe é o esquerdo; o próximo, depois da cadência, é o direito; e a guarda volta
+	var ap: AnimationPlayer = jogador._animacao_arma
+	_check("o primeiro soco é com o braço esquerdo", ap.current_animation == "soco_esquerdo", ap.current_animation)
+	await _quadros(35)
+	_check("passada a cadência, os braços voltam à guarda", ap.current_animation == "guarda", ap.current_animation)
+	_toca(14, pos_atirar, true)
+	await _quadros(3)
+	_toca(14, pos_atirar, false)
+	await _quadros(4)
+	_check("o segundo soco é com o braço direito", ap.current_animation == "soco_direito", ap.current_animation)
+	await _quadros(60)
+	_check("sem soco, a guarda roda na velocidade normal", ap.current_animation == "guarda" and is_equal_approx(ap.speed_scale, 1.0),
+		"%s, x%.2f" % [ap.current_animation, ap.speed_scale])
+	# andando com o soco na mão, os braços vão para o andar; o joystick vai para trás, longe do alvo da frente
+	_toca(9, jc + Vector2(0.0, raio_j), true)
+	await _quadros(30)
+	_check("andando com o soco na mão, os braços vão para o andar", ap.current_animation == "andar", ap.current_animation)
+	_toca(9, jc + Vector2(0.0, raio_j), false)
+	await _quadros(60)
+	_check("parado, os braços voltam à guarda na velocidade normal", ap.current_animation == "guarda" and is_equal_approx(ap.speed_scale, 1.0),
+		"%s, x%.2f" % [ap.current_animation, ap.speed_scale])
 
 	# com o toque desligado, nada chega ao jogo
 	toque.ativo = false

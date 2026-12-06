@@ -60,6 +60,11 @@ func _init(arma_id: StringName = &"pistola") -> void:
 	_recarga = float(d["recarga"])
 
 
+## O intervalo entre dois tiros (s): a cadência. O golpe do soco usa o mesmo tempo, para acabar junto com o próximo soco.
+func cadencia() -> float:
+	return _cadencia
+
+
 func pode_atirar(agora: float) -> bool:
 	return (municao > 0 or corpo_a_corpo) and not recarregando() and agora >= _proximo_tiro
 

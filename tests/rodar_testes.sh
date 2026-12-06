@@ -17,6 +17,7 @@ TESTES=(
 	teste_partida
 	teste_modo_livre
 	teste_toque
+	teste_bracos
 	teste_hud
 	teste_realismo
 	teste_centro_plano
