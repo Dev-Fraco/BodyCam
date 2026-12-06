@@ -3,22 +3,28 @@ extends Node3D
 ## Mapa de treino: uma garagem subterrânea (47 × 54 m, teto a cerca de 6,6 m), modelo preparado por tools/montar_garagem.py.
 ## Os jogadores nascem dentro dela: o azul na ala oeste e o laranja na leste, os dois ao norte. O que encosta no chão (piso,
 ## paredes, colunas, pilha de pneus, escada e caixas) tem colisão e entra na malha de navegação dos bots. O teto tem
-## colisão à parte, fora da malha: é o que o eco mede para saber que o lugar é um galpão (ver Eco). Cada faixa de luz do
-## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o concreto do modelo
-## (wet_road do GLB) com um verniz, que reflete o teto pelas sondas de reflexo (ver _sondas_de_reflexo()).
+## colisão à parte, fora da malha: é o que o eco mede para saber que o lugar é um galpão (ver Eco). A grade de lâmpadas
+## cobre o teto inteiro (ver _completar_grade_de_luzes): cada lâmpada acende um foco com feixe visível (ver Iluminacao). O
+## piso é o concreto do modelo (wet_road do GLB) com um verniz, que reflete o teto pelas sondas de reflexo (ver
+## _sondas_de_reflexo()) e recebe a luz de todas as lâmpadas por um mapa de luz (ver _iluminar_piso()).
 
 const MODELO := "res://assets/modelos/garagem/garagem.glb"
 ## Altura dos nascimentos e dos pontos de patrulha. O piso da garagem tem a face de cima em y = 0,027.
 const ALTURA_PISO := 0.03
-## As faixas de luz do teto: o modelo tem 20 na metade norte, em 5 fileiras de 3,86 m (a mais perto do centro fica em
-## z ≈ -8,3). Cada uma dessas fileiras ganha FILEIRAS_NO_SUL cópias para o sul, no mesmo passo, até z ≈ 22,6.
+## A grade de lâmpadas (ver _completar_grade_de_luzes): o modelo traz quatro colunas no centro e cinco fileiras no norte, no
+## passo PASSO_FILEIRAS. A grade completa as colunas, no passo PASSO_COLUNAS, até LIMITE_COLUNAS (perto das paredes), e vai até
+## a fileira FIM_SUL, no sul.
 const PASSO_FILEIRAS := 3.86
-const FILEIRAS_NO_SUL := 8
+const PASSO_COLUNAS := 5.5
+const LIMITE_COLUNAS := 21.0
+const FIM_SUL := 26.5
 ## Camada 2 (bit 1) das malhas do mapa: as sondas de reflexo só veem as malhas com este bit, não os personagens.
 const CAMADA_DO_MAPA := 2
 
 var regiao: NavigationRegion3D
 var modelo: Node3D
+## A posição de cada foco do teto (no mundo): o mapa de luz do piso é calculado a partir delas.
+var posicoes_das_luzes: Array[Vector3] = []
 ## Cinco nascimentos por time, na ala de cada lado, ao norte (a faixa de luz de teto cobre essa parte).
 var nascimento_azul: Array[Vector3] = [
 	Vector3(-18.0, ALTURA_PISO, -21.0), Vector3(-18.0, ALTURA_PISO, -19.0), Vector3(-18.0, ALTURA_PISO, -17.0),
@@ -60,9 +66,11 @@ func construir() -> void:
 	modelo = (load(MODELO) as PackedScene).instantiate()
 	add_child(modelo)
 	var faixas: Array[MeshInstance3D] = []
+	var piso: MeshInstance3D = null
 	for mi in _malhas(modelo):
 		var nome := String(mi.name)
-		_pintar_piso(mi)
+		if _pintar_piso(mi):
+			piso = mi
 		if nome.begins_with("colisao_"):
 			_colisor(mi, regiao)
 		elif nome.begins_with("teto_"):
@@ -70,10 +78,14 @@ func construir() -> void:
 		elif nome.begins_with("luz_"):
 			_luz(mi)
 			faixas.append(mi)
-	_copiar_faixas_para_o_sul(faixas)
+	_completar_grade_de_luzes(faixas)
 	# as sondas de reflexo só veem as malhas do mapa: elas ganham a camada CAMADA_DO_MAPA (os personagens ficam de fora)
 	for mi in _malhas(self):
 		mi.layers |= CAMADA_DO_MAPA
+	# o piso tem camada própria: as lâmpadas não o iluminam (ele recebe a luz pelo mapa de luz) e as sondas não o veem
+	if piso != null:
+		piso.layers = Iluminacao.CAMADA_DO_PISO
+		_iluminar_piso(piso)
 	_sondas_de_reflexo()
 	regiao.bake_navigation_mesh(false)
 
@@ -84,31 +96,96 @@ func _centro_no_mundo(mi: MeshInstance3D) -> Vector3:
 	return mi.global_transform * mi.get_aabb().get_center()
 
 
-## As faixas de luz do norte (a fileira mais perto do centro, de maior z) ganham uma cópia a cada passo, para o sul, com a
-## mesma luz: o galpão fica com a mesma grade do norte até a parede do sul.
-func _copiar_faixas_para_o_sul(faixas: Array[MeshInstance3D]) -> void:
-	var z_mais_perto := -INF
+## A grade de lâmpadas do teto: as colunas e as fileiras (ver _colunas_da_grade e _fileiras_da_grade). Cada posição da grade
+## que o modelo não tem ganha uma cópia da lâmpada do modelo mais perto, deslocada para o lugar dela, com o seu foco.
+func _completar_grade_de_luzes(faixas: Array[MeshInstance3D]) -> void:
+	var centros: Array[Vector3] = []
 	for mi in faixas:
-		z_mais_perto = maxf(z_mais_perto, _centro_no_mundo(mi).z)
-	for mi in faixas:
-		if absf(_centro_no_mundo(mi).z - z_mais_perto) > 0.05:
-			continue
-		for k in range(1, FILEIRAS_NO_SUL + 1):
-			var copia := mi.duplicate() as MeshInstance3D
-			copia.name = "faixa_sul_%s_%d" % [mi.name, k]
+		centros.append(_centro_no_mundo(mi))
+	var colunas := _colunas_da_grade(centros)
+	var fileiras := _fileiras_da_grade(centros)
+	for x in colunas:
+		for z in fileiras:
+			var alvo := Vector3(x, 0.0, z)
+			var i := _indice_mais_perto(centros, alvo)
+			if Vector2(centros[i].x - x, centros[i].z - z).length() < 0.3:
+				continue
+			var copia := faixas[i].duplicate() as MeshInstance3D
 			add_child(copia)
-			copia.global_transform = mi.global_transform
-			copia.global_position += Vector3(0.0, 0.0, PASSO_FILEIRAS * k)
+			copia.global_transform = faixas[i].global_transform
+			copia.global_position += Vector3(alvo.x - centros[i].x, 0.0, alvo.z - centros[i].z)
 			_luz(copia)
 
 
+## As colunas da grade: as do modelo (uma por x, no centro) e mais colunas para os dois lados, no passo PASSO_COLUNAS, até
+## LIMITE_COLUNAS (a parede fica além dele).
+func _colunas_da_grade(centros: Array[Vector3]) -> Array[float]:
+	var colunas: Array[float] = []
+	for c in centros:
+		var nova := true
+		for x in colunas:
+			if absf(x - c.x) < 0.3:
+				nova = false
+		if nova:
+			colunas.append(c.x)
+	colunas.sort()
+	var esquerda := colunas[0]
+	var direita := colunas[colunas.size() - 1]
+	while esquerda - PASSO_COLUNAS >= -LIMITE_COLUNAS:
+		esquerda -= PASSO_COLUNAS
+		colunas.append(esquerda)
+	while direita + PASSO_COLUNAS <= LIMITE_COLUNAS:
+		direita += PASSO_COLUNAS
+		colunas.append(direita)
+	return colunas
+
+
+## As fileiras da grade: a partir da fileira mais ao norte do modelo, de PASSO_FILEIRAS em PASSO_FILEIRAS, até FIM_SUL.
+func _fileiras_da_grade(centros: Array[Vector3]) -> Array[float]:
+	var norte := INF
+	for c in centros:
+		norte = minf(norte, c.z)
+	var fileiras: Array[float] = []
+	var z := norte
+	while z <= FIM_SUL:
+		fileiras.append(z)
+		z += PASSO_FILEIRAS
+	return fileiras
+
+
+## O índice da lâmpada mais perto de alvo, no plano (x e z).
+func _indice_mais_perto(centros: Array[Vector3], alvo: Vector3) -> int:
+	var melhor := 0
+	var menor := INF
+	for i in centros.size():
+		var distancia := Vector2(centros[i].x - alvo.x, centros[i].z - alvo.z).length()
+		if distancia < menor:
+			menor = distancia
+			melhor = i
+	return melhor
+
+
 ## O piso (o material wet_road do GLB) ganha o verniz do shader piso_garagem. A cor vem do próprio material do GLB.
-func _pintar_piso(mi: MeshInstance3D) -> void:
+## Devolve true se a malha é o piso.
+func _pintar_piso(mi: MeshInstance3D) -> bool:
+	var pintou := false
 	var malha := mi.mesh
 	for s in malha.get_surface_count():
 		var original := malha.surface_get_material(s) as StandardMaterial3D
 		if original and original.resource_name.to_lower().begins_with("wet_road"):
 			mi.set_surface_override_material(s, Iluminacao.material_piso(original.albedo_color))
+			pintou = true
+	return pintou
+
+
+## A luz das lâmpadas no piso: o mapa de luz (Iluminacao.mapa_de_luz) cobre a área do piso, e o shader o soma por cima da cor.
+func _iluminar_piso(piso: MeshInstance3D) -> void:
+	var area := piso.global_transform * piso.get_aabb()
+	var origem := Vector2(area.position.x, area.position.z)
+	var tamanho := Vector2(area.size.x, area.size.z)
+	var mat := piso.get_surface_override_material(0) as ShaderMaterial
+	mat.set_shader_parameter("tex_luz_piso", Iluminacao.mapa_de_luz(posicoes_das_luzes, origem, tamanho))
+	mat.set_shader_parameter("area_luz", Vector4(origem.x, origem.y, tamanho.x, tamanho.y))
 
 
 ## As sondas de reflexo do piso: duas, uma em cada metade da garagem. Cada uma tira uma imagem da sala uma vez, no começo,
@@ -160,6 +237,7 @@ func _luz(mi: MeshInstance3D) -> void:
 	var foco := Iluminacao.criar_spot()
 	add_child(foco)
 	foco.global_position = base
+	posicoes_das_luzes.append(base)
 	var feixe := Iluminacao.criar_feixe(base.y - Iluminacao.ALTURA_PISO)
 	add_child(feixe)
 	feixe.global_position = base

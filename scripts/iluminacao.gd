@@ -19,6 +19,13 @@ const INTENSIDADE_FEIXE := 0.03
 const ALTURA_PISO := 0.027
 const SEGMENTOS := 24
 const TAMANHO_TEXTURA := 512
+## Camada do piso (bit 3, valor 4): o piso fica nela sozinho. As lâmpadas não o iluminam (ele recebe a luz pelo mapa de luz,
+## ver mapa_de_luz) e as sondas de reflexo não o veem.
+const CAMADA_DO_PISO := 4
+const MASCARA_SEM_PISO := ((1 << 20) - 1) - CAMADA_DO_PISO
+## Mapa de luz do piso: um pixel a cada PASSO_MAPA metros, e até onde a luz de cada lâmpada chega no mapa.
+const PASSO_MAPA := 0.5
+const RAIO_LUZ_PISO := 10.0
 
 ## Texturas e materiais já gerados, por chave: cada ruído é gerado uma vez (o Godot o faz numa thread).
 static var _texturas: Dictionary = {}
@@ -92,7 +99,33 @@ static func material_piso(cor: Color) -> ShaderMaterial:
 	return mat
 
 
+## O mapa de luz do piso: a soma, pixel a pixel, da luz de cada lâmpada sobre o piso. Cada lâmpada espalha luz pela lei do
+## cosseno e do inverso do quadrado, a partir da altura do foco; a textura guarda essa soma (no canal vermelho, sem normalizar)
+## e o shader a multiplica pela cor do concreto. Assim o piso recebe a luz de todas as lâmpadas. Ele não pode depender só dos
+## focos: a malha do piso é uma só, e o motor limita quantas luzes uma malha recebe.
+static func mapa_de_luz(focos: Array[Vector3], origem: Vector2, tamanho: Vector2) -> ImageTexture:
+	var largura := int(ceil(tamanho.x / PASSO_MAPA))
+	var profundidade := int(ceil(tamanho.y / PASSO_MAPA))
+	var imagem := Image.create(largura, profundidade, false, Image.FORMAT_RF)
+	var raio := int(ceil(RAIO_LUZ_PISO / PASSO_MAPA))
+	for foco in focos:
+		var altura := foco.y - ALTURA_PISO
+		var cx := (foco.x - origem.x) / PASSO_MAPA
+		var cz := (foco.z - origem.y) / PASSO_MAPA
+		for j in range(maxi(0, int(cz) - raio), mini(profundidade, int(cz) + raio + 1)):
+			for i in range(maxi(0, int(cx) - raio), mini(largura, int(cx) + raio + 1)):
+				var dx := (i + 0.5 - cx) * PASSO_MAPA
+				var dz := (j + 0.5 - cz) * PASSO_MAPA
+				var d2 := dx * dx + dz * dz
+				if d2 > RAIO_LUZ_PISO * RAIO_LUZ_PISO:
+					continue
+				var luz := pow(altura * altura / (altura * altura + d2), 1.5)
+				imagem.set_pixel(i, j, Color(imagem.get_pixel(i, j).r + luz, 0.0, 0.0, 1.0))
+	return ImageTexture.create_from_image(imagem)
+
+
 ## O foco de uma lâmpada, sem sombra. O SpotLight3D ilumina para -Z, e a rotação de -90° em X o põe apontando para o piso.
+## Os focos não iluminam o piso (ver CAMADA_DO_PISO): ele recebe a luz pelo mapa de luz.
 static func criar_spot() -> SpotLight3D:
 	var foco := SpotLight3D.new()
 	foco.rotation.x = -PI * 0.5
@@ -101,6 +134,7 @@ static func criar_spot() -> SpotLight3D:
 	foco.spot_range = ALCANCE_FOCO
 	foco.spot_angle = ANGULO_FOCO
 	foco.shadow_enabled = false
+	foco.light_cull_mask = MASCARA_SEM_PISO
 	return foco
 
 

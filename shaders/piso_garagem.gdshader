@@ -1,6 +1,7 @@
 // Piso da garagem: o concreto do modelo (a cor do material wet_road do GLB), com um verniz brilhante por cima.
-// O verniz é a segunda camada de reflexo (CLEARCOAT): reflete o teto e as luzes pelas sondas de reflexo do mapa, e cada
-// foco faz o seu brilho. As manchas, os grãos e o microrrelevo são texturas de ruído geradas em tempo de execução
+// O verniz é a segunda camada de reflexo (CLEARCOAT): reflete o teto e as luzes pelas sondas de reflexo do mapa.
+// A luz das lâmpadas não vem dos focos (o piso tem camada própria): vem do mapa de luz tex_luz_piso, somado por cima da
+// cor. As manchas, os grãos e o microrrelevo são texturas de ruído geradas em tempo de execução
 // (Iluminacao.textura_piso), tileáveis e com mipmaps. Onde o verniz está gasto, o reflexo fica mais fosco.
 shader_type spatial;
 
@@ -25,6 +26,12 @@ uniform float rugosidade_verniz : hint_range(0.0, 0.5) = 0.07;
 
 // onde o verniz está gasto (nas manchas): menos brilho e reflexo mais borrado
 uniform float desgaste : hint_range(0.0, 1.0) = 0.6;
+
+// a luz das lâmpadas: o mapa de luz cobre a área do piso (area_luz = x0, z0, largura, profundidade, em metros)
+uniform sampler2D tex_luz_piso : filter_linear, repeat_disable;
+uniform vec4 area_luz = vec4(-24.0, -28.0, 48.0, 58.0);
+uniform vec3 cor_luz = vec3(1.0, 0.93, 0.82);
+uniform float forca_luz : hint_range(0.0, 4.0) = 1.0;
 
 varying vec3 posicao;
 
@@ -51,4 +58,8 @@ void fragment() {
 
 	CLEARCOAT = verniz * (1.0 - 0.4 * gasto);
 	CLEARCOAT_ROUGHNESS = clamp(rugosidade_verniz + 0.25 * gasto, 0.01, 1.0);
+
+	// a luz das lâmpadas que cai no piso: a soma do mapa de luz, tingida pela cor do concreto
+	float luz = texture(tex_luz_piso, (posicao.xz - area_luz.xy) / area_luz.zw).r;
+	EMISSION = cor * cor_luz * (luz * forca_luz);
 }

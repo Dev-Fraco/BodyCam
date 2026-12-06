@@ -108,7 +108,7 @@ func _testa_colisao(p) -> void:
 ## Luzes: um foco de cena por faixa, sem sombra, na altura do teto; não há sol. (Iluminacao e teste_iluminacao cobrem o resto.)
 func _testa_luzes(p) -> void:
 	var focos: Array = p.mapa.find_children("*", "SpotLight3D", false, false)
-	_check("um foco de cena por faixa de luz (52: 20 do modelo e 32 copiados para o sul)", focos.size() == 52, str(focos.size()))
+	_check("um foco de cena por lâmpada da grade (112: 8 colunas × 14 fileiras)", focos.size() == 112, str(focos.size()))
 	var com_sombra := 0
 	var fora_da_faixa := 0
 	for l in focos:
@@ -117,7 +117,7 @@ func _testa_luzes(p) -> void:
 			com_sombra += 1
 		if luz.global_position.y < 3.5 or luz.global_position.y > 4.6:
 			fora_da_faixa += 1
-	_check("os focos não projetam sombra (20 mapas de sombra pesariam no celular)", com_sombra == 0, str(com_sombra))
+	_check("os focos não projetam sombra (112 mapas de sombra pesariam no celular)", com_sombra == 0, str(com_sombra))
 	_check("os focos ficam na altura da faixa de teto (entre 3,5 e 4,6 m)", fora_da_faixa == 0, str(fora_da_faixa))
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
 	_check("não há sol na cena", sois == 0, str(sois))
