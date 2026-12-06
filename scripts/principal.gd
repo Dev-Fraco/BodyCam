@@ -36,6 +36,8 @@ func _ready() -> void:
 	acustica = Acustica.new()
 	add_child(acustica)
 	acustica.definir_ouvinte(jogador.camera)
+	# os arbustos do campo: a floresta (e o eco que se espalha nela) sai da posição real de cada um
+	acustica.definir_vegetacao(mapa.arbustos.posicoes())
 	jogador.disparou.connect(acustica.tocar_disparo)
 	if com_bots:
 		for i in 4:

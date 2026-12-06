@@ -13,6 +13,8 @@ const SEMENTE := 2027
 ## Área do sorteio (x, z) e o que fica de fora: o centro do campo (FORA, sem arbustos) e as pontas dos nascimentos.
 const AREA := Rect2(-19.0, -15.0, 38.0, 30.0)
 const FORA := Rect2(-9.5, -8.5, 19.0, 17.0)
+## Posição de cada arbusto no mundo: o eco da floresta usa (ver posicoes()).
+var _posicoes := PackedVector3Array()
 
 
 func construir(mapa: Mapa) -> void:
@@ -35,10 +37,16 @@ func construir(mapa: Mapa) -> void:
 		mm.custom_aabb = AABB(Vector3(-20.0, -2.0, -16.0), Vector3(40.0, 6.0, 32.0))
 		for i in lugares.size():
 			mm.set_instance_transform(i, lugares[i])
+			_posicoes.append(lugares[i].origin)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = caminho.get_file().get_basename()
 		mmi.multimesh = mm
 		add_child(mmi)
+
+
+## Posição de cada arbusto, no mundo (é o que a acústica usa para a floresta e para o eco espalhado).
+func posicoes() -> PackedVector3Array:
+	return _posicoes
 
 
 ## A malha do único nó de um modelo do kit (o modelo é descartado; a malha fica).

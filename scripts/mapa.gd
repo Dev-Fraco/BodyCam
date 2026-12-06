@@ -23,18 +23,21 @@ const SEMENTE_RELEVO := 1407
 const ALCANCE_TRANSICAO := 4.0
 ## Tipos de material: cada um vira um StandardMaterial3D com texturas PBR reais (CC0, Poly Haven) em mapeamento triplanar.
 ## "arquivos" é [difusa, normal, rugosidade, canal da rugosidade (0 = vermelho, 1 = verde do pacote ARM)].
+## Absorção (fração do som que a superfície absorve; o resto volta como eco, ver Eco). Materiais de cada tipo estão em
+## MATERIAIS["absorcao"]; a barreira de concreto e a caixa militar usam este valor.
+const ABSORCAO_OBJETO := 0.08
 const TIPO_CAIXA := "caixa"
 const TIPO_BLOCO := "bloco"
 const TIPO_GRAMA := "grama"
 const TIPO_CASCALHO := "cascalho"
 const MATERIAIS := {
-	"caixa": {"pasta": "brown_planks_03", "escala": 0.6,
+	"caixa": {"pasta": "brown_planks_03", "escala": 0.6, "absorcao": 0.12,
 		"arquivos": ["brown_planks_03_diff.jpg", "brown_planks_03_normal.jpg", "brown_planks_03_rough.jpg", 0]},
-	"bloco": {"pasta": "concrete_wall_001", "escala": 0.25,
+	"bloco": {"pasta": "concrete_wall_001", "escala": 0.25, "absorcao": 0.04,
 		"arquivos": ["concrete_wall_001_diff.jpg", "concrete_wall_001_normal.jpg", "concrete_wall_001_rough.jpg", 0]},
-	"grama": {"pasta": "aerial_grass_rock", "escala": 0.35,
+	"grama": {"pasta": "aerial_grass_rock", "escala": 0.35, "absorcao": 0.6,
 		"arquivos": ["textures/aerial_grass_rock_diff_1k.jpg", "textures/aerial_grass_rock_nor_gl_1k.jpg", "textures/aerial_grass_rock_rough_1k.jpg", 0]},
-	"cascalho": {"pasta": "bicolour_gravel", "escala": 0.5,
+	"cascalho": {"pasta": "bicolour_gravel", "escala": 0.5, "absorcao": 0.45,
 		"arquivos": ["textures/bicolour_gravel_diff_1k.jpg", "textures/bicolour_gravel_nor_gl_1k.jpg", "textures/bicolour_gravel_arm_1k.jpg", 1]},
 }
 ## Zonas de piso em metros (x, z), já reduzidas: a grama é o canto sudoeste; o cascalho, o nordeste.
@@ -51,6 +54,8 @@ const TAMANHO_CAIXA_MILITAR := Vector3(1.82, 0.30, 0.98)
 const CENTRO_CAIXA_MILITAR := Vector3(0.0, 0.15, -0.18)
 
 var regiao: NavigationRegion3D
+## Arbustos do campo: o eco da floresta lê as posições deles (ver Vegetacao.posicoes).
+var arbustos: Vegetacao
 var _ruido: FastNoiseLite
 ## Zonas que ficam planas: a terra não sobe nelas (a laje de grama, a de cascalho, o centro e as pontas de nascimento).
 var _zonas_planas: Array[Rect2] = [
@@ -102,7 +107,7 @@ func construir() -> void:
 	_perimetro()
 	_quintal()
 	# arbustos espalhados pelo campo
-	var arbustos := Vegetacao.new()
+	arbustos = Vegetacao.new()
 	add_child(arbustos)
 	arbustos.construir(self)
 	regiao.bake_navigation_mesh(false)
@@ -179,6 +184,7 @@ func _perimetro() -> void:
 func _limite(pos: Vector3, tamanho: Vector3) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.position = pos
+	corpo.set_meta("absorcao", ABSORCAO_OBJETO)
 	var colisor := CollisionShape3D.new()
 	var forma := BoxShape3D.new()
 	forma.size = tamanho
@@ -224,6 +230,7 @@ func _caixa(pos: Vector3, tamanho: Vector3, giro: float, tipo: String) -> Static
 	var bloco := StaticBody3D.new()
 	bloco.position = pos
 	bloco.rotation.y = giro
+	bloco.set_meta("absorcao", float(MATERIAIS[tipo]["absorcao"]))
 	var colisor := CollisionShape3D.new()
 	var forma := BoxShape3D.new()
 	forma.size = tamanho
@@ -256,6 +263,7 @@ func _prop(caminho: String, pos: Vector3, giro: float, tamanho: Vector3, centro:
 	forma.size = tamanho
 	colisor.shape = forma
 	colisor.position = centro
+	corpo.set_meta("absorcao", ABSORCAO_OBJETO)
 	corpo.add_child(colisor)
 	var cena: PackedScene = load(caminho)
 	corpo.add_child(cena.instantiate())
