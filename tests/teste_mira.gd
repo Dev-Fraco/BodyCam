@@ -196,13 +196,13 @@ func _testa_cena() -> void:
 	_check("o contraste sobe e a exposição não passa de 1, para as luzes não estourarem",
 		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 1.0,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	# a garagem é fechada: nada de sol, e a luz vem dos 52 focos das faixas do teto (sem sombra, sem luz omni)
+	# a garagem é fechada: nada de sol, e a luz vem dos 112 focos da grade de lâmpadas (sem sombra, sem luz omni)
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
 	# só as luzes do mapa: o clarão do cano é do jogador, e fica fora da conta
 	var focos: int = p.mapa.find_children("*", "SpotLight3D", true, false).size()
 	var omnis: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
-	_check("a garagem não tem sol, tem os 52 focos das faixas do teto e nenhuma luz omni",
-		sois == 0 and focos == 52 and omnis == 0, "sol %d, focos %d, omni %d" % [sois, focos, omnis])
+	_check("a garagem não tem sol, tem os 112 focos da grade de lâmpadas e nenhuma luz omni",
+		sois == 0 and focos == 112 and omnis == 0, "sol %d, focos %d, omni %d" % [sois, focos, omnis])
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))
