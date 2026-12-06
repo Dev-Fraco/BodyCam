@@ -37,8 +37,11 @@ uniform float forca_luz : hint_range(0.0, 4.0) = 1.0;
 varying vec3 posicao;
 
 void vertex() {
-	// o piso não tem rotação: a tangente vai para +X e a binormal para -Z, como o mapa de normais espera
+	// o piso não tem rotação. A malha do GLB tem as normais viradas para baixo (a face de cima sai com -Y), e por isso o
+	// reflexo caía para dentro do piso e as sondas não apareciam. Aqui a normal é fixa para cima, e a tangente (+X) e a
+	// binormal (-Z) seguem o mapa de normais.
 	posicao = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = vec3(0.0, 1.0, 0.0);
 	TANGENT = vec3(1.0, 0.0, 0.0);
 	BINORMAL = vec3(0.0, 0.0, -1.0);
 }
