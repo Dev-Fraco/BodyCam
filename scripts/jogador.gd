@@ -28,6 +28,10 @@ const PASSO_CORRIDA := 1.5
 ## Os braços em primeira pessoa (a malha FPS_Hands) são os mesmos do SCAR e da pistola; os do soco têm o esqueleto do PSX.
 const MAOS_TEXTURAS := {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "normal": "res://assets/modelos/scar/FPS_Hands_N.png",
 	"ao": "res://assets/modelos/scar/FPS_Hands_AO.png"}
+## O soldado da Sketchfab (scripts/soldado.gd) é o corpo e os braços do jogador: as mangas e as luvas dele substituem os braços
+## de cada arma (que seguem com o próprio esqueleto e as próprias animações), e a parte de baixo do corpo aparece ao olhar
+## para baixo. Com false, volta o que havia antes: os braços das armas, e nenhum corpo por baixo da câmera.
+const USAR_SOLDADO := true
 ## Modelos de arma, em escala real (em metros). O cano aponta para -Z, a frente da câmera. "giro" corrige a orientação de
 ## cada modelo; "escala" leva o modelo ao tamanho real (as unidades do FBX não são metros); "deslocamento" põe o modelo na
 ## mão (o cabo fica na origem do braço). "ponta" é a boca do cano, de onde sai a bala e onde acende o clarão; "clarao" é o
@@ -36,12 +40,18 @@ const MAOS_TEXTURAS := {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "
 ## "texturas" liga as malhas aos mapas PBR do modelo (cor, normal, metal, rugosidade e oclusão); "*" vale para todas.
 ## O soco não atira, então o modelo dele são só os braços ("bracos": true): a guarda (o punho fechado) é o clipe parado, e
 ## os jabs e o andar são os outros clipes dele (ver _animar_bracos). Sem "ponta" e "clarao", que são da boca do cano.
+## "malhas_bracos" são as malhas dos braços do modelo, que o soldado substitui quando USAR_SOLDADO está ligado. "bracos_ossos" são,
+## de cada lado, os ossos do rig que seguem os três pedaços do braço do soldado: "sup" (ombro ao cotovelo), "ante" (cotovelo ao
+## pulso) e "mao" (ver Soldado.prender_bracos). O soco também tem esses ossos, e os seus clipes os movem.
 const MODELOS_ARMA := {
 	&"pistola": {"cena": "res://assets/modelos/pistola/pistola_fp.glb", "escala": 0.2455, "giro": PI,
 		"deslocamento": Vector3(0.0027, -1.076, 0.2896), "ponta": Vector3(0.0657, 0.0006, -0.1815), "clarao": 0.2,
 		"mira": Vector3(-0.0661, -0.0001, -0.30),
 		"clipe": "Pistola", "segurar": 2.7093, "disparo": 2.7923, "recarga": [0.0, 0.835, 1.792, 2.7083],
-		"texturas": {}},
+		"texturas": {},
+		"malhas_bracos": ["SCAR_Bracos_FP"],
+		"bracos_ossos": {"L": {"sup": "DEF-upper_arm.L_054", "ante": "DEF-forearm.L_056", "mao": "DEF-hand.L_058"},
+			"R": {"sup": "DEF-upper_arm.R_084", "ante": "DEF-forearm.R_086", "mao": "DEF-hand.R_088"}}},
 	&"scar": {"cena": "res://assets/modelos/scar/FP_ScarH.fbx", "escala": 0.077, "giro": PI,
 		"deslocamento": Vector3(0.0, 0.07, -0.09), "ponta": Vector3(0.0, 0.093, -0.5465), "clarao": 0.34,
 		"mira": Vector3(0.0, -0.17, -0.36),
@@ -52,10 +62,16 @@ const MODELOS_ARMA := {
 				"metal": "res://assets/modelos/scar/ScarH_Body_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Body_R.png"},
 			"BUTTSTOCK_BARREL": {"albedo": "res://assets/modelos/scar/ScarH_Buttock_D.png", "normal": "res://assets/modelos/scar/ScarH_Buttock_N.png",
 				"metal": "res://assets/modelos/scar/ScarH_Buttock_M.png", "rugosidade": "res://assets/modelos/scar/ScarH_Buttock_R.png"},
-			"FPS_Hands": MAOS_TEXTURAS}},
+			"FPS_Hands": MAOS_TEXTURAS},
+		"malhas_bracos": ["FPS_Hands"],
+		"bracos_ossos": {"L": {"sup": "upper_arm.L", "ante": "forearm.L", "mao": "hand.L"},
+			"R": {"sup": "upper_arm.R", "ante": "forearm.R", "mao": "hand.R"}}},
 	&"soco": {"cena": "res://assets/modelos/bracos/bracos_soco.glb", "escala": 1.0, "giro": PI,
 		"deslocamento": Vector3(-0.22, -1.493, 0.42), "bracos": true,
-		"texturas": {"FPS_Hands": MAOS_TEXTURAS}},
+		"texturas": {"FPS_Hands": MAOS_TEXTURAS},
+		"malhas_bracos": ["FPS_Hands"],
+		"bracos_ossos": {"L": {"sup": "upper_arm.L", "ante": "forearm.L", "mao": "hand.L"},
+			"R": {"sup": "upper_arm.R", "ante": "forearm.R", "mao": "hand.R"}}},
 }
 ## Depois da recarga, a pose da arma volta ao repouso em tantos segundos (sem salto).
 const RETORNO_RECARGA := 0.2
@@ -99,6 +115,8 @@ var _pivo_mira := POSICAO_ARMA
 var _boca_real := Vector3.ZERO
 var _base_real := Basis.IDENTITY
 var _arma_visual: Node3D
+## A parte de baixo do corpo do soldado (da cintura para baixo), com USAR_SOLDADO. Aparece ao olhar para baixo.
+var _corpo_inferior: Node3D
 var _modelo_id: StringName = &""
 ## A animação própria da arma na mão (o modelo a tem): a recarga e o tiro a percorrem; ver _animar_arma.
 var _animacao_arma: AnimationPlayer
@@ -131,6 +149,9 @@ func _ready() -> void:
 	olhos.add_child(camera)
 	camera.make_current()
 	corpo.visible = false
+	if USAR_SOLDADO:
+		_corpo_inferior = Soldado.criar_corpo()
+		add_child(_corpo_inferior)
 	_arma_visual = Node3D.new()
 	_arma_visual.position = POSICAO_ARMA
 	camera.add_child(_arma_visual)
@@ -182,6 +203,9 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 		aplicar_gravidade(delta)
 		move_and_slide()
+	if _corpo_inferior != null:
+		# as pernas só aparecem vivo e de pé: agachado, os olhos (1,05 m) ficam abaixo do alto do corpo (1,08 m) e o corpo taparia a tela
+		_corpo_inferior.visible = vivo and not agachado
 	_atualizar_visual(delta)
 	_atualizar_laser()
 
@@ -642,7 +666,9 @@ func _atualizar_modelo() -> void:
 	for c in _arma_visual.get_children():
 		if c != _luz_cano and c != _clarao:
 			c.queue_free()
-	_arma_visual.add_child(_montar_modelo(arma.id))
+	var modelo := _montar_modelo(arma.id)
+	_arma_visual.add_child(modelo)
+	_vestir_bracos(modelo, arma.id)
 	var ponta := Vector3(0.0, 0.0, -0.45)
 	_tamanho_clarao = 0.2
 	if MODELOS_ARMA.has(arma.id):
@@ -650,6 +676,20 @@ func _atualizar_modelo() -> void:
 		_tamanho_clarao = float(MODELOS_ARMA[arma.id].get("clarao", _tamanho_clarao))
 	_luz_cano.position = ponta
 	_clarao.position = ponta
+
+
+## Com o soldado (USAR_SOLDADO), os braços da arma são os dele: as malhas dos braços do modelo somem e as seis peças do soldado
+## seguem os ossos do rig (ver Soldado.prender_bracos). Isso vem depois de o modelo entrar na cena, porque é lá que os
+## BoneAttachment3D se prendem aos ossos.
+func _vestir_bracos(modelo: Node3D, id: StringName) -> void:
+	var cfg: Dictionary = MODELOS_ARMA.get(id, {})
+	if not USAR_SOLDADO or not cfg.has("bracos_ossos"):
+		return
+	for nome in cfg["malhas_bracos"]:
+		for malha in modelo.find_children(String(nome), "MeshInstance3D", true, false):
+			var braco := malha as MeshInstance3D
+			braco.visible = false
+	Soldado.prender_bracos(modelo, cfg["bracos_ossos"])
 
 
 func _montar_modelo(id: StringName) -> Node3D:
