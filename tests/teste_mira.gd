@@ -189,17 +189,18 @@ func _testa_cena() -> void:
 	var env := amb.environment
 	_check("o tonemap é ACES (contraste alto, luz que estoura na janela)",
 		env.tonemap_mode == Environment.TONE_MAPPER_ACES, str(env.tonemap_mode))
-	_check("a luz do ambiente é fraca, então o fundo da garagem fica escuro",
-		env.ambient_light_energy <= 0.5, str(env.ambient_light_energy))
-	_check("o contraste sobe e a exposição baixa, para as luzes não estourarem",
-		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 0.9,
+	_check("a luz do ambiente mostra o piso fora dos focos (entre 0,6 e 1,2)",
+		env.ambient_light_energy >= 0.6 and env.ambient_light_energy <= 1.2, str(env.ambient_light_energy))
+	_check("o contraste sobe e a exposição não passa de 1, para as luzes não estourarem",
+		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 1.0,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	# a garagem é fechada: nada de sol, e a luz vem das 20 faixas do teto (luzes de cena, sem sombra)
+	# a garagem é fechada: nada de sol, e a luz vem dos 20 focos das faixas do teto (sem sombra, sem luz omni)
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
-	# só as luzes do mapa (as faixas do teto): o clarão do cano do jogador também é uma OmniLight3D
-	var luzes: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
-	_check("a garagem não tem sol e tem as 20 luzes das faixas do teto", sois == 0 and luzes == 20,
-		"sol %d, luzes %d" % [sois, luzes])
+	# só as luzes do mapa: a lanterna e o clarão do cano são do jogador, e ficam fora da conta
+	var focos: int = p.mapa.find_children("*", "SpotLight3D", true, false).size()
+	var omnis: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
+	_check("a garagem não tem sol, tem os 20 focos das faixas do teto e nenhuma luz omni",
+		sois == 0 and focos == 20 and omnis == 0, "sol %d, focos %d, omni %d" % [sois, focos, omnis])
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))

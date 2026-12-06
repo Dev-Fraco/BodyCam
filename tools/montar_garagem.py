@@ -34,8 +34,8 @@ def estilo_do_material(nome):
     """Cor, metal e rugosidade por nome de material (o OBJ não traz as cores originais). As cores são lineares, como o
     Godot lê o albedo: são as que aparecem no jogo."""
     n = nome.lower()
-    if n.startswith("wet_road"):  # piso molhado: escuro e brilhante
-        return {"cor": (0.03, 0.03, 0.035), "metal": 0.0, "rugosidade": 0.2}
+    if n.startswith("wet_road"):  # piso de concreto industrial: cinza claro e fosco (antes era molhado, quase preto)
+        return {"cor": (0.22, 0.22, 0.215), "metal": 0.0, "rugosidade": 0.75}
     if n.startswith("concrete"):
         return {"cor": (0.28, 0.28, 0.27), "metal": 0.0, "rugosidade": 0.85}
     if n == "material.014":  # as quatro paredes

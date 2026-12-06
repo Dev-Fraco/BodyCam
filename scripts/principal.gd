@@ -151,20 +151,20 @@ func _ao_terminar(vencedor: int) -> void:
 
 
 func _montar_ambiente() -> void:
-	# a garagem é fechada: não há sol nem céu. A luz vem das faixas do teto (ver Mapa) e de uma luz fraca do ambiente,
-	# para o fundo da garagem não ficar preto
+	# a garagem é fechada: não há sol nem céu. A luz vem dos focos das faixas do teto (ver Mapa) e de uma luz de ambiente,
+	# que mostra o piso e as paredes fora dos focos sem apagar as sombras dos cantos
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.02, 0.025)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.6, 0.62, 0.66)
-	env.ambient_light_energy = 0.3
+	env.ambient_light_energy = 0.85
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.9
-	# contraste alto e cores um pouco dessaturadas, como numa câmera de segurança
+	env.tonemap_exposure = 1.0
+	# contraste moderado e cores um pouco dessaturadas, como numa câmera de segurança
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.2
-	env.adjustment_saturation = 0.9
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 0.95
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
 	add_child(ambiente)
