@@ -24,7 +24,6 @@ static func registrar() -> void:
 	_tecla(&"recarregar", KEY_R)
 	_tecla(&"comprar", KEY_B)
 	_tecla(&"visao_noturna", KEY_N)
-	_tecla(&"lanterna", KEY_F)
 	_tecla(&"sair", KEY_ESCAPE)
 	_botao(&"atirar", MOUSE_BUTTON_LEFT)
 	_botao(&"mirar", MOUSE_BUTTON_RIGHT)

@@ -23,7 +23,6 @@ TESTES=(
 	teste_realismo
 	teste_garagem
 	teste_iluminacao
-	teste_lanterna
 	teste_mira
 	teste_mira_real
 	teste_acustica

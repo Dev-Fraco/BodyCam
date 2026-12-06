@@ -12,9 +12,9 @@ const RAIO_JOYSTICK := 95.0
 const ALCANCE_JOYSTICK := 150.0
 ## Raio de cada botão antes da escala do layout (a posição e a escala vêm do LayoutHud).
 const RAIO_BOTAO := {"recarregar": 50.0, "mirar": 60.0, "atirar": 80.0, "agachar": 55.0, "pular": 55.0,
-	"comprar": 40.0, "lanterna": 45.0}
+	"comprar": 40.0}
 const ROTULO_BOTAO := {"recarregar": "RECARGA", "mirar": "MIRAR", "atirar": "ATIRAR", "agachar": "AGACHAR",
-	"pular": "PULAR", "comprar": "COMPRA", "lanterna": "LANTERNA"}
+	"pular": "PULAR", "comprar": "COMPRA"}
 
 ## Só liga em celular (Android e iOS). No desktop fica desligado; o teste liga à mão.
 var ativo := false
@@ -266,8 +266,6 @@ func _mandar(acao: StringName, forca: float) -> void:
 func _aceso(acao: StringName) -> bool:
 	if acao == &"mirar":
 		return jogador != null and jogador.mira_alternada
-	if acao == &"lanterna":
-		return jogador != null and jogador.lanterna_ligada
 	return float(_forcas.get(acao, 0.0)) > 0.0
 
 

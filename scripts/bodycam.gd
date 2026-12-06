@@ -16,8 +16,6 @@ var _camera: Camera3D
 var _enquadro: Enquadro
 var _rec_linha: HBoxContainer
 var _rec: Label
-## O aviso LANTERNA, embaixo do REC: aparece enquanto a lanterna do cano está acesa.
-var _aviso_lanterna: Label
 var _nome: Label
 var _id: Label
 var _relogio: Label
@@ -229,7 +227,6 @@ func atualizar(d: Dictionary) -> void:
 	_rodada.text = "RODADA %d   ·   %s   ·   %s" % [int(d["rodada"]), _nome_fase(int(d["fase"])), _formatar(float(d["tempo"]))]
 	var placar: Array = d["placar"]
 	_placar.text = "AZUL  %d  :  %d  LARANJA" % [int(placar[0]), int(placar[1])]
-	_aviso_lanterna.visible = bool(d.get("lanterna", false))
 	_status.text = "" if bool(d["vivo"]) else "ELIMINADO  ·  aguarde a próxima rodada"
 
 
@@ -290,9 +287,6 @@ func _montar() -> void:
 	_rec_linha = _linha(topo_esq, 14)
 	_rec_linha.add_child(PontoRec.new())
 	_rec = _rotulo_camera(_rec_linha, "REC", 46, 5)
-	_aviso_lanterna = _rotulo_camera(topo_esq, "LANTERNA", 24, 3)
-	_aviso_lanterna.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
-	_aviso_lanterna.visible = false
 
 	var topo_dir := _caixa_editavel("relogio")
 	topo_dir.alignment = BoxContainer.ALIGNMENT_BEGIN

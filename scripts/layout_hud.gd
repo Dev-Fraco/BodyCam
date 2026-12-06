@@ -13,7 +13,7 @@ const TAM_CINTO := Vector2(360.0, 120.0)
 
 ## Elementos editáveis: os blocos da câmera corporal e os botões de toque.
 const BLOCOS := ["rec", "relogio", "placar", "feed", "bateria", "vida", "municao", "arsenal"]
-const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "agachar", "pular", "comprar", "lanterna"]
+const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "agachar", "pular", "comprar"]
 const NOMES := {
 	"rec": "REC",
 	"relogio": "CÂMERA E RELÓGIO",
@@ -30,7 +30,6 @@ const NOMES := {
 	"agachar": "AGACHAR",
 	"pular": "PULAR",
 	"comprar": "COMPRA",
-	"lanterna": "LANTERNA",
 }
 
 ## Layout de fábrica: a câmera do mockup, com os blocos fora da moldura de cantos, em qualquer tamanho de tela.
@@ -50,7 +49,6 @@ const PADRAO := {
 	"agachar": {"ancora": Vector2(1, 1), "desl": Vector2(-280, -380)},
 	"pular": {"ancora": Vector2(1, 1), "desl": Vector2(-130, -380)},
 	"comprar": {"ancora": Vector2(1, 1), "desl": Vector2(-70, -520)},
-	"lanterna": {"ancora": Vector2(1, 1), "desl": Vector2(-430, -380)},
 }
 
 ## Enquanto o menu de ajustes ou o editor está na tela, os toques são deles: o joystick e os botões param.

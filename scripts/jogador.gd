@@ -40,7 +40,6 @@ const USAR_SOLDADO := true
 ## "texturas" liga as malhas aos mapas PBR do modelo (cor, normal, metal, rugosidade e oclusão); "*" vale para todas.
 ## O soco não atira, então o modelo dele são só os braços ("bracos": true): a guarda (o punho fechado) é o clipe parado, e
 ## os jabs e o andar são os outros clipes dele (ver _animar_bracos). Sem "ponta" e "clarao", que são da boca do cano.
-## "lanterna" é a posição da lanterna presa embaixo do cano (a pistola e o SCAR têm; o soco não tem).
 ## "malhas_bracos" são as malhas dos braços do modelo, que o soldado substitui quando USAR_SOLDADO está ligado. "bracos_ossos" são,
 ## de cada lado, os ossos do rig que seguem os três pedaços do braço do soldado: "sup" (ombro ao cotovelo), "ante" (cotovelo ao
 ## pulso) e "mao" (ver Soldado.prender_bracos). O soco também tem esses ossos, e os seus clipes os movem.
@@ -48,7 +47,6 @@ const MODELOS_ARMA := {
 	&"pistola": {"cena": "res://assets/modelos/pistola/pistola_fp.glb", "escala": 0.2455, "giro": PI,
 		"deslocamento": Vector3(0.0027, -1.076, 0.2896), "ponta": Vector3(0.0657, 0.0006, -0.1815), "clarao": 0.2,
 		"mira": Vector3(-0.0661, -0.0001, -0.30),
-		"lanterna": Vector3(0.0657, -0.032, -0.13),
 		"clipe": "Pistola", "segurar": 2.7093, "disparo": 2.7923, "recarga": [0.0, 0.835, 1.792, 2.7083],
 		"texturas": {},
 		"malhas_bracos": ["SCAR_Bracos_FP"],
@@ -57,7 +55,6 @@ const MODELOS_ARMA := {
 	&"scar": {"cena": "res://assets/modelos/scar/FP_ScarH.fbx", "escala": 0.077, "giro": PI,
 		"deslocamento": Vector3(0.0, 0.07, -0.09), "ponta": Vector3(0.0, 0.093, -0.5465), "clarao": 0.34,
 		"mira": Vector3(0.0, -0.17, -0.36),
-		"lanterna": Vector3(0.0, 0.052, -0.42),
 		"clipe": "Dragunov_FP_Rig|Dragunov_FP_RigAction", "segurar": 2.5, "disparo": 3.6,
 		"recarga": [2.5, 4.2, 5.6, 8.0, 11.667],
 		"texturas": {
@@ -128,9 +125,6 @@ var _pose_anterior := 0.0
 var _pose_retorno := 0.0
 var _retorno_t := RETORNO_RECARGA
 var _luz_cano: OmniLight3D
-## A lanterna presa embaixo do cano (ver MODELOS_ARMA) e se ela está acesa (a tecla F, ou o botão LANTERNA do toque).
-var lanterna: Lanterna
-var lanterna_ligada := false
 var _clarao: MeshInstance3D
 var _material_clarao: StandardMaterial3D
 var _tamanho_clarao := 0.2
@@ -166,8 +160,6 @@ func _ready() -> void:
 	_luz_cano.omni_range = 4.0
 	_luz_cano.light_energy = 0.0
 	_arma_visual.add_child(_luz_cano)
-	lanterna = Lanterna.new()
-	_arma_visual.add_child(lanterna)
 	_criar_clarao()
 	_som_mecanico = AudioStreamPlayer.new()
 	add_child(_som_mecanico)
@@ -196,14 +188,6 @@ func alternar_mira() -> void:
 	mira_alternada = not mira_alternada
 
 
-## A lanterna do cano: cada apertar (a tecla F ou o botão LANTERNA) acende ou apaga. Morto, não acende.
-func alternar_lanterna() -> void:
-	if not vivo:
-		return
-	lanterna_ligada = not lanterna_ligada
-	lanterna.definir_ligada(lanterna_ligada)
-
-
 func _physics_process(delta: float) -> void:
 	_tempo += delta
 	_atualizar_modelo()
@@ -214,8 +198,6 @@ func _physics_process(delta: float) -> void:
 		olhos.position.y = lerpf(olhos.position.y, OLHOS_AGACHADO if agachado else OLHOS_EM_PE, minf(1.0, 12.0 * delta))
 		_mover(delta)
 		_atirar_se_preciso()
-		if Input.is_action_just_pressed(&"lanterna"):
-			alternar_lanterna()
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -241,8 +223,6 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	_arma_visual.visible = true
 	_coice.repor()
 	mira_alternada = false
-	lanterna_ligada = false
-	lanterna.definir_ligada(false)
 	_tremor = 0.0
 	_clarao_t = 0.0
 	_clarao.visible = false
@@ -251,8 +231,6 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 	super._morrer(atacante, arma_nome, na_cabeca)
 	_arma_visual.visible = false
-	lanterna_ligada = false
-	lanterna.definir_ligada(false)
 
 
 func _mover(delta: float) -> void:
@@ -686,7 +664,7 @@ func _atualizar_modelo() -> void:
 		return
 	_modelo_id = arma.id
 	for c in _arma_visual.get_children():
-		if c != _luz_cano and c != _clarao and c != lanterna:
+		if c != _luz_cano and c != _clarao:
 			c.queue_free()
 	var modelo := _montar_modelo(arma.id)
 	_arma_visual.add_child(modelo)
@@ -698,11 +676,6 @@ func _atualizar_modelo() -> void:
 		_tamanho_clarao = float(MODELOS_ARMA[arma.id].get("clarao", _tamanho_clarao))
 	_luz_cano.position = ponta
 	_clarao.position = ponta
-	# a lanterna vai embaixo do cano nas armas que a têm; o soco fica sem ela
-	var cfg: Dictionary = MODELOS_ARMA.get(arma.id, {})
-	lanterna.visible = cfg.has("lanterna")
-	if cfg.has("lanterna"):
-		lanterna.position = cfg["lanterna"]
 
 
 ## Com o soldado (USAR_SOLDADO), os braços da arma são os dele: as malhas dos braços do modelo somem e as seis peças do soldado

@@ -196,7 +196,7 @@ func _testa_cena() -> void:
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
 	# a garagem é fechada: nada de sol, e a luz vem dos 20 focos das faixas do teto (sem sombra, sem luz omni)
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
-	# só as luzes do mapa: a lanterna e o clarão do cano são do jogador, e ficam fora da conta
+	# só as luzes do mapa: o clarão do cano é do jogador, e fica fora da conta
 	var focos: int = p.mapa.find_children("*", "SpotLight3D", true, false).size()
 	var omnis: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
 	_check("a garagem não tem sol, tem os 20 focos das faixas do teto e nenhuma luz omni",
