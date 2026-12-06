@@ -55,6 +55,11 @@ const RETORNO_RECARGA := 0.2
 ## Clarão do tiro: uma marca de luz na boca do cano, a cada bala, por pouco tempo (s).
 const TEMPO_CLARAO := 0.06
 const LUZ_CLARAO := 6.0
+## O soco: DURACAO_SOCO segundos de golpe (a mão vai e volta). Acerta quem está num cone de COS_CONE_SOCO (cosseno do ângulo
+## até a frente), sem parede no meio. ALTURA_PEITO é onde o soco pega no corpo do alvo (m).
+const DURACAO_SOCO := 0.22
+const COS_CONE_SOCO := 0.6
+const ALTURA_PEITO := 1.3
 
 signal acertou(na_cabeca: bool)
 
@@ -101,6 +106,9 @@ var _som_mecanico: AudioStreamPlayer
 var _som_passo: AudioStreamPlayer
 var _laser: MeshInstance3D
 var _feixe: MeshInstance3D
+## A mão do soco (o modelo é montado em _montar_soco) e o tempo do golpe: 1 é repouso; 0 é o começo do soco.
+var _punho: Node3D
+var _soco_t := 1.0
 
 
 func _ready() -> void:
@@ -241,6 +249,9 @@ func _atirar_se_preciso() -> void:
 func disparar() -> void:
 	if not arma.pode_atirar(_tempo):
 		return
+	if arma.corpo_a_corpo:
+		_socar()
+		return
 	var disp: float = arma.dispersao(velocidade_relativa(), agachado, mirando)
 	var origem: Vector3 = camera.global_position
 	_atualizar_mira_real()
@@ -262,6 +273,89 @@ func disparar() -> void:
 ## A bala de um tiro do jogador acertou um combatente: o sinal vai para a câmera corporal (a marca de acerto).
 func _projetil_acertou(na_cabeca: bool) -> void:
 	acertou.emit(na_cabeca)
+
+
+## O soco: um por aperto do botão. Acerta quem está na frente, até o alcance da arma e sem parede no meio, e o acerto
+## aparece na mira como num tiro. Não gasta munição; a cadência é a da arma.
+func _socar() -> void:
+	arma.registrar_tiro(_tempo)
+	_soco_t = 0.0
+	_tremor = minf(1.0, _tremor + 0.15)
+	var frente := -global_transform.basis.z
+	frente.y = 0.0
+	frente = frente.normalized()
+	var origem := global_position + Vector3(0.0, ALTURA_PEITO, 0.0)
+	var acertou_alguem := false
+	for no in get_tree().get_nodes_in_group(&"combatente"):
+		var alvo := no as Combatente
+		if alvo == null or alvo == self or not alvo.vivo:
+			continue
+		var para := alvo.global_position - global_position
+		para.y = 0.0
+		var distancia := para.length()
+		if distancia < 0.01 or distancia > arma.alcance or frente.dot(para / distancia) < COS_CONE_SOCO:
+			continue
+		var consulta := PhysicsRayQueryParameters3D.create(origem, alvo.global_position + Vector3(0.0, ALTURA_PEITO, 0.0),
+			Balistica.CAMADA_MUNDO | Balistica.CAMADA_PORTA)
+		consulta.exclude = [get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(consulta).is_empty():
+			continue  # parede no meio: o soco não atravessa
+		alvo.tomar_dano(arma.dano, false, self, arma.nome)
+		acertou_alguem = true
+	if acertou_alguem:
+		acertou.emit(false)
+
+
+## A mão vai para a frente e volta em DURACAO_SOCO segundos; no ponto do golpe, o punho também desce.
+func _animar_soco(delta: float) -> void:
+	_soco_t = minf(1.0, _soco_t + delta / DURACAO_SOCO)
+	if _punho != null:
+		var golpe := sin(_soco_t * PI)
+		_punho.position = Vector3(0.0, -0.01 * golpe, -0.2 * golpe)
+		_punho.rotation = Vector3(-0.35 * golpe, 0.0, 0.0)
+
+
+## O soco na mão, sem modelo: a manga, o antebraço, a palma e os quatro nós dos dedos, de caixas e cilindros em metros.
+## O pulso fica na origem da arma, e a frente é -Z.
+func _montar_soco() -> Node3D:
+	var mao := Node3D.new()
+	_punho = mao
+	var pele := StandardMaterial3D.new()
+	pele.albedo_color = Color(0.78, 0.6, 0.48)
+	pele.roughness = 0.85
+	var tecido := StandardMaterial3D.new()
+	tecido.albedo_color = Color(0.1, 0.1, 0.11)
+	tecido.roughness = 0.95
+	var antebraco := CylinderMesh.new()
+	antebraco.top_radius = 0.04
+	antebraco.bottom_radius = 0.045
+	antebraco.height = 0.2
+	_peca(mao, antebraco, Vector3(0.0, -0.02, 0.12), pele, Vector3(PI * 0.5, 0.0, 0.0))
+	var manga := CylinderMesh.new()
+	manga.top_radius = 0.05
+	manga.bottom_radius = 0.05
+	manga.height = 0.1
+	_peca(mao, manga, Vector3(0.0, -0.02, 0.2), tecido, Vector3(PI * 0.5, 0.0, 0.0))
+	var palma := BoxMesh.new()
+	palma.size = Vector3(0.095, 0.085, 0.075)
+	_peca(mao, palma, Vector3(0.0, 0.0, -0.035), pele)
+	var junta := BoxMesh.new()
+	junta.size = Vector3(0.082, 0.02, 0.03)
+	for i in 4:  # os dedos dobrados, um sobre o outro, de cima para baixo, na frente da palma
+		_peca(mao, junta, Vector3(0.0, 0.03 - 0.02 * i, -0.085), pele)
+	var polegar := BoxMesh.new()
+	polegar.size = Vector3(0.03, 0.03, 0.06)
+	_peca(mao, polegar, Vector3(-0.052, -0.01, -0.045), pele)
+	return mao
+
+
+static func _peca(pai: Node3D, malha: Mesh, posicao: Vector3, material: Material, giro := Vector3.ZERO) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = malha
+	m.material_override = material
+	m.position = posicao
+	m.rotation = giro
+	pai.add_child(m)
 
 
 ## Onde a bala sai: a boca real do cano, no mundo (sem o balanço, o coice nem a recarga, que são só visuais).
@@ -320,7 +414,9 @@ func _atualizar_visual(delta: float) -> void:
 	var alvo_arma: Vector3 = _posicao_mira() if mirando else POSICAO_ARMA
 	var balanco := Vector3(passada * 0.010 * _movimento * (0.5 + 0.5 * _intensidade), batida * -0.012 * _movimento * (0.4 + 0.6 * _intensidade), 0.0)
 	# recarga e tiro: a pose vem da animação própria do modelo (ver _animar_arma); a arma não desce por código
-	if _animacao_arma != null:
+	if arma.corpo_a_corpo:
+		_animar_soco(delta)
+	elif _animacao_arma != null:
 		_animar_arma(delta)
 	var destino: Vector3 = alvo_arma + balanco
 	_base_arma = _base_arma.lerp(destino, minf(1.0, 16.0 * delta))
@@ -460,7 +556,8 @@ func _criar_laser() -> void:
 ## arrasto da trajetória real). Não segue o balanço, o coice, o tremor nem a recarga, que são visuais. Fica ligado com o
 ## jogador vivo, porque não há ponto de mira na tela: o laser é a mira.
 func _atualizar_laser() -> void:
-	if not vivo:
+	# o soco não tem bala: sem laser, e o jogador morto também não tem
+	if not vivo or arma.corpo_a_corpo:
 		_laser.visible = false
 		_feixe.visible = false
 		return
@@ -563,6 +660,9 @@ func _atualizar_modelo() -> void:
 
 func _montar_modelo(id: StringName) -> Node3D:
 	_animacao_arma = null
+	_punho = null
+	if id == &"soco":
+		return _montar_soco()
 	if not MODELOS_ARMA.has(id):
 		return Node3D.new()
 	var cfg: Dictionary = MODELOS_ARMA[id]

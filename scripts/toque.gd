@@ -156,7 +156,28 @@ func _botao_em(pos: Vector2) -> Dictionary:
 	return {}
 
 
+## A arma do cinturão sob o toque: a pistola à esquerda, o SCAR no meio e o soco à direita. Vazio se o toque não está no
+## cinturão. A faixa é a que o LayoutHud põe na tela, com a escala do layout.
+func _arma_em(pos: Vector2) -> StringName:
+	var faixa := LayoutHud.retangulo("arsenal", _tamanho(), LayoutHud.TAM_CINTO)
+	if not faixa.grow(6.0).has_point(pos):
+		return &""
+	var frac := (pos.x - faixa.position.x) / faixa.size.x
+	if frac < 0.3:
+		return &"pistola"
+	if frac < 0.7:
+		return &"scar"
+	return &"soco"
+
+
 func _pressionar(indice: int, pos: Vector2) -> void:
+	# o cinturão de armas vem antes dos botões: um toque pega a arma (ou volta a ela, com a munição que tinha)
+	var escolhida := _arma_em(pos)
+	if escolhida != &"":
+		_toques[indice] = {"tipo": "arma"}
+		if jogador != null and jogador.vivo:
+			jogador.pegar_arma(escolhida)
+		return
 	var b := _botao_em(pos)
 	if not b.is_empty():
 		if b["acao"] == &"mirar":

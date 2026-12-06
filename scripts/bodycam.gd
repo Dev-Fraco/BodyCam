@@ -25,6 +25,7 @@ var _bateria_texto: Label
 var _vida: Label
 var _colete: Label
 var _municao: Label
+var _cinto: Cinto
 var _dinheiro: Label
 var _rodada: Label
 var _placar: Label
@@ -94,6 +95,49 @@ class Bateria extends Control:
 
 	func _draw() -> void:
 		CameraDesenho.desenhar_bateria(self, Vector2(2.0, (size.y - CameraDesenho.BAT_ALTURA) * 0.5), barras)
+
+
+## O cinturão de armas: a arte do mockup, sem o contador e as barras, que são desenhados por cima. O contador é pente /
+## reserva da arma na mão (o soco não tem munição), e a barra da arma na mão acende. Os toques são do ControlesToque, que
+## acha esta faixa pelo LayoutHud. Redesenha só quando a arma ou a munição mudam.
+class Cinto extends Control:
+	const ORDEM := [&"pistola", &"scar", &"soco"]
+	## As três barras de baixo, em fração da arte (x0, y0, x1, y1), na mesma ordem de ORDEM.
+	const BARRAS := [[0.413, 0.826, 0.4498, 0.8564], [0.4807, 0.8246, 0.5203, 0.8564], [0.5511, 0.826, 0.5875, 0.8564]]
+	var _arte: Texture2D
+	var _arma := &"pistola"
+	var _municao := 0
+	var _reserva := 0
+
+	func _init() -> void:
+		custom_minimum_size = LayoutHud.TAM_CINTO
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_arte = load("res://assets/hud/arsenal_base.png") as Texture2D
+
+	func mostrar(arma: StringName, municao: int, reserva: int) -> void:
+		if arma == _arma and municao == _municao and reserva == _reserva:
+			return
+		_arma = arma
+		_municao = municao
+		_reserva = reserva
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_texture_rect(_arte, Rect2(Vector2.ZERO, size), false)
+		var fonte := ThemeDB.fallback_font
+		# o contador (pente / reserva) fica na caixa de cima, entre as balas e a borda do SCAR
+		var caixa := Rect2(size * Vector2(0.4811, 0.3122), size * Vector2(0.1363, 0.0814))
+		var texto := "—" if _arma == &"soco" else "%d / %d" % [_municao, _reserva]
+		var tam := int(roundf(size.y * 0.11))
+		var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+		draw_string(fonte, caixa.get_center() + Vector2(-largura * 0.5, tam * 0.36), texto,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.95, 0.97, 0.93, 0.95))
+		# as três barras de baixo: a da arma na mão acende
+		for i in BARRAS.size():
+			var b: Array = BARRAS[i]
+			var barra := Rect2(size * Vector2(b[0], b[1]), size * Vector2(b[2] - b[0], b[3] - b[1]))
+			var acesa: bool = ORDEM[i] == _arma
+			draw_rect(barra, Color(1.0, 1.0, 1.0, 0.95) if acesa else Color(0.5, 0.5, 0.5, 0.4))
 
 
 func _init() -> void:
@@ -173,7 +217,12 @@ func atualizar(d: Dictionary) -> void:
 	_vida.text = "VIDA  %d" % int(d["vida"])
 	_colete.text = "COLETE  %d" % int(d["colete"])
 	var recarga := "   RECARREGANDO" if bool(d["recarregando"]) else ""
-	_municao.text = "%s   %d / %d%s" % [String(d["arma"]), int(d["municao"]), int(d["reserva"]), recarga]
+	var arma_id: StringName = d.get("arma_id", &"pistola")
+	_cinto.mostrar(arma_id, int(d["municao"]), int(d["reserva"]))
+	if arma_id == &"soco":
+		_municao.text = String(d["arma"])
+	else:
+		_municao.text = "%s   %d / %d%s" % [String(d["arma"]), int(d["municao"]), int(d["reserva"]), recarga]
 	_dinheiro.text = "$ %d" % int(d["dinheiro"])
 	_rodada.text = "RODADA %d   ·   %s   ·   %s" % [int(d["rodada"]), _nome_fase(int(d["fase"])), _formatar(float(d["tempo"]))]
 	var placar: Array = d["placar"]
@@ -268,6 +317,9 @@ func _montar() -> void:
 	var base_dir := _caixa_editavel("municao")
 	_municao = _rotulo(base_dir, "", 22, COR_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 	_dinheiro = _rotulo(base_dir, "", 18, COR_DESTAQUE, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	_cinto = Cinto.new()
+	_caixa_editavel("arsenal").add_child(_cinto)
 
 	_status = _rotulo(_caixa(Control.PRESET_CENTER_BOTTOM, true), "", 20, COR_REC, HORIZONTAL_ALIGNMENT_CENTER)
 

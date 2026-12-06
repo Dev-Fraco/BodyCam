@@ -54,6 +54,16 @@ func _toca_botao(toque, indice: int, acao: StringName) -> void:
 		await process_frame
 
 
+## Um toque num ponto qualquer da tela (o cinturão de armas, por exemplo): aperta, espera uns quadros e solta.
+func _toca_ponto(indice: int, pos: Vector2) -> void:
+	_toca(indice, pos, true)
+	for i in 3:
+		await process_frame
+	_toca(indice, pos, false)
+	for i in 3:
+		await process_frame
+
+
 func _initialize() -> void:
 	_run()
 
@@ -214,12 +224,53 @@ func _run() -> void:
 	await _quadros(3)
 	_check("renascer tira a mira", not jogador.mirando)
 
+	# o cinturão de armas: tocar na arma pega essa arma, e voltar a uma arma que já se tinha mantém o pente que ela tinha
+	var faixa := LayoutHud.retangulo("arsenal", tela, LayoutHud.TAM_CINTO)
+	var meio := faixa.position.y + faixa.size.y * 0.5
+	var onde := {
+		&"pistola": Vector2(faixa.position.x + faixa.size.x * 0.15, meio),
+		&"scar": Vector2(faixa.position.x + faixa.size.x * 0.5, meio),
+		&"soco": Vector2(faixa.position.x + faixa.size.x * 0.85, meio),
+	}
+	await _toca_ponto(13, onde[&"scar"])
+	_check("tocar no SCAR do cinturão pega o SCAR", jogador.arma.id == &"scar", str(jogador.arma.id))
+	jogador.arma.municao = 7
+	await _toca_ponto(13, onde[&"pistola"])
+	_check("tocar na pistola do cinturão pega a pistola", jogador.arma.id == &"pistola", str(jogador.arma.id))
+	await _toca_ponto(13, onde[&"scar"])
+	_check("voltar ao SCAR mantém o pente que ele tinha", jogador.arma.id == &"scar" and jogador.arma.municao == 7,
+		str(jogador.arma.municao))
+	await _toca_ponto(13, onde[&"soco"])
+	_check("tocar no soco do cinturão pega o soco", jogador.arma.id == &"soco", str(jogador.arma.id))
+
+	# com o soco na mão, ATIRAR soca quem está logo na frente, uma vez por aperto, e não gasta munição
+	jogador.rotation.y = 0.0
+	# no modo livre não há bots: um combatente parado faz de alvo
+	var alvo := Combatente.new()
+	alvo.configurar("Alvo", 1)
+	p.add_child(alvo)
+	alvo.global_position = jogador.global_position + Vector3(0.0, 0.0, -1.0)
+	var vida_alvo: float = alvo.vida
+	await _quadros(2)
+	_toca(14, pos_atirar, true)
+	await _quadros(3)
+	_toca(14, pos_atirar, false)
+	await _quadros(4)
+	_check("ATIRAR com o soco na mão soca quem está na frente", alvo.vida < vida_alvo,
+		"%.0f -> %.0f" % [vida_alvo, alvo.vida])
+	_check("o soco não gasta munição", jogador.arma.id == &"soco" and jogador.arma.municao == 0)
+
 	# com o toque desligado, nada chega ao jogo
 	toque.ativo = false
 	_toca(11, pos_atirar, true)
 	await _quadros(2)
 	_check("com o toque desligado, o toque não aperta nada", not Input.is_action_pressed(&"atirar"))
 	_toca(11, pos_atirar, false)
+	# e o cinturão também: com o toque desligado, tocar na pistola não pega a pistola
+	_toca(11, onde[&"pistola"], true)
+	await _quadros(2)
+	_check("com o toque desligado, o cinturão não pega arma", jogador.arma.id == &"soco", str(jogador.arma.id))
+	_toca(11, onde[&"pistola"], false)
 	toque.ativo = true
 
 	print("")

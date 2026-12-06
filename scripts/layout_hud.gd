@@ -8,9 +8,11 @@ extends RefCounted
 const CAMINHO := "user://layout_hud.cfg"
 const ESCALA_MIN := 0.6
 const ESCALA_MAX := 1.6
+## Tamanho do cinturão de armas antes da escala. A arte (arsenal_base.png) é 3 por 1 e ocupa a maior parte do quadro.
+const TAM_CINTO := Vector2(360.0, 120.0)
 
 ## Elementos editáveis: os blocos da câmera corporal e os botões de toque.
-const BLOCOS := ["rec", "relogio", "placar", "feed", "bateria", "vida", "municao"]
+const BLOCOS := ["rec", "relogio", "placar", "feed", "bateria", "vida", "municao", "arsenal"]
 const BOTOES := ["joystick", "recarregar", "mirar", "atirar", "agachar", "pular", "comprar"]
 const NOMES := {
 	"rec": "REC",
@@ -20,6 +22,7 @@ const NOMES := {
 	"bateria": "BATERIA",
 	"vida": "VIDA E COLETE",
 	"municao": "MUNIÇÃO E DINHEIRO",
+	"arsenal": "CINTURÃO DE ARMAS",
 	"joystick": "JOYSTICK",
 	"recarregar": "RECARGA",
 	"mirar": "MIRAR",
@@ -38,6 +41,7 @@ const PADRAO := {
 	"bateria": {"ancora": Vector2(0, 1), "desl": Vector2(72, -64)},
 	"vida": {"ancora": Vector2(0, 1), "desl": Vector2(260, -64)},
 	"municao": {"ancora": Vector2(1, 1), "desl": Vector2(-72, -64)},
+	"arsenal": {"ancora": Vector2(0.5, 1), "desl": Vector2(0, -40)},
 	"joystick": {"ancora": Vector2(0, 1), "desl": Vector2(190, -220)},
 	"recarregar": {"ancora": Vector2(1, 1), "desl": Vector2(-430, -230)},
 	"mirar": {"ancora": Vector2(1, 1), "desl": Vector2(-280, -230)},
@@ -79,6 +83,11 @@ static func topo_do_bloco(id: String, tela: Vector2, tam: Vector2) -> Vector2:
 	_garantir()
 	var a: Vector2 = _dados[id]["ancora"]
 	return ponto(id, tela) - a * tam * escala(id)
+
+
+## O retângulo de um bloco na tela, com a escala do layout: o mesmo que o editor mostra e o toque usa.
+static func retangulo(id: String, tela: Vector2, tam: Vector2) -> Rect2:
+	return Rect2(topo_do_bloco(id, tela, tam), tam * escala(id))
 
 
 ## Põe o ponto de um elemento em alvo: a âncora passa para o terço da tela em que ele caiu.

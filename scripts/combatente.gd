@@ -23,6 +23,8 @@ var liberado := false
 var agachado := false
 var dinheiro := 800
 var arma: Arma
+## O arsenal: cada arma que o combatente tem, com a munição dela. A arma da mão é uma delas (ver pegar_arma).
+var armas: Dictionary = {}
 var altura := ALTURA_EM_PE
 var corpo: MeshInstance3D
 var _forma: CapsuleShape3D
@@ -38,8 +40,7 @@ func _ready() -> void:
 	collision_layer = Balistica.CAMADA_COMBATENTE
 	collision_mask = Balistica.CAMADA_MUNDO | Balistica.CAMADA_PORTA
 	add_to_group(&"combatente")
-	if arma == null:
-		arma = Arma.new(&"pistola")
+	_armas_iniciais()
 	_forma = CapsuleShape3D.new()
 	_forma.radius = RAIO
 	_forma.height = altura
@@ -94,7 +95,8 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	vida = VIDA_MAXIMA
 	colete = 0.0
 	agachado = false
-	arma = Arma.new(&"pistola")
+	arma = null
+	_armas_iniciais()
 	definir_altura(ALTURA_EM_PE)
 	global_position = posicao
 	rotation = Vector3(0.0, yaw, 0.0)
@@ -103,6 +105,28 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	corpo.position.y = ALTURA_EM_PE * 0.5
 	corpo.visible = true
 	_colisor.disabled = false
+
+
+## O arsenal de partida: a arma da mão (a pistola, se não veio outra) e o soco, que todo combatente tem.
+func _armas_iniciais() -> void:
+	if arma == null:
+		arma = Arma.new(&"pistola")
+	armas = {arma.id: arma, &"soco": Arma.new(&"soco")}
+
+
+## Pega a arma: se o combatente já a tem, ela volta para a mão com a munição que tinha; se não, paga o preço dela (grátis
+## por enquanto) e entra com o pente cheio. Devolve false se a arma não existe ou se falta dinheiro.
+func pegar_arma(id: StringName) -> bool:
+	if not Arma.CATALOGO.has(id):
+		return false
+	if not armas.has(id):
+		var preco := int(Arma.CATALOGO[id]["preco"])
+		if dinheiro < preco:
+			return false
+		dinheiro -= preco
+		armas[id] = Arma.new(id)
+	arma = armas[id]
+	return true
 
 
 ## Gancho para quem reage a tiro (o bot passa a procurar quem atirou).

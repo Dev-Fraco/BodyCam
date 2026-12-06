@@ -33,7 +33,7 @@ func _run() -> void:
 	root.add_child(bc)
 	await process_frame
 	bc.atualizar({
-		"vida": 73.0, "colete": 40.0, "arma": "SCAR-H", "municao": 22, "reserva": 90,
+		"vida": 73.0, "colete": 40.0, "arma": "SCAR-H", "arma_id": &"scar", "municao": 22, "reserva": 90,
 		"recarregando": false, "dinheiro": 1800, "rodada": 3, "fase": 1, "tempo": 75.2,
 		"placar": [2, 1], "vivo": true,
 	})
@@ -41,6 +41,8 @@ func _run() -> void:
 	_check("colete aparece no HUD", bc._colete.text == "COLETE  40", bc._colete.text)
 	_check("munição aparece com arma e pente", bc._municao.text.contains("22 / 90") and bc._municao.text.contains("SCAR-H"),
 		bc._municao.text)
+	_check("o cinturão mostra o SCAR-H na mão, com pente e reserva",
+		bc._cinto._arma == &"scar" and bc._cinto._municao == 22 and bc._cinto._reserva == 90)
 	_check("rodada e tempo aparecem (1:16 arredondado para cima)",
 		bc._rodada.text.contains("RODADA 3") and bc._rodada.text.contains("1:16"), bc._rodada.text)
 	_check("placar aparece", bc._placar.text.contains("2") and bc._placar.text.contains("1"), bc._placar.text)
@@ -53,6 +55,14 @@ func _run() -> void:
 	})
 	_check("morto mostra ELIMINADO", bc._status.text.contains("ELIMINADO"))
 	_check("recarregando aparece na munição", bc._municao.text.contains("RECARREGANDO"))
+
+	bc.atualizar({
+		"vida": 73.0, "colete": 40.0, "arma": "Soco", "arma_id": &"soco", "municao": 0, "reserva": 0,
+		"recarregando": false, "dinheiro": 1800, "rodada": 3, "fase": 1, "tempo": 75.2,
+		"placar": [2, 1], "vivo": true,
+	})
+	_check("com o soco na mão, o cinturão marca o soco e a munição fica só com o nome",
+		bc._cinto._arma == &"soco" and bc._municao.text == "Soco", bc._municao.text)
 
 	bc.registrar_morte("Azul 2", "Você", "SCAR-H", true)
 	bc.registrar_morte("Laranja 1", "Azul 3", "Pistola", false)

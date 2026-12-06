@@ -65,24 +65,20 @@ static func rotulo_compra(item: StringName) -> String:
 	return "%s   $%d" % [String(Arma.CATALOGO[item]["nome"]), int(Arma.CATALOGO[item]["preco"])]
 
 
+## Compra um item da partida (colete ou uma arma da lista de compra), só na fase de compra. Pegar uma arma no meio da
+## rodada é com o cinturão (ver Combatente.pegar_arma), que não depende da fase.
 func comprar(c: Combatente, item: StringName) -> bool:
 	if not compra_aberta() or not c.vivo:
 		return false
-	var preco: int
 	if item == &"colete":
-		preco = PRECO_COLETE
-	elif item != &"pistola" and Arma.CATALOGO.has(item):
-		preco = int(Arma.CATALOGO[item]["preco"])
-	else:
-		return false
-	if c.dinheiro < preco:
-		return false
-	c.dinheiro -= preco
-	if item == &"colete":
+		if c.dinheiro < PRECO_COLETE:
+			return false
+		c.dinheiro -= PRECO_COLETE
 		c.colete = 100.0
-	else:
-		c.arma = Arma.new(item)
-	return true
+		return true
+	if not ITENS_COMPRA.has(item):
+		return false
+	return c.pegar_arma(item)
 
 
 func _physics_process(delta: float) -> void:

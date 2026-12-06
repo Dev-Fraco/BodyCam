@@ -49,6 +49,7 @@ func _run() -> void:
 	jogador.dinheiro = 1000
 	_check("compra de colete põe 100 de colete", p.partida.comprar(jogador, &"colete") and jogador.colete == 100.0)
 	_check("não compra a pistola (já é a arma padrão)", not p.partida.comprar(jogador, &"pistola"))
+	_check("o soco não se compra: todo combatente já tem", not p.partida.comprar(jogador, &"soco"))
 
 	# o jogador não se mexe na compra (congelado)
 	var inicio: Vector3 = jogador.global_position

@@ -13,7 +13,7 @@ func _check(nome: String, ok: bool, info: String = "") -> void:
 func _initialize() -> void:
 	var glock := Arma.new(&"pistola")
 	var ak := Arma.new(&"scar")
-	_check("o catálogo tem só a pistola e o SCAR-H", Arma.CATALOGO.size() == 2)
+	_check("o catálogo tem a pistola, o SCAR-H e o soco", Arma.CATALOGO.size() == 3)
 	_check("a submetralhadora saiu do catálogo", not Arma.CATALOGO.has(&"smg"))
 	_check("SCAR-H é automático e a pistola não é", ak.auto and not glock.auto)
 	_check("a pistola começa com pente cheio (17 tiros)", glock.municao == 17, str(glock.municao))
@@ -58,6 +58,15 @@ func _initialize() -> void:
 	g.registrar_tiro(0.0)
 	_check("recarga da pistola enche o pente de 17", g.iniciar_recarga(1.0) and g.concluir_recarga(10.0) and g.municao == 17,
 		str(g.municao))
+
+	# o soco: corpo a corpo, sem munição nem bala; cada soco segue a cadência e não pede recarga
+	var soco := Arma.new(&"soco")
+	_check("o soco é corpo a corpo, e a pistola e o SCAR-H não são", soco.corpo_a_corpo and not glock.corpo_a_corpo and not ak.corpo_a_corpo)
+	_check("o soco não tem munição, reserva nem preço", soco.municao == 0 and soco.reserva == 0 and soco.preco == 0)
+	_check("o soco pode socar agora e tem alcance", soco.pode_atirar(0.0) and soco.alcance > 0.0)
+	soco.registrar_tiro(0.0)
+	_check("o soco não gasta munição e a cadência segura o próximo", soco.municao == 0 and not soco.pode_atirar(0.1) and soco.pode_atirar(0.5))
+	_check("o soco não recarrega", not soco.iniciar_recarga(1.0))
 
 	print("")
 	if _falhas == 0:

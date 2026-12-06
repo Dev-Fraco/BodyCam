@@ -14,6 +14,9 @@ const CATALOGO := {
 		"velocidade": 350.0, "calibre": 0.009, "massa": 0.008},
 	&"scar": {"nome": "SCAR-H", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 0,
 		"velocidade": 715.0, "calibre": 0.00762, "massa": 0.008},
+	## O soco é corpo a corpo: sem munição nem bala. "alcance" é a distância (m) do centro de quem soca até o do alvo.
+	&"soco": {"nome": "Soco", "dano": 35.0, "cadencia": 0.45, "pente": 0, "reserva": 0, "recarga": 0.0, "precisao": 0.0,
+		"auto": false, "preco": 0, "velocidade": 0.0, "calibre": 0.0, "massa": 0.0, "corpo_a_corpo": true, "alcance": 1.3},
 }
 
 var id: StringName
@@ -24,6 +27,8 @@ var preco: int
 var velocidade: float
 var calibre: float
 var massa: float
+var corpo_a_corpo := false
+var alcance := 0.0
 var pente: int
 var reserva: int
 var municao: int
@@ -45,6 +50,8 @@ func _init(arma_id: StringName = &"pistola") -> void:
 	velocidade = float(d["velocidade"])
 	calibre = float(d["calibre"])
 	massa = float(d["massa"])
+	corpo_a_corpo = bool(d.get("corpo_a_corpo", false))
+	alcance = float(d.get("alcance", 0.0))
 	pente = int(d["pente"])
 	reserva = int(d["reserva"])
 	municao = pente
@@ -54,13 +61,14 @@ func _init(arma_id: StringName = &"pistola") -> void:
 
 
 func pode_atirar(agora: float) -> bool:
-	return municao > 0 and not recarregando() and agora >= _proximo_tiro
+	return (municao > 0 or corpo_a_corpo) and not recarregando() and agora >= _proximo_tiro
 
 
 ## Gasta uma bala. Quem atira consulta antes em_rajada() para saber qual coice a arma dá (ver Coice).
 func registrar_tiro(agora: float) -> void:
 	_tiros_seguidos += 1
-	municao -= 1
+	if not corpo_a_corpo:
+		municao -= 1
 	_proximo_tiro = agora + _cadencia
 
 

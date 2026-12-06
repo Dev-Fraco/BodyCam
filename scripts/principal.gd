@@ -74,6 +74,7 @@ func _process(_delta: float) -> void:
 		"vida": jogador.vida,
 		"colete": jogador.colete,
 		"arma": jogador.arma.nome,
+		"arma_id": jogador.arma.id,
 		"municao": jogador.arma.municao,
 		"reserva": jogador.arma.reserva,
 		"recarregando": jogador.arma.recarregando(),
