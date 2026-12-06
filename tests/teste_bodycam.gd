@@ -62,7 +62,7 @@ func _run() -> void:
 		bc.registrar_morte("X%d" % i, "Y", "Pistola", false)
 	_check("feed guarda só as últimas cinco mortes", bc._feed_linhas.size() == 5)
 
-	bc.mostrar_menu(true, "COMPRA\n1   SCAR-H   $2700")
+	bc.mostrar_menu(true, "COMPRA\n1   SCAR-H   $0")
 	_check("menu aparece com as opções", bc._menu.visible and bc._menu.text.contains("SCAR-H"))
 	bc.mostrar_menu(false)
 	_check("menu fecha", not bc._menu.visible)

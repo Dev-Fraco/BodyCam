@@ -8,10 +8,11 @@ extends RefCounted
 ## eram do AK-47 (dano, cadência, pente, preço e balística de 7,62 × 39), para o balanço não mudar com a troca de modelo.
 ## "velocidade" é a velocidade de boca da bala (m/s), "calibre" o diâmetro (m) e "massa" a da bala (kg): com eles a
 ## bala tem a trajetória real (queda e arrasto). A 9 mm sai a uns 350 m/s; o 7,62 × 39, a uns 715 m/s.
+## Preço: por enquanto todas as armas são grátis (0). Os preços de antes eram 200 (pistola) e 2700 (SCAR-H).
 const CATALOGO := {
-	&"pistola": {"nome": "Pistola", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "auto": false, "preco": 200,
+	&"pistola": {"nome": "Pistola", "dano": 34.0, "cadencia": 0.16, "pente": 17, "reserva": 51, "recarga": 2.2, "precisao": 0.010, "auto": false, "preco": 0,
 		"velocidade": 350.0, "calibre": 0.009, "massa": 0.008},
-	&"scar": {"nome": "SCAR-H", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 2700,
+	&"scar": {"nome": "SCAR-H", "dano": 33.0, "cadencia": 0.092, "pente": 30, "reserva": 90, "recarga": 2.6, "precisao": 0.008, "auto": true, "preco": 0,
 		"velocidade": 715.0, "calibre": 0.00762, "massa": 0.008},
 }
 

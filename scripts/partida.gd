@@ -158,7 +158,7 @@ func _proxima_rodada() -> void:
 
 
 func _comprar_bot(b: Bot) -> void:
-	if b.dinheiro >= 2700:
+	if b.dinheiro >= int(Arma.CATALOGO[&"scar"]["preco"]):
 		comprar(b, &"scar")
 	if b.colete <= 0.0 and b.dinheiro >= PRECO_COLETE:
 		comprar(b, &"colete")

@@ -17,7 +17,7 @@ func _initialize() -> void:
 	_check("a submetralhadora saiu do catálogo", not Arma.CATALOGO.has(&"smg"))
 	_check("SCAR-H é automático e a pistola não é", ak.auto and not glock.auto)
 	_check("a pistola começa com pente cheio (17 tiros)", glock.municao == 17, str(glock.municao))
-	_check("catálogo: SCAR-H custa 2700", Arma.CATALOGO[&"scar"]["preco"] == 2700)
+	_check("catálogo: SCAR-H e pistola são grátis por enquanto", Arma.CATALOGO[&"scar"]["preco"] == 0 and Arma.CATALOGO[&"pistola"]["preco"] == 0)
 	_check("os nomes da HUD são Pistola e SCAR-H", glock.nome == "Pistola" and ak.nome == "SCAR-H", glock.nome + " / " + ak.nome)
 	_check("a pistola é a arma inicial", Arma.new().id == &"pistola")
 	_check("arma desconhecida cai na pistola", Arma.new(&"bazuca").id == &"pistola")

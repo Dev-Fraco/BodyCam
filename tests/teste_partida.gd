@@ -39,12 +39,13 @@ func _run() -> void:
 		Vector3(-40.0, 0.0, -2.0), Vector3(40.0, 0.0, -2.0), true)
 	_check("há caminho entre os dois lados do mapa", caminho.size() >= 2, str(caminho.size()))
 
-	# compra: pode comprar na compra; depois do dinheiro curto, não
+	# compra: as armas são grátis por enquanto (preço 0), então o SCAR-H compra mesmo sem dinheiro; o colete ainda custa
 	var jogador = p.jogador
-	jogador.dinheiro = 3000
-	_check("compra do SCAR-H com dinheiro suficiente", p.partida.comprar(jogador, &"scar"))
-	_check("SCAR-H trocou a arma e cobrou o preço", jogador.arma.id == &"scar" and jogador.dinheiro == 300)
-	_check("não compra o SCAR-H de novo sem dinheiro", not p.partida.comprar(jogador, &"scar"))
+	jogador.dinheiro = 0
+	_check("compra do SCAR-H de graça, mesmo sem dinheiro", p.partida.comprar(jogador, &"scar"))
+	_check("SCAR-H trocou a arma e não cobrou nada", jogador.arma.id == &"scar" and jogador.dinheiro == 0)
+	var colete_antes: float = jogador.colete
+	_check("sem dinheiro, o colete não é comprado", not p.partida.comprar(jogador, &"colete") and jogador.colete == colete_antes)
 	jogador.dinheiro = 1000
 	_check("compra de colete põe 100 de colete", p.partida.comprar(jogador, &"colete") and jogador.colete == 100.0)
 	_check("não compra a pistola (já é a arma padrão)", not p.partida.comprar(jogador, &"pistola"))
