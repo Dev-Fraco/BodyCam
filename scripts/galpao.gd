@@ -19,14 +19,14 @@ const GRUPOS_VAZADOS := ["vidro", "claraboia"]
 const TEXTURAS := {
 	"piso": ["hangar_concrete_floor", 0.5],
 	"parede_externa": ["corrugated_iron", 0.8],
-	"parede_destruida": ["peeling_painted_wall", 0.6],
+	"parede_destruida": ["broken_wall", 0.6],
 	"teto": ["corrugated_iron", 0.6],
-	"divisoria": ["plaster_grey_04", 0.5],
+	"divisoria": ["grey_plaster_02", 0.5],
 	"pilar": ["rusty_metal_02", 0.7],
 	"porta": ["rusty_metal_02", 0.7],
 	"container": ["container_side", 0.5],
 	"madeira": ["weathered_planks", 0.8],
-	"entulho": ["damaged_plaster", 0.6],
+	"entulho": ["concrete_debris", 0.6],
 }
 
 static var _materiais := {}
@@ -152,6 +152,7 @@ func _montar_objetos() -> void:
 		corpo.add_child(colisor)
 		var modelo: Node3D = (load(p["arquivo"]) as PackedScene).instantiate()
 		modelo.scale = Vector3.ONE * float(p["escala"])
+		modelo.position = _v3(p.get("deslocamento", [0.0, 0.0, 0.0]))
 		corpo.add_child(modelo)
 		no.add_child(corpo)
 

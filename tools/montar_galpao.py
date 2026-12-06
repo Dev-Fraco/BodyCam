@@ -49,14 +49,24 @@ CLARABOIAS = [(16.2, 18.6, 13.0, 15.4), (20.8, 23.2, 13.0, 15.4), (24.4, 26.8, 1
 JANELAS = [(8.4, 10.2), (12.0, 13.8), (14.4, 15.8)]  # (z0, z1) das janelas da parede leste: peitoril 1,1 m, topo 2,7 m
 PORTA = (19.0, 22.6)  # (x0, x1) da porta de enrolar, na parede sul, até 3,4 m de altura
 
-# Tamanho de cada modelo do Poly Haven (CC0), em metros (x, altura, z), medido com o GLB em escala 1:1.
+# Tamanho de cada modelo do Poly Haven (CC0), em metros, e onde fica a origem dele: (x, altura, z, cx, pé, cz). Medido no
+# próprio GLB, em escala 1:1, pela caixa das malhas com a transformação dos nós (o mesmo que o Godot carrega). cx e cz são
+# o centro da caixa em relação à origem, e pé é a base (y mínimo). Ver prop().
 MEDIDAS = {
-    "Barrel_01": (0.563, 0.880, 0.563),
-    "plastic_crate_01": (0.298, 0.264, 0.408),
-    "wooden_crate_02": (0.529, 0.464, 1.166),
-    "cardboard_box_01": (0.387, 0.342, 0.516),
-    "metal_tool_chest": (0.685, 0.652, 0.407),
-    "steel_frame_shelves_01": (10.974, 21.405, 5.021),
+    "Barrel_01": (0.563, 0.880, 0.563, -0.000, -0.007, 0.000),
+    "plastic_crate_01": (0.298, 0.264, 0.408, 0.000, 0.000, 0.000),
+    "wooden_crate_02": (0.529, 0.464, 1.166, 0.000, -0.010, -0.000),
+    "cardboard_box_01": (0.387, 0.342, 0.516, 0.001, -0.007, 0.033),
+    "metal_tool_chest": (0.685, 0.652, 0.407, -0.027, 0.001, 0.006),
+    "steel_frame_shelves_01": (10.974, 21.405, 5.021, 0.000, -0.011, 0.000),
+    "industrial_storage_cart": (1.603, 1.377, 1.103, 0.000, 0.002, 0.000),
+    "concrete_road_barrier_02": (1.565, 1.112, 0.442, 0.007, -0.003, -0.033),
+    "portable_generator": (0.818, 0.577, 0.564, -0.005, 0.000, 0.000),
+    "propane_tank": (0.337, 0.554, 0.337, 0.000, 0.000, 0.000),
+    "old_tyre": (0.600, 0.600, 0.165, 0.000, -0.300, 0.000),
+    "wooden_barrels_01": (4.440, 0.957, 3.345, -0.112, -0.040, -0.260),
+    "worn_metal_rack": (0.915, 1.900, 0.600, -0.002, 0.000, 0.000),
+    "oil_tin": (0.115, 0.205, 0.154, -0.009, -0.001, -0.001),
 }
 
 # Partes que formam a casca do galpão: não são checadas contra os objetos de dentro (ver verificar_sobreposicoes).
@@ -209,8 +219,11 @@ def entulho(rng):
 
 
 def prop(modelo, x, z, giro=0, escala=1.0):
-    """Um objeto real (GLB do Poly Haven) apoiado no piso. O giro é 0 ou 90 graus, então a caixa continua alinhada."""
-    tx, ty, tz = (v * escala for v in MEDIDAS[modelo])
+    """Um objeto real (GLB do Poly Haven) apoiado no piso. O giro é 0 ou 90 graus, então a caixa continua alinhada.
+    A origem do modelo nem sempre é o centro da base (o pneu tem a origem no centro): o deslocamento leva o pé do modelo
+    ao piso e o centro da caixa ao ponto do objeto. O Godot aplica o mesmo deslocamento (scripts/galpao.gd)."""
+    tx, ty, tz, cx, pe, cz = MEDIDAS[modelo]
+    tx, ty, tz = tx * escala, ty * escala, tz * escala
     ex, ez = (tz, tx) if giro == 90 else (tx, tz)
     SOLIDOS.append(("objeto", x - ex / 2, 0.0, z - ez / 2, x + ex / 2, ty, z + ez / 2))
     PROPS.append({
@@ -219,18 +232,21 @@ def prop(modelo, x, z, giro=0, escala=1.0):
         "pos": [x, 0.0, z],
         "giro": giro,
         "escala": escala,
+        "deslocamento": [round(-cx * escala, 4), round(-pe * escala, 4), round(-cz * escala, 4)],
         "caixa": {"tamanho": [tx, ty, tz], "centro": [0.0, ty / 2, 0.0]},
     })
 
 
 def objetos():
-    # caixas de madeira, tambores, caixas de papelão e de plástico, baú de ferramenta e a estante de aço
+    # Do acervo antigo: caixas de madeira, tambores, caixas de papelão e de plástico, baú de ferramenta e a estante de aço.
+    # Do Poly Haven (CC0): carrinho de estoque, duas barreiras de concreto (barricada), gerador, dois botijões, dois pneus,
+    # um conjunto de barris, uma prateleira de metal e duas latas de óleo.
     prop("wooden_crate_02", 13.4, 14.6)
     prop("wooden_crate_02", 19.6, 9.4, giro=90)
     prop("wooden_crate_02", 26.4, 15.2)
     prop("Barrel_01", 13.3, 12.2)
     prop("Barrel_01", 16.0, 11.2)
-    prop("Barrel_01", 25.2, 7.0)
+    prop("wooden_barrels_01", 23.2, 8.6)
     prop("plastic_crate_01", 19.4, 6.05)
     prop("plastic_crate_01", 19.4, 6.5)
     prop("plastic_crate_01", 19.9, 6.05)
@@ -240,6 +256,17 @@ def objetos():
     prop("metal_tool_chest", 13.6, 6.8)
     prop("metal_tool_chest", 21.6, 11.2)
     prop("steel_frame_shelves_01", 17.5, 6.65, escala=0.3)
+    prop("industrial_storage_cart", 16.3, 13.9)
+    prop("concrete_road_barrier_02", 15.9, 15.6)
+    prop("concrete_road_barrier_02", 17.5, 15.6)
+    prop("portable_generator", 23.7, 13.4)
+    prop("propane_tank", 13.2, 15.9)
+    prop("propane_tank", 13.7, 16.0)
+    prop("old_tyre", 24.9, 15.5)
+    prop("old_tyre", 24.9, 15.1)
+    prop("worn_metal_rack", 21.9, 5.9)
+    prop("oil_tin", 16.8, 9.9)
+    prop("oil_tin", 17.1, 10.1)
 
 
 def decalque(textura, centro, normal, tamanho):

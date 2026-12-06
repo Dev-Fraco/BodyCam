@@ -68,9 +68,9 @@ Um campo de 63 × 35 m, reduzido 30% em relação aos 90 × 50 m da versão ante
 
 No canto sudeste há um galpão de 15 × 11 m (`Galpao.PEGADA`), com paredes de chapa ondulada, uma parede destruída com uma abertura grande a oeste, uma divisória de reboco, teto de chapa com claraboias, pilares de metal, porta ao sul e janela a leste. A estrutura é de caixas feitas no Blender, não um modelo de galpão pronto: `tools/montar_galpao.py` gera a geometria, os objetos, os decalques e a luz do sol, e `scripts/galpao.gd` (classe `Galpao`, criada por `scripts/mapa.gd`) monta tudo no Godot. O terreno sob ele é plano e não tem arbustos nem pontos de patrulha.
 
-- **Cobertura:** containers, barricadas de madeira, barris, caixas, uma caixa de ferramentas e prateleiras de aço. Cada objeto real tem a caixa de colisão do tamanho medido. As superfícies usam texturas PBR (cor, normal, rugosidade e oclusão) em projeção triplanar, então a textura não estica nas paredes.
+- **Cobertura:** containers, barricadas de madeira, barris, caixas, uma caixa de ferramentas, prateleiras de aço, um carrinho de armazenamento, blocos de barreira de concreto, um gerador, botijões de propano, pneus, uma estante de metal e latas de óleo. Cada objeto real tem a caixa de colisão do tamanho medido. As superfícies usam texturas PBR (cor, normal e ARM, com a rugosidade e o metal) em projeção triplanar, então a textura não estica nas paredes.
 - **Passagens:** a porta sul aberta, a abertura oeste e a janela leste deixam passar os tiros; a parede fechada e a parede oeste inteira seguram. A janela e a claraboia não têm colisão (ver *Ainda falta*).
-- **Sol:** o Blender lança um raio de cada ponto do piso na direção do sol, a mesma de `Galpao.ROTACAO_SOL` (o sol do `scripts/principal.gd`), e marca o que chega até ele. A máscara (`assets/texturas/galpao/luz_sol.png`) vira uma luz aditiva no piso, com um feixe por abertura (`shaders/feixe_sol.gdshader`) e poeira em partículas. Cerca de 7,7% do piso recebe sol.
+- **Sol:** o Blender lança um raio de cada ponto do piso na direção do sol, a mesma de `Galpao.ROTACAO_SOL` (o sol do `scripts/principal.gd`), e marca o que chega até ele. A máscara (`assets/texturas/galpao/luz_sol.png`) vira uma luz aditiva no piso, com um feixe por abertura (`shaders/feixe_sol.gdshader`) e poeira em partículas. Cerca de 6,8% do piso recebe sol.
 - **Decalques:** grafite (três), marcas de bala (duas) e uma rachadura, desenhados por código (`tools/gerar_decalques.py`) e colados um pouco fora da parede, de frente para o lado de fora.
 - **Gerar de novo:** `blender -b --factory-startup -P tools/montar_galpao.py` (testado com o Blender 4.0.2) e `python3 tools/gerar_decalques.py` (precisa de numpy e Pillow).
 
@@ -154,8 +154,8 @@ Salvo onde a linha diz outra licença, tudo abaixo é **CC0** (domínio público
 
 | Asset | Usado para |
 |---|---|
-| `steel_frame_shelves_01`, `Barrel_01`, `plastic_crate_01`, `wooden_crate_02`, `cardboard_box_01`, `metal_tool_chest` | objetos do galpão (`assets/modelos/<nome>/`) |
-| `hangar_concrete_floor`, `corrugated_iron`, `peeling_painted_wall`, `plaster_grey_04`, `damaged_plaster`, `container_side`, `weathered_planks`, `rusty_metal_02` | texturas PBR das superfícies (`TEXTURAS` em `scripts/galpao.gd`, em `assets/texturas/<nome>/`) |
+| `steel_frame_shelves_01`, `Barrel_01`, `plastic_crate_01`, `wooden_crate_02`, `cardboard_box_01`, `metal_tool_chest`, `industrial_storage_cart`, `concrete_road_barrier_02`, `portable_generator`, `propane_tank`, `old_tyre`, `wooden_barrels_01`, `worn_metal_rack`, `oil_tin` | objetos do galpão (`assets/modelos/<nome>/`) |
+| `hangar_concrete_floor`, `corrugated_iron`, `broken_wall`, `grey_plaster_02`, `concrete_debris`, `container_side`, `weathered_planks`, `rusty_metal_02` | texturas PBR das superfícies (`TEXTURAS` em `scripts/galpao.gd`, em `assets/texturas/<nome>/`) |
 | geometria, aberturas, posição dos objetos e máscara do sol | próprio, gerado por `tools/montar_galpao.py` (`assets/modelos/galpao/`, `assets/texturas/galpao/luz_sol.png`) |
 | grafite (3), marcas de bala (2) e uma rachadura | próprio, desenhados por `tools/gerar_decalques.py` (`assets/texturas/galpao/decalques/`); a Poly Haven não tem grafite nem marca de bala |
 

@@ -13,17 +13,25 @@ Modelos glTF em 1k, em `assets/modelos/<nome>/`:
 - `wooden_crate_02`: caixa de madeira. https://polyhaven.com/a/wooden_crate_02
 - `cardboard_box_01`: caixa de papelão. https://polyhaven.com/a/cardboard_box_01
 - `metal_tool_chest`: caixa de ferramentas. https://polyhaven.com/a/metal_tool_chest
+- `industrial_storage_cart`: carrinho de armazenamento industrial. https://polyhaven.com/a/industrial_storage_cart
+- `concrete_road_barrier_02`: barreira de concreto de estrada. https://polyhaven.com/a/concrete_road_barrier_02
+- `portable_generator`: gerador portátil. https://polyhaven.com/a/portable_generator
+- `propane_tank`: botijão de propano. https://polyhaven.com/a/propane_tank
+- `old_tyre`: pneu velho. https://polyhaven.com/a/old_tyre
+- `wooden_barrels_01`: barris de madeira. https://polyhaven.com/a/wooden_barrels_01
+- `worn_metal_rack`: estante de metal gasta. https://polyhaven.com/a/worn_metal_rack
+- `oil_tin`: lata de óleo. https://polyhaven.com/a/oil_tin
 
 ## Texturas (Poly Haven, CC0)
 
-PBR em 1k, em `assets/texturas/<nome>/`: cor (diff), normal (nor_gl), rugosidade (rough) e ARM (R = oclusão, G =
-rugosidade, B = metal). Cada uma cobre a superfície indicada em `TEXTURAS` de `scripts/galpao.gd`:
+PBR em 1k, em `assets/texturas/<nome>/`: cor (diff), normal (nor_gl) e ARM (R = oclusão, G = rugosidade, B = metal). O
+galpão carrega só esses três mapas. Cada textura cobre a superfície indicada em `TEXTURAS` de `scripts/galpao.gd`:
 
 - `hangar_concrete_floor` (piso). https://polyhaven.com/a/hangar_concrete_floor
 - `corrugated_iron` (paredes externas e teto). https://polyhaven.com/a/corrugated_iron
-- `peeling_painted_wall` (parede destruída). https://polyhaven.com/a/peeling_painted_wall
-- `plaster_grey_04` (divisória). https://polyhaven.com/a/plaster_grey_04
-- `damaged_plaster` (entulho). https://polyhaven.com/a/damaged_plaster
+- `broken_wall` (parede destruída). https://polyhaven.com/a/broken_wall
+- `grey_plaster_02` (divisória). https://polyhaven.com/a/grey_plaster_02
+- `concrete_debris` (entulho). https://polyhaven.com/a/concrete_debris
 - `container_side` (containers). https://polyhaven.com/a/container_side
 - `weathered_planks` (barricadas de madeira). https://polyhaven.com/a/weathered_planks
 - `rusty_metal_02` (pilares e portas). https://polyhaven.com/a/rusty_metal_02
