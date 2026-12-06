@@ -1,9 +1,8 @@
 class_name Iluminacao
 extends RefCounted
-## Luz e piso da garagem (ver Mapa). Cada lâmpada do teto acende um SpotLight3D voltado para o piso, sem sombra, e tem um
-## feixe visível: um cone elíptico do tamanho do tubo (shaders/feixe.gdshader). O piso usa as texturas grey_plaster_03
-## (assets/texturas/piso_garagem/) com o shader shaders/piso_garagem.gdshader. Os ruídos e as malhas são gerados aqui, em
-## tempo de execução; o piso é a exceção, com imagens do projeto.
+## Luz da garagem (ver Mapa). Cada lâmpada do teto acende um SpotLight3D voltado para o piso, sem sombra, e tem um feixe
+## visível: um cone elíptico do tamanho do tubo (shaders/feixe.gdshader). Os ruídos e as malhas são gerados aqui, em tempo
+## de execução.
 
 ## O tubo da lâmpada tem 3,07 m no eixo X e 0,15 m de espessura. O feixe começa na face de baixo do tubo e abre por metro de
 ## queda: MEIA_TUBO é a meia extensão no topo (X ao longo do tubo, Z de lado a lado) e ABERTURA, quanto cresce por metro.
@@ -41,18 +40,6 @@ static func ruido(semente: int, frequencia: float) -> NoiseTexture2D:
 	textura.noise = fonte
 	_texturas[chave] = textura
 	return textura
-
-
-## Material do piso: o reboco cinza das texturas grey_plaster_03 (4K), com o shader piso_garagem.gdshader. A altura (disp)
-## fica no projeto, sem uso.
-static func material_chao() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/piso_garagem.gdshader")
-	var base := "res://assets/texturas/piso_garagem/grey_plaster_03_"
-	mat.set_shader_parameter("tex_cor", load(base + "diff_4k.jpg"))
-	mat.set_shader_parameter("tex_normal", load(base + "nor_4k.webp"))
-	mat.set_shader_parameter("tex_rug_ao", load(base + "rough_ao_4k.jpg"))
-	return mat
 
 
 ## O foco de uma lâmpada, sem sombra. O SpotLight3D ilumina para -Z, e a rotação de -90° em X o põe apontando para o piso.

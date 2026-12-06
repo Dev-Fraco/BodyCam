@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Teste (headless) da iluminação da garagem: os 52 focos (20 da metade norte, no modelo, e 32 copiados para o sul, até a
 ## parede; sem sombra, apontados para o piso, saindo da face de baixo dos tubos), os 52 feixes visíveis (cada um no lugar do
-## seu foco e chegando ao piso) e o piso (o reboco grey_plaster_03 de 4K, sem poças nem umidade).
+## seu foco e chegando ao piso) e o piso (o do modelo, sem material sobreposto).
 
 ## As luzes: 20 no modelo (4 colunas, 5 fileiras no norte) e 32 copiadas para o sul (4 colunas, 8 fileiras).
 const TOTAL := 52
@@ -111,8 +111,7 @@ func _testa_feixes(p) -> void:
 		_check("o feixe é suave: intensidade de até 0,1", intensidade > 0.0 and intensidade <= 0.1, str(intensidade))
 
 
-## O piso (colisao_Plane.016, com o material wet_road do GLB) usa o shader piso_garagem e as texturas grey_plaster_03 de 4K,
-## sem poças. O piso não tem rotação, porque o shader põe a tangente no eixo X e a binormal em -Z.
+## O piso é o do modelo: a malha colisao_ de 47 × 57 m, com o material wet_road do GLB e nenhum material sobreposto.
 func _testa_piso(p) -> void:
 	# o piso é a malha colisao_ de 47 × 57 m (o Godot troca o ponto do nome por _, então procura pelo tamanho)
 	var piso: MeshInstance3D = null
@@ -124,15 +123,14 @@ func _testa_piso(p) -> void:
 	_check("o piso (a malha colisao_ de 47 × 57 m) existe no mapa", piso != null)
 	if piso == null:
 		return
-	var mat := piso.get_surface_override_material(0) as ShaderMaterial
-	_check("o piso usa o shader piso_garagem", mat != null and mat.shader != null
-		and mat.shader.resource_path.ends_with("piso_garagem.gdshader"))
-	if mat == null:
-		return
-	for nome in ["tex_cor", "tex_normal", "tex_rug_ao"]:
-		var tex := mat.get_shader_parameter(nome) as Texture2D
-		_check("a textura %s tem 4096 px" % nome, tex != null and tex.get_width() == 4096 and tex.get_height() == 4096,
-			"" if tex == null else "%d × %d" % [tex.get_width(), tex.get_height()])
-	_check("o piso não tem poças nem umidade (sem mapa de altura nem ruído)", mat.get_shader_parameter("tex_altura") == null
-		and mat.get_shader_parameter("ruido_mancha") == null and mat.get_shader_parameter("ruido_umidade") == null)
-	_check("o piso não tem rotação (o shader assume isso)", piso.global_transform.basis.is_equal_approx(Basis.IDENTITY))
+	var sobrepostos := 0
+	var wet_road := 0
+	for s in piso.mesh.get_surface_count():
+		if piso.get_surface_override_material(s) != null:
+			sobrepostos += 1
+		var original := piso.mesh.surface_get_material(s)
+		if original != null and String(original.resource_name).to_lower().begins_with("wet_road"):
+			wet_road += 1
+	_check("o piso não tem material sobreposto (usa o do modelo)", sobrepostos == 0, str(sobrepostos))
+	_check("o piso usa o material wet_road do GLB", wet_road > 0,
+		"%d de %d superfícies" % [wet_road, piso.mesh.get_surface_count()])

@@ -4,7 +4,7 @@ extends Node3D
 ## Os jogadores nascem dentro dela: o azul na ala oeste e o laranja na leste, os dois ao norte. O que encosta no chão (piso,
 ## paredes, colunas, pilha de pneus, escada e caixas) tem colisão e entra na malha de navegação dos bots. O teto tem
 ## colisão à parte, fora da malha: é o que o eco mede para saber que o lugar é um galpão (ver Eco). Cada faixa de luz do
-## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o reboco grey_plaster_03.
+## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o do modelo (wet_road do GLB).
 
 const MODELO := "res://assets/modelos/garagem/garagem.glb"
 ## Altura dos nascimentos e dos pontos de patrulha. O piso da garagem tem a face de cima em y = 0,027.
@@ -59,7 +59,6 @@ func construir() -> void:
 	var faixas: Array[MeshInstance3D] = []
 	for mi in _malhas(modelo):
 		var nome := String(mi.name)
-		_pintar_piso(mi)
 		if nome.begins_with("colisao_"):
 			_colisor(mi, regiao)
 		elif nome.begins_with("teto_"):
@@ -93,15 +92,6 @@ func _copiar_faixas_para_o_sul(faixas: Array[MeshInstance3D]) -> void:
 			copia.global_transform = mi.global_transform
 			copia.global_position += Vector3(0.0, 0.0, PASSO_FILEIRAS * k)
 			_luz(copia)
-
-
-## O piso (o material wet_road do arquivo) vira o reboco grey_plaster_03, de 4K. O material do GLB só marca a superfície.
-func _pintar_piso(mi: MeshInstance3D) -> void:
-	var malha := mi.mesh
-	for s in malha.get_surface_count():
-		var original := malha.surface_get_material(s) as StandardMaterial3D
-		if original and original.resource_name.to_lower().begins_with("wet_road"):
-			mi.set_surface_override_material(s, Iluminacao.material_chao())
 
 
 ## Colisão com a forma exata da malha (triângulos), no lugar dela. Quem está sob a região entra na malha de navegação;
