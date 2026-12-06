@@ -19,6 +19,8 @@ var arma_nome: String
 var ao_acertar: Callable
 ## O nó que mostra a bala (o rasto). Quem cria e apaga é o gerenciador (Projeteis).
 var visual: Node3D
+## Os últimos pontos do voo, da cauda até a bala: o rasto desenha a linha deles (ver Projeteis._posicionar).
+var trilha := PackedVector3Array()
 var ativo := true
 var tempo_voo := 0.0
 var _percorrido := 0.0

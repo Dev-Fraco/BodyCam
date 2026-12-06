@@ -35,6 +35,12 @@ const MAOS_TEXTURAS := {"albedo": "res://assets/modelos/scar/FPS_Hands_D.png", "
 ## de cada arma (que seguem com o próprio esqueleto e as próprias animações), e a parte de baixo do corpo aparece ao olhar
 ## para baixo. Com false, volta o que havia antes: os braços das armas, e nenhum corpo por baixo da câmera.
 const USAR_SOLDADO := true
+## A camada da arma e dos braços na mão, um bit só dela: só a luz de preenchimento da câmera (ver _luz_mao) a ilumina, então
+## a mão e a arma clareiam sem mudar a luz do mundo.
+const CAMADA_ARMA := 1 << 10
+## A energia e o alcance (m) da luz de preenchimento da mão e da arma.
+const ENERGIA_LUZ_MAO := 1.2
+const ALCANCE_LUZ_MAO := 2.0
 ## Modelos de arma, em escala real (em metros). O cano aponta para -Z, a frente da câmera. "giro" corrige a orientação de
 ## cada modelo; "escala" leva o modelo ao tamanho real (as unidades do FBX não são metros); "deslocamento" põe o modelo na
 ## mão (o cabo fica na origem do braço). "ponta" é a boca do cano, de onde sai a bala e onde acende o clarão; "clarao" é o
@@ -138,6 +144,8 @@ var _pose_anterior := 0.0
 var _pose_retorno := 0.0
 var _retorno_t := RETORNO_RECARGA
 var _luz_cano: OmniLight3D
+## A luz de preenchimento da mão e da arma: presa à câmera, só ilumina a CAMADA_ARMA (ver _ready).
+var _luz_mao: OmniLight3D
 var _clarao: MeshInstance3D
 var _material_clarao: StandardMaterial3D
 var _tamanho_clarao := 0.2
@@ -168,6 +176,15 @@ func _ready() -> void:
 	_arma_visual = Node3D.new()
 	_arma_visual.position = POSICAO_ARMA
 	camera.add_child(_arma_visual)
+	# a luz de preenchimento: presa à câmera, só para a CAMADA_ARMA e sem sombra. A mão e a arma saem do escuro; a luz do mundo
+	# não muda
+	_luz_mao = OmniLight3D.new()
+	_luz_mao.light_cull_mask = CAMADA_ARMA
+	_luz_mao.shadow_enabled = false
+	_luz_mao.omni_range = ALCANCE_LUZ_MAO
+	_luz_mao.light_energy = ENERGIA_LUZ_MAO
+	_luz_mao.position = Vector3(0.1, -0.1, 0.0)
+	camera.add_child(_luz_mao)
 	_luz_cano = OmniLight3D.new()
 	_luz_cano.light_color = Color(1.0, 0.75, 0.4)
 	_luz_cano.omni_range = 4.0
@@ -827,9 +844,17 @@ func _montar_modelo(id: StringName) -> Node3D:
 	# o modelo entra na cena antes dos braços: é lá que os BoneAttachment3D se prendem aos ossos (ver _vestir_bracos)
 	_arma_visual.add_child(modelo)
 	_vestir_bracos(modelo, id)
+	_camada_da_arma(modelo)
 	_esconder(modelo)
 	_modelos[id] = modelo
 	return modelo
+
+
+## Põe as malhas da arma (e os braços do soldado, que são malhas do modelo) na CAMADA_ARMA: só a luz de preenchimento a
+## ilumina (ver _luz_mao). Sem ela, a mão e a arma ficavam quase pretas, porque a luz do mundo quase não chega até elas.
+static func _camada_da_arma(no: Node) -> void:
+	for malha in no.find_children("*", "VisualInstance3D", true, false):
+		(malha as VisualInstance3D).layers = CAMADA_ARMA
 
 
 ## A pose da arma na animação própria do modelo. Recarregando, ela percorre os pontos da recarga, no tempo dela. Atirando,
