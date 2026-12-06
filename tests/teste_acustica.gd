@@ -420,8 +420,7 @@ func _run() -> void:
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)  # altura dos olhos, como no jogo
 	_camera.make_current()
 	_acustica.definir_ouvinte(_camera)
-	# os ecos têm teste próprio (teste_eco.gd): aqui medimos só o tiro direto, sem superfície que devolva som
-	_acustica.definir_eco(false)
+	# o eco (a cauda de cada lugar) tem teste próprio (teste_eco.gd): aqui o tiro é medido num campo aberto
 	await _quadro(3)
 	print("taxa de amostragem da mistura: %.0f Hz" % _sr)
 
