@@ -13,6 +13,9 @@ var _filtro_mat: ShaderMaterial
 ## o desfoque de movimento mede a câmera que o jogador segue (seguir) e manda o arrasto para o filtro
 var _desfoque := DesfoqueMovimento.new()
 var _camera: Camera3D
+## as bordas escuras reagem ao corpo do jogador (BordasDinamicas): o que anda, corre e pousa vem dele
+var _jogador: Jogador
+var _bordas := BordasDinamicas.new()
 var _enquadro: Enquadro
 var _rec_linha: HBoxContainer
 var _rec: Label
@@ -152,6 +155,7 @@ func _process(delta: float) -> void:
 	_tempo += delta
 	_filtro_mat.set_shader_parameter("tempo", _tempo)
 	_atualizar_desfoque(delta)
+	_atualizar_bordas(delta)
 	_atualizar_camera()
 	if _aviso_t > 0.0:
 		_aviso_t -= delta
@@ -180,8 +184,10 @@ func _atualizar_camera() -> void:
 
 
 ## A câmera que o desfoque de movimento acompanha (a do jogador): cada quadro mede quanto ela girou e andou.
-func seguir(camera: Camera3D) -> void:
+## O jogador (se vier) diz se anda, corre ou pousa, para as bordas escuras reagirem a ele.
+func seguir(camera: Camera3D, jogador: Jogador = null) -> void:
 	_camera = camera
+	_jogador = jogador
 
 
 ## Manda para o filtro o arrasto da imagem, medido na câmera do jogador. Parado, a imagem fica nítida.
@@ -195,6 +201,25 @@ func _atualizar_desfoque(delta: float) -> void:
 	_filtro_mat.set_shader_parameter("zoom_arrasto", _desfoque.zoom)
 	_filtro_mat.set_shader_parameter("giro_arrasto", _desfoque.giro)
 	_filtro_mat.set_shader_parameter("aspecto", aspecto)
+
+
+## As bordas escuras: parado, levemente; andando, um pouco mais; correndo, mais forte e com a oscilação da passada; no
+## pouso, um tranco. Sem jogador (nos testes), as bordas ficam como parado.
+func _atualizar_bordas(delta: float) -> void:
+	var no_chao := true
+	var velocidade := 0.0
+	var vel_y := 0.0
+	var ciclo := 0.0
+	if is_instance_valid(_jogador):
+		var v := _jogador.velocity
+		no_chao = _jogador.is_on_floor()
+		velocidade = Vector2(v.x, v.z).length()
+		vel_y = v.y
+		ciclo = _jogador.fase_da_passada()
+	_bordas.atualizar(delta, no_chao, velocidade, vel_y, ciclo)
+	_filtro_mat.set_shader_parameter("bordas", _bordas.escuro)
+	_filtro_mat.set_shader_parameter("faixa_bordas", _bordas.faixa)
+	_filtro_mat.set_shader_parameter("oscilacao_bordas", _bordas.oscilacao)
 
 
 ## O bloco editável de um id (rec, relogio, placar, feed, bateria, vida, municao), para o editor do HUD medir e arrastar.

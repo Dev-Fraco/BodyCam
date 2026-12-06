@@ -15,6 +15,7 @@ TESTES=(
 	teste_som
 	teste_combate
 	teste_bodycam
+	teste_bordas
 	teste_partida
 	teste_modo_livre
 	teste_toque

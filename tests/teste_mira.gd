@@ -171,8 +171,10 @@ func _testa_lente() -> void:
 	_check("a aberração cromática vem com o padrão novo",
 		fonte.contains("uniform float aberracao : hint_range(0.0, 0.02) = 0.0055;"))
 	_check("a vinheta vem mais forte (0,75)", fonte.contains("uniform float vinheta : hint_range(0.0, 1.0) = 0.75;"))
-	_check("as quatro bordas escurecem, com 0,5 numa faixa de 0,16 da altura",
-		fonte.contains("uniform float bordas : hint_range(0.0, 1.0) = 0.5;") and fonte.contains("smoothstep(0.0, 0.16, da_borda)"))
+	_check("as quatro bordas escurecem: 0,3 parado (o GDScript manda), numa faixa de 0,16 da altura",
+		fonte.contains("uniform float bordas : hint_range(0.0, 1.0) = 0.3;")
+		and fonte.contains("uniform float faixa_bordas : hint_range(0.0, 0.4) = 0.16;")
+		and fonte.contains("smoothstep(0.0, larg_x, dist_x) * smoothstep(0.0, larg_y, dist_y)"))
 	_check("o halo da borda existe e vem fraco", fonte.contains("uniform float halo : hint_range(0.0, 0.2) = 0.05;"))
 	_check("a aberração cresce para a borda da lente",
 		fonte.contains("float borda = smoothstep(0.05, 0.45, r2);") and fonte.contains("0.1 + 3.0 * borda"))

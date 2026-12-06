@@ -225,6 +225,11 @@ func velocidade_relativa() -> float:
 	return clampf(Vector2(velocity.x, velocity.z).length() / VELOCIDADE_CORRER, 0.0, 1.0)
 
 
+## A fase da passada, um passo por unidade: a câmera corporal usa a mesma fase, para as bordas oscilarem no ritmo do balanço.
+func fase_da_passada() -> float:
+	return _ciclo
+
+
 func reviver(posicao: Vector3, yaw: float) -> void:
 	super.reviver(posicao, yaw)
 	olhos.position.y = OLHOS_EM_PE

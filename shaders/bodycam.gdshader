@@ -5,9 +5,14 @@ shader_type canvas_item;
 uniform float fisheye : hint_range(0.0, 1.0) = 0.35;
 uniform float grao : hint_range(0.0, 0.3) = 0.07;
 uniform float vinheta : hint_range(0.0, 1.0) = 0.75;
-// as quatro bordas escurecem por igual, numa faixa de 0,16 da altura da tela (a mesma em cima, embaixo e nos lados):
-// 0 não escurece, 1 apaga a borda
-uniform float bordas : hint_range(0.0, 1.0) = 0.5;
+// o escuro das quatro bordas (0 não escurece, 1 apaga a borda), numa faixa com `faixa_bordas` de largura, em alturas de
+// tela. Quem manda são o BordasDinamicas (scripts/bordas_dinamicas.gd): parado é leve, correndo é mais forte, e o pouso
+// dá um tranco. O padrão é o parado
+uniform float bordas : hint_range(0.0, 1.0) = 0.3;
+uniform float faixa_bordas : hint_range(0.0, 0.4) = 0.16;
+// a oscilação da faixa, ao correr: x vale para a esquerda e a direita, y para cima e embaixo. Em cada par, um lado alarga
+// e o oposto encolhe, em fração da largura
+uniform vec2 oscilacao_bordas = vec2(0.0, 0.0);
 uniform float aberracao : hint_range(0.0, 0.02) = 0.0055;
 uniform float halo : hint_range(0.0, 0.2) = 0.05;
 uniform float dessaturacao : hint_range(0.0, 1.0) = 0.45;
@@ -87,10 +92,17 @@ void fragment() {
 	cor = mix(cor, vec3(0.1, 1.0, 0.25) * lum * 1.6, noturna);
 	float dist = length(c) * 1.42;
 	cor *= mix(1.0, smoothstep(1.0, 0.25, dist), vinheta);
-	// as quatro bordas: a distância à borda mais próxima, em alturas de tela (o x vem multiplicado pelo aspecto), e o escuro
-	// vai de cheio na borda até nada a 0,16 para dentro
-	float da_borda = min(min(uv.x * aspecto, (1.0 - uv.x) * aspecto), min(uv.y, 1.0 - uv.y));
-	cor *= mix(1.0 - bordas, 1.0, smoothstep(0.0, 0.16, da_borda));
+	// as quatro bordas: cada lado tem a sua faixa, medida em alturas de tela (o x vem multiplicado pelo aspecto). A faixa
+	// tem faixa_bordas de largura, e a oscilação alarga um lado e encolhe o oposto. O escuro é o produto das duas faixas:
+	// nos lados só um eixo escurece, e nos cantos os dois, então o canto fica mais escuro. No centro as duas valem 1
+	bool esquerda = uv.x < 0.5;
+	bool em_cima = uv.y < 0.5;
+	float dist_x = (esquerda ? uv.x : 1.0 - uv.x) * aspecto;
+	float dist_y = em_cima ? uv.y : 1.0 - uv.y;
+	vec2 osc = clamp(oscilacao_bordas, vec2(-0.5), vec2(0.5));
+	float larg_x = max(faixa_bordas * (esquerda ? 1.0 + osc.x : 1.0 - osc.x), 0.001);
+	float larg_y = max(faixa_bordas * (em_cima ? 1.0 + osc.y : 1.0 - osc.y), 0.001);
+	cor *= mix(1.0 - bordas, 1.0, smoothstep(0.0, larg_x, dist_x) * smoothstep(0.0, larg_y, dist_y));
 	// falha de cor na borda da lente: um halo magenta fraco, só onde a lente curva mais
 	cor += borda * halo * vec3(1.0, 0.35, 1.0);
 	float g = ruido(uv * vec2(1280.0, 720.0) + vec2(fract(tempo) * 97.0, tempo));
