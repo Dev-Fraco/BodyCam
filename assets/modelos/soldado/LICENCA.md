@@ -7,5 +7,5 @@
 - **Modificações:** o modelo original foi cortado e reamarrado pelo script `tools/montar_soldado.py` (Blender 4.0.2, em modo de fundo):
   - `soldado_bracos.glb`: os braços em seis peças rígidas (ombro até cotovelo, cotovelo até pulso e a mão, de cada lado), com as juntas sobrepostas em 4 cm. As faces de corte foram fechadas e trianguladas. `soldado_bracos.json` guarda o comprimento de cada peça. Em tempo de execução, `scripts/soldado.gd` prende cada peça ao osso do rig da arma.
   - `soldado_corpo.glb`: a parte de baixo do corpo, da cintura para baixo, com os pés na origem.
-  - As texturas (`soldado_*_Image_*`) são as do modelo original, extraídas do GLB pelo Godot. Nada foi repintado.
+  - As texturas são as do modelo original, embutidas nos dois GLB. Nada foi repintado.
   - A cabeça e o tronco não entram no jogo.
