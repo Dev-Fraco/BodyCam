@@ -4,7 +4,8 @@ extends Node3D
 ## Os jogadores nascem dentro dela: o azul na ala oeste e o laranja na leste, os dois ao norte. O que encosta no chão (piso,
 ## paredes, colunas, pilha de pneus, escada e caixas) tem colisão e entra na malha de navegação dos bots. O teto tem
 ## colisão à parte, fora da malha: é o que o eco mede para saber que o lugar é um galpão (ver Eco). Cada faixa de luz do
-## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o do modelo (wet_road do GLB).
+## teto acende um foco voltado para o piso, com feixe visível (ver Iluminacao). O piso é o concreto do modelo
+## (wet_road do GLB) com um verniz, que reflete o teto pelas sondas de reflexo (ver _sondas_de_reflexo()).
 
 const MODELO := "res://assets/modelos/garagem/garagem.glb"
 ## Altura dos nascimentos e dos pontos de patrulha. O piso da garagem tem a face de cima em y = 0,027.
@@ -13,6 +14,8 @@ const ALTURA_PISO := 0.03
 ## z ≈ -8,3). Cada uma dessas fileiras ganha FILEIRAS_NO_SUL cópias para o sul, no mesmo passo, até z ≈ 22,6.
 const PASSO_FILEIRAS := 3.86
 const FILEIRAS_NO_SUL := 8
+## Camada 2 (bit 1) das malhas do mapa: as sondas de reflexo só veem as malhas com este bit, não os personagens.
+const CAMADA_DO_MAPA := 2
 
 var regiao: NavigationRegion3D
 var modelo: Node3D
@@ -59,6 +62,7 @@ func construir() -> void:
 	var faixas: Array[MeshInstance3D] = []
 	for mi in _malhas(modelo):
 		var nome := String(mi.name)
+		_pintar_piso(mi)
 		if nome.begins_with("colisao_"):
 			_colisor(mi, regiao)
 		elif nome.begins_with("teto_"):
@@ -67,6 +71,10 @@ func construir() -> void:
 			_luz(mi)
 			faixas.append(mi)
 	_copiar_faixas_para_o_sul(faixas)
+	# as sondas de reflexo só veem as malhas do mapa: elas ganham a camada CAMADA_DO_MAPA (os personagens ficam de fora)
+	for mi in _malhas(self):
+		mi.layers |= CAMADA_DO_MAPA
+	_sondas_de_reflexo()
 	regiao.bake_navigation_mesh(false)
 
 
@@ -92,6 +100,44 @@ func _copiar_faixas_para_o_sul(faixas: Array[MeshInstance3D]) -> void:
 			copia.global_transform = mi.global_transform
 			copia.global_position += Vector3(0.0, 0.0, PASSO_FILEIRAS * k)
 			_luz(copia)
+
+
+## O piso (o material wet_road do GLB) ganha o verniz do shader piso_garagem. A cor vem do próprio material do GLB.
+func _pintar_piso(mi: MeshInstance3D) -> void:
+	var malha := mi.mesh
+	for s in malha.get_surface_count():
+		var original := malha.surface_get_material(s) as StandardMaterial3D
+		if original and original.resource_name.to_lower().begins_with("wet_road"):
+			mi.set_surface_override_material(s, Iluminacao.material_piso(original.albedo_color))
+
+
+## As sondas de reflexo do piso: duas, uma em cada metade da garagem. Cada uma tira uma imagem da sala uma vez, no começo,
+## e reflete com a caixa da sala (box projection), para o reflexo do teto e das luzes cair no lugar certo. Têm 2 m de
+## sobreposição, para a passagem de uma para a outra ser suave.
+func _sondas_de_reflexo() -> void:
+	var sala := _caixa_do_mapa()
+	var metade := sala.size.z * 0.5
+	for k in 2:
+		var sonda := ReflectionProbe.new()
+		sonda.name = "sonda_reflexo_%d" % k
+		sonda.update_mode = ReflectionProbe.UPDATE_ONCE
+		sonda.box_projection = true
+		sonda.size = Vector3(sala.size.x, sala.size.y, metade + 2.0)
+		sonda.blend_distance = 2.0
+		sonda.cull_mask = CAMADA_DO_MAPA
+		add_child(sonda)
+		sonda.global_position = Vector3(sala.get_center().x, sala.position.y + sala.size.y * 0.5, sala.position.z + metade * (k + 0.5))
+
+
+## A caixa da sala no mundo: a união das malhas do modelo (piso, paredes e teto).
+func _caixa_do_mapa() -> AABB:
+	var caixa := AABB()
+	var primeira := true
+	for mi in _malhas(modelo):
+		var parte := mi.global_transform * mi.get_aabb()
+		caixa = parte if primeira else caixa.merge(parte)
+		primeira = false
+	return caixa
 
 
 ## Colisão com a forma exata da malha (triângulos), no lugar dela. Quem está sob a região entra na malha de navegação;

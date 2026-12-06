@@ -42,6 +42,56 @@ static func ruido(semente: int, frequencia: float) -> NoiseTexture2D:
 	return textura
 
 
+## Texturas do piso, geradas uma vez e guardadas: manchas de cor (escala grande), grãos do agregado (células) e o
+## microrrelevo (mapa de normais). Tileáveis e com mipmaps, para o filtro anisotrópico ficar nítido de longe e de raspão.
+static func textura_piso(tipo: String) -> NoiseTexture2D:
+	var chave := "piso_" + tipo
+	if _texturas.has(chave):
+		return _texturas[chave]
+	var fonte := FastNoiseLite.new()
+	var tamanho := 1024
+	var como_normal := false
+	match tipo:
+		"variacao":
+			fonte.seed = 7
+			fonte.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			fonte.frequency = 0.02
+			fonte.fractal_octaves = 4
+			tamanho = 512
+		"agregado":
+			fonte.seed = 13
+			fonte.noise_type = FastNoiseLite.TYPE_CELLULAR
+			fonte.frequency = 0.09
+			fonte.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+		_:
+			fonte.seed = 23
+			fonte.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			fonte.frequency = 0.035
+			fonte.fractal_octaves = 5
+			como_normal = true
+	var textura := NoiseTexture2D.new()
+	textura.width = tamanho
+	textura.height = tamanho
+	textura.seamless = true
+	textura.generate_mipmaps = true
+	textura.noise = fonte
+	textura.as_normal_map = como_normal
+	textura.bump_strength = 3.0
+	_texturas[chave] = textura
+	return textura
+
+
+## O material do piso: a cor do concreto (a do material wet_road do GLB) com o verniz do shader piso_garagem.gdshader.
+static func material_piso(cor: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/piso_garagem.gdshader")
+	mat.set_shader_parameter("cor_concreto", cor)
+	mat.set_shader_parameter("tex_variacao", textura_piso("variacao"))
+	mat.set_shader_parameter("tex_agregado", textura_piso("agregado"))
+	mat.set_shader_parameter("tex_normal", textura_piso("normal"))
+	return mat
+
+
 ## O foco de uma lâmpada, sem sombra. O SpotLight3D ilumina para -Z, e a rotação de -90° em X o põe apontando para o piso.
 static func criar_spot() -> SpotLight3D:
 	var foco := SpotLight3D.new()

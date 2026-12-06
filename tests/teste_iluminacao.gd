@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Teste (headless) da iluminação da garagem: os 52 focos (20 da metade norte, no modelo, e 32 copiados para o sul, até a
 ## parede; sem sombra, apontados para o piso, saindo da face de baixo dos tubos), os 52 feixes visíveis (cada um no lugar do
-## seu foco e chegando ao piso) e o piso (o do modelo, sem material sobreposto).
+## seu foco e chegando ao piso), o piso (o concreto do modelo, com o verniz) e as sondas de reflexo.
 
 ## As luzes: 20 no modelo (4 colunas, 5 fileiras no norte) e 32 copiadas para o sul (4 colunas, 8 fileiras).
 const TOTAL := 52
@@ -43,6 +43,7 @@ func _run() -> void:
 	_testa_focos(p)
 	_testa_feixes(p)
 	_testa_piso(p)
+	_testa_sondas(p)
 	if _falhas == 0:
 		print("TESTES DA ILUMINAÇÃO PASSARAM")
 	else:
@@ -111,7 +112,7 @@ func _testa_feixes(p) -> void:
 		_check("o feixe é suave: intensidade de até 0,1", intensidade > 0.0 and intensidade <= 0.1, str(intensidade))
 
 
-## O piso é o do modelo: a malha colisao_ de 47 × 57 m, com o material wet_road do GLB e nenhum material sobreposto.
+## O piso é o concreto do modelo (a malha colisao_ de 47 × 57 m, com o material wet_road) e tem o verniz por cima.
 func _testa_piso(p) -> void:
 	# o piso é a malha colisao_ de 47 × 57 m (o Godot troca o ponto do nome por _, então procura pelo tamanho)
 	var piso: MeshInstance3D = null
@@ -123,14 +124,46 @@ func _testa_piso(p) -> void:
 	_check("o piso (a malha colisao_ de 47 × 57 m) existe no mapa", piso != null)
 	if piso == null:
 		return
-	var sobrepostos := 0
-	var wet_road := 0
-	for s in piso.mesh.get_surface_count():
-		if piso.get_surface_override_material(s) != null:
-			sobrepostos += 1
-		var original := piso.mesh.surface_get_material(s)
-		if original != null and String(original.resource_name).to_lower().begins_with("wet_road"):
-			wet_road += 1
-	_check("o piso não tem material sobreposto (usa o do modelo)", sobrepostos == 0, str(sobrepostos))
-	_check("o piso usa o material wet_road do GLB", wet_road > 0,
-		"%d de %d superfícies" % [wet_road, piso.mesh.get_surface_count()])
+	var original := piso.mesh.surface_get_material(0)
+	_check("o material do modelo no piso é o wet_road", original != null
+		and String(original.resource_name).to_lower().begins_with("wet_road"))
+	var mat := piso.get_surface_override_material(0) as ShaderMaterial
+	_check("o piso usa o shader piso_garagem (o verniz)", mat != null and mat.shader != null
+		and mat.shader.resource_path.ends_with("piso_garagem.gdshader"))
+	if mat == null:
+		return
+	var cor: Color = mat.get_shader_parameter("cor_concreto")
+	_check("a cor do concreto é a do material do GLB", original is StandardMaterial3D
+		and cor.is_equal_approx((original as StandardMaterial3D).albedo_color))
+	for nome in ["tex_variacao", "tex_agregado", "tex_normal"]:
+		var tex := mat.get_shader_parameter(nome) as NoiseTexture2D
+		_check("a textura %s existe, com mipmaps" % nome, tex != null and tex.generate_mipmaps)
+	_check("as malhas do mapa estão na camada das sondas", (piso.layers & Mapa.CAMADA_DO_MAPA) != 0)
+
+
+## As sondas de reflexo: duas, uma em cada metade da garagem, com a caixa da sala (box projection), tiradas uma vez no
+## começo, e só com as malhas do mapa. Juntas, cobrem a sala inteira.
+func _testa_sondas(p) -> void:
+	var sondas: Array[ReflectionProbe] = []
+	for no in p.mapa.find_children("*", "ReflectionProbe", false, false):
+		sondas.append(no as ReflectionProbe)
+	_check("duas sondas de reflexo, uma em cada metade da garagem", sondas.size() == 2, str(sondas.size()))
+	var uma_vez := 0
+	var com_caixa := 0
+	var na_camada := 0
+	var caixa_total := AABB()
+	var primeira := true
+	for s in sondas:
+		if s.update_mode == ReflectionProbe.UPDATE_ONCE:
+			uma_vez += 1
+		if s.box_projection:
+			com_caixa += 1
+		if s.cull_mask == Mapa.CAMADA_DO_MAPA:
+			na_camada += 1
+		var caixa_sonda := AABB(s.global_position - s.size * 0.5, s.size)
+		caixa_total = caixa_sonda if primeira else caixa_total.merge(caixa_sonda)
+		primeira = false
+	_check("as sondas são tiradas uma vez (sem custo a cada quadro)", uma_vez == sondas.size(), str(uma_vez))
+	_check("as sondas usam a caixa da sala (box projection)", com_caixa == sondas.size(), str(com_caixa))
+	_check("as sondas só veem as malhas do mapa (sem personagens)", na_camada == sondas.size(), str(na_camada))
+	_check("as sondas cobrem a sala inteira", caixa_total.grow(0.01).encloses(p.mapa._caixa_do_mapa()))
