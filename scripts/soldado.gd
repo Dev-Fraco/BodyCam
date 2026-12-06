@@ -40,6 +40,7 @@ static func prender_bracos(raiz: Node, ossos: Dictionary) -> Array[BoneAttachmen
 			att.bone_name = String(ossos_lado[seg])
 			esqueleto.add_child(att)
 			pecas.remove_child(peca)
+			peca.owner = null
 			att.add_child(peca)
 			peca.transform = transformacao_do_segmento(esqueleto, ossos_lado, seg, comprimento)
 			presos.append(att)

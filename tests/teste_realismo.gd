@@ -105,15 +105,15 @@ func _testa_cenario(p) -> void:
 func _testa_jogador(p) -> void:
 	var j = p.jogador
 	_check("a pistola é a arma inicial e está na mão", j.arma.id == &"pistola" and j._modelo_id == &"pistola")
-	_check("a pistola na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	_check("a pistola na mão tem malhas de modelo", _conta_malhas(j.modelo_na_mao()) > 0, str(_conta_malhas(j.modelo_na_mao())))
 
 	# arma nova: o modelo da mão troca para o do fuzil
 	p.partida.comprar(j, &"scar")
 	await _fisica(3)
 	_check("depois de comprar o SCAR-H, a arma na mão é o SCAR-H", j._modelo_id == &"scar" and j.arma.id == &"scar")
-	_check("o SCAR-H na mão tem malhas de modelo", _conta_malhas(j._arma_visual) > 0, str(_conta_malhas(j._arma_visual)))
+	_check("o SCAR-H na mão tem malhas de modelo", _conta_malhas(j.modelo_na_mao()) > 0, str(_conta_malhas(j.modelo_na_mao())))
 	# o SCAR-H: as malhas levam o material PBR do modelo (cor, normal, metal e rugosidade), e o clipe é o do próprio modelo
-	var corpo := j._arma_visual.find_child("BODY_MAG", true, false) as MeshInstance3D
+	var corpo := j.modelo_na_mao().find_child("BODY_MAG", true, false) as MeshInstance3D
 	var mat := corpo.get_surface_override_material(0) as StandardMaterial3D
 	_check("o corpo do SCAR-H usa o material PBR com as texturas do modelo", mat != null and mat.albedo_texture != null
 		and mat.normal_texture != null and mat.metallic_texture != null and mat.roughness_texture != null)

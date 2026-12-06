@@ -117,7 +117,14 @@ var _base_real := Basis.IDENTITY
 var _arma_visual: Node3D
 ## A parte de baixo do corpo do soldado (da cintura para baixo), com USAR_SOLDADO. Aparece ao olhar para baixo.
 var _corpo_inferior: Node3D
+
 var _modelo_id: StringName = &""
+## Os modelos de cada arma, já montados: ficam na cena escondidos, e só o da mão aparece (ver _mostrar_modelo).
+var _modelos: Dictionary = {}
+## Os arquivos das armas já lidos (ver _recurso) e os já pedidos em segundo plano (ver _preparar_armas). São estáticos: as
+## armas são as mesmas para todos, e o Godot não descarrega o que está guardado aqui.
+static var _recursos: Dictionary = {}
+static var _pedidos: Dictionary = {}
 ## A animação própria da arma na mão (o modelo a tem): a recarga e o tiro a percorrem; ver _animar_arma.
 var _animacao_arma: AnimationPlayer
 ## A pose da animação no quadro anterior; e, depois de uma recarga, a pose de onde a volta ao repouso começa.
@@ -167,6 +174,7 @@ func _ready() -> void:
 	add_child(_som_passo)
 	_criar_laser()
 	_atualizar_modelo()
+	_preparar_armas()
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -658,17 +666,17 @@ func _tocar(som, fluxo: AudioStream, volume_db: float = 0.0) -> void:
 	som.play()
 
 
-## A arma na mão é a do momento: quando a arma muda (comprou, reviveu), troca o modelo.
+
+## A arma na mão é a do momento: quando a arma muda (comprou, reviveu), mostra o modelo dela. Os modelos já estão montados
+## (ver _preparar_armas), então trocar de arma não lê arquivo nenhum: só monta na hora se a arma ainda não estava pronta.
 func _atualizar_modelo() -> void:
 	if arma == null or arma.id == _modelo_id:
 		return
 	_modelo_id = arma.id
-	for c in _arma_visual.get_children():
-		if c != _luz_cano and c != _clarao:
-			c.queue_free()
-	var modelo := _montar_modelo(arma.id)
-	_arma_visual.add_child(modelo)
-	_vestir_bracos(modelo, arma.id)
+	var modelo: Node3D = _modelos.get(arma.id)
+	if modelo == null:
+		modelo = _montar_modelo(arma.id)
+	_mostrar_modelo(modelo, arma.id)
 	var ponta := Vector3(0.0, 0.0, -0.45)
 	_tamanho_clarao = 0.2
 	if MODELOS_ARMA.has(arma.id):
@@ -676,6 +684,100 @@ func _atualizar_modelo() -> void:
 		_tamanho_clarao = float(MODELOS_ARMA[arma.id].get("clarao", _tamanho_clarao))
 	_luz_cano.position = ponta
 	_clarao.position = ponta
+
+
+## O modelo da arma que está na mão, ou null enquanto ele não foi montado.
+func modelo_na_mao() -> Node3D:
+	return _modelos.get(_modelo_id) as Node3D
+
+
+## Mostra o modelo na mão e esconde os outros. O estado da animação começa do repouso, como numa arma nova: a pose anterior, a
+## volta da recarga e o soco são zerados, e o clipe fica no ponto de repouso.
+func _mostrar_modelo(modelo: Node3D, id: StringName) -> void:
+	for outro in _modelos.values():
+		if outro != modelo:
+			_esconder(outro)
+	modelo.visible = true
+	modelo.process_mode = Node.PROCESS_MODE_INHERIT
+	_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_soco_restante = 0.0
+	if not MODELOS_ARMA.has(id):
+		return
+	var cfg: Dictionary = MODELOS_ARMA[id]
+	if cfg.get("bracos", false):
+		# os braços do soco: a guarda (o punho fechado) é o repouso, e o andar também roda em loop (ver _animar_bracos)
+		_animacao_arma.get_animation(&"guarda").loop_mode = Animation.LOOP_LINEAR
+		_animacao_arma.get_animation(&"andar").loop_mode = Animation.LOOP_LINEAR
+		_animacao_arma.play(&"guarda")
+		return
+	_pose_anterior = float(cfg["segurar"])
+	_retorno_t = RETORNO_RECARGA
+	_animacao_arma.play(cfg["clipe"])
+	_animacao_arma.seek(_pose_anterior, true)
+	_animacao_arma.pause()
+
+
+## Esconde um modelo que não está na mão: ele some da tela e para de processar (animação e ossos), para não gastar nada.
+static func _esconder(modelo: Node3D) -> void:
+	modelo.visible = false
+	modelo.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Monta em segundo plano as armas que ainda não estão prontas. Os arquivos delas (cenas, mapas e os braços do soldado) são
+## lidos numa thread à parte; quando todos chegam, cada modelo é montado num quadro separado. Assim, pegar a SCAR mostra o
+## modelo já pronto, e a tela não congela no meio da rodada.
+func _preparar_armas() -> void:
+	var faltam: Array = []
+	for id in MODELOS_ARMA.keys():
+		if not _modelos.has(id):
+			faltam.append(id)
+	var pedidos := _arquivos_das_armas(faltam)
+	for caminho in pedidos:
+		if not _pedidos.has(caminho):
+			_pedidos[caminho] = true
+			ResourceLoader.load_threaded_request(caminho)
+	var pendentes := pedidos.duplicate()
+	while not pendentes.is_empty():
+		await get_tree().process_frame
+		if not is_instance_valid(self):
+			return
+		for caminho in pendentes.duplicate():
+			var estado := ResourceLoader.load_threaded_get_status(caminho)
+			if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				continue
+			pendentes.erase(caminho)
+			if estado == ResourceLoader.THREAD_LOAD_LOADED and not _recursos.has(caminho):
+				_recursos[caminho] = ResourceLoader.load_threaded_get(caminho)
+	for id in faltam:
+		await get_tree().process_frame
+		if not is_instance_valid(self):
+			return
+		if not _modelos.has(id):
+			_montar_modelo(id)
+
+
+## Os caminhos dos arquivos de cada arma (a cena e os mapas) e dos braços do soldado, sem repetir.
+static func _arquivos_das_armas(ids: Array) -> Array:
+	var arquivos: Array = []
+	if ids.is_empty():
+		return arquivos
+	for id in ids:
+		var cfg: Dictionary = MODELOS_ARMA[id]
+		arquivos.append(cfg["cena"])
+		for malha in cfg["texturas"].values():
+			for mapa in malha.values():
+				if not arquivos.has(mapa):
+					arquivos.append(mapa)
+	arquivos.append(Soldado.CENA_BRACOS)
+	return arquivos
+
+
+## Um arquivo das armas: o que já foi lido em segundo plano (ver _preparar_armas) ou, se não foi, lido agora. Fica guardado
+## aqui, para o Godot não o descarregar e para que montar outro modelo não o leia de novo.
+static func _recurso(caminho: String) -> Resource:
+	if not _recursos.has(caminho):
+		_recursos[caminho] = load(caminho)
+	return _recursos[caminho]
 
 
 ## Com o soldado (USAR_SOLDADO), os braços da arma são os dele: as malhas dos braços do modelo somem e as seis peças do soldado
@@ -692,30 +794,24 @@ func _vestir_bracos(modelo: Node3D, id: StringName) -> void:
 	Soldado.prender_bracos(modelo, cfg["bracos_ossos"])
 
 
+
+## Monta o modelo de uma arma, com os braços do soldado nele, e o guarda escondido: ele só aparece quando a arma é pega (ver
+## _mostrar_modelo). A cena e os mapas vêm de _recurso, que já os leu em segundo plano quando possível.
 func _montar_modelo(id: StringName) -> Node3D:
-	_animacao_arma = null
-	_soco_restante = 0.0
-	if not MODELOS_ARMA.has(id):
-		return Node3D.new()
-	var cfg: Dictionary = MODELOS_ARMA[id]
-	var cena: PackedScene = load(cfg["cena"])
-	var modelo: Node3D = cena.instantiate()
-	modelo.scale = Vector3.ONE * float(cfg["escala"])
-	modelo.rotation.y = float(cfg["giro"])
-	modelo.position = cfg["deslocamento"]
-	_aplicar_texturas(modelo, cfg["texturas"])
-	_animacao_arma = modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if cfg.get("bracos", false):
-		# os braços do soco: a guarda (o punho fechado) é o repouso, e o andar também roda em loop (ver _animar_bracos)
-		_animacao_arma.get_animation(&"guarda").loop_mode = Animation.LOOP_LINEAR
-		_animacao_arma.get_animation(&"andar").loop_mode = Animation.LOOP_LINEAR
-		_animacao_arma.play(&"guarda")
-		return modelo
-	_pose_anterior = float(cfg["segurar"])
-	_retorno_t = RETORNO_RECARGA
-	_animacao_arma.play(cfg["clipe"])
-	_animacao_arma.seek(_pose_anterior, true)
-	_animacao_arma.pause()
+	var modelo: Node3D = Node3D.new()
+	if MODELOS_ARMA.has(id):
+		var cfg: Dictionary = MODELOS_ARMA[id]
+		var cena: PackedScene = _recurso(cfg["cena"])
+		modelo = cena.instantiate()
+		modelo.scale = Vector3.ONE * float(cfg["escala"])
+		modelo.rotation.y = float(cfg["giro"])
+		modelo.position = cfg["deslocamento"]
+		_aplicar_texturas(modelo, cfg["texturas"])
+	# o modelo entra na cena antes dos braços: é lá que os BoneAttachment3D se prendem aos ossos (ver _vestir_bracos)
+	_arma_visual.add_child(modelo)
+	_vestir_bracos(modelo, id)
+	_esconder(modelo)
+	_modelos[id] = modelo
 	return modelo
 
 
@@ -760,16 +856,16 @@ static func _aplicar_texturas(modelo: Node, texturas: Dictionary) -> void:
 static func _material_pbr(mapas: Dictionary) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	if mapas.has("albedo"):
-		mat.albedo_texture = load(mapas["albedo"])
+		mat.albedo_texture = _recurso(mapas["albedo"])
 	if mapas.has("normal"):
 		mat.normal_enabled = true
-		mat.normal_texture = load(mapas["normal"])
+		mat.normal_texture = _recurso(mapas["normal"])
 	if mapas.has("metal"):
 		mat.metallic = 1.0
-		mat.metallic_texture = load(mapas["metal"])
+		mat.metallic_texture = _recurso(mapas["metal"])
 	if mapas.has("rugosidade"):
-		mat.roughness_texture = load(mapas["rugosidade"])
+		mat.roughness_texture = _recurso(mapas["rugosidade"])
 	if mapas.has("ao"):
 		mat.ao_enabled = true
-		mat.ao_texture = load(mapas["ao"])
+		mat.ao_texture = _recurso(mapas["ao"])
 	return mat

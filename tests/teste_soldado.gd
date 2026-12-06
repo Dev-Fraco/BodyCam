@@ -189,8 +189,8 @@ func _testar_jogador() -> void:
 
 
 func _checar_bracos_na_mao(j, nome_malha: String, arma: String) -> void:
-	var malha := j._arma_visual.find_child(nome_malha, true, false) as MeshInstance3D
-	var pecas: Array = j._arma_visual.find_children("ante_R", "MeshInstance3D", true, false)
+	var malha := j.modelo_na_mao().find_child(nome_malha, true, false) as MeshInstance3D
+	var pecas: Array = j.modelo_na_mao().find_children("ante_R", "MeshInstance3D", true, false)
 	if Jogador.USAR_SOLDADO:
 		_check("%s: os braços da arma ficam escondidos" % arma, malha != null and not malha.visible)
 		_check("%s: as peças do soldado aparecem nos braços" % arma, pecas.size() == 1 and (pecas[0] as Node3D).is_visible_in_tree())
