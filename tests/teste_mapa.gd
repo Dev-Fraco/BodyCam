@@ -1,7 +1,8 @@
 extends SceneTree
-## Teste (headless) do mapa: o .glb carrega com as malhas de cada material, cada uma com o seu material e a colisão certa, o
-## chão e as paredes do limite existem, os pontos de nascimento estão livres de peças, e o jogador nasce no PlayerStart, fica
-## em pé no chão e o sol faz sombras sem iluminar a arma.
+## Teste (headless) do mapa: o .glb carrega com as malhas de cada material, cada uma com o seu material e a colisão, o chão
+## e as paredes do limite existem, nenhuma peça afunda nem passa de 3,5 m, as bases são espelhadas, os portões deixam passar
+## um jogador, os pontos de nascimento estão livres de peças, e o jogador nasce no PlayerStart, fica em pé no chão e o sol
+## faz sombras sem iluminar a arma.
 
 var _falhas := 0
 
@@ -54,12 +55,11 @@ func _run() -> void:
 	var chaves := {}
 	for no in malhas:
 		chaves[String((no as MeshInstance3D).name).trim_prefix("mat_").split("-")[0]] = true
-	_check("o mapa tem malhas dos dez materiais do pacote", chaves.size() == MapaArena.MATERIAIS.size(),
-		"%d malhas, %d materiais" % [malhas.size(), chaves.size()])
+	_check("o mapa tem malhas dos %d materiais do pacote" % MapaArena.MATERIAIS.size(),
+		chaves.size() == MapaArena.MATERIAIS.size(), "%d malhas, %d materiais" % [malhas.size(), chaves.size()])
 
 	var sem_textura := []
 	var sem_colisao := []
-	var com_colisao_indevida := []
 	for no in malhas:
 		var malha := no as MeshInstance3D
 		var nome := String(malha.name)
@@ -70,25 +70,22 @@ func _run() -> void:
 		for filho in malha.get_children():
 			if filho is StaticBody3D:
 				corpos += 1
-		if nome.begins_with("mat_dec_arrows"):
-			if corpos > 0:
-				com_colisao_indevida.append(nome)
-		elif corpos == 0:
+		if corpos == 0:
 			sem_colisao.append(nome)
 	_check("cada malha tem o material com a cor e a normal do pacote", sem_textura.is_empty(), str(sem_textura))
-	_check("as malhas do chão e das barreiras têm colisão", sem_colisao.is_empty(), str(sem_colisao))
-	_check("as setas do chão (decais) não têm colisão", com_colisao_indevida.is_empty(), str(com_colisao_indevida))
+	_check("todas as malhas (chão, paredes, barreiras e alvos) têm colisão", sem_colisao.is_empty(), str(sem_colisao))
 
 	var mat_a := _malha(mapa, "mat_fabric_a").get_surface_override_material(0) as StandardMaterial3D
 	_check("o tecido 01a (sem ORM no pacote) usa rugosidade fixa", mat_a.roughness_texture == null and mat_a.roughness < 1.0)
 	var mat_b := _malha(mapa, "mat_con_barrier").get_surface_override_material(0) as StandardMaterial3D
-	_check("a barreira de concreto usa o ORM (rugosidade e metal)", mat_b.roughness_texture != null and mat_b.metallic_texture != null and mat_b.ao_texture != null)
-	var mat_s := _malha(mapa, "mat_dec_arrows").get_surface_override_material(0) as StandardMaterial3D
-	_check("as setas são recortadas pelo alfa", mat_s.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR)
+	_check("a barreira de concreto usa o ORM (rugosidade e metal)",
+		mat_b.roughness_texture != null and mat_b.metallic_texture != null and mat_b.ao_texture != null)
 	var mat_tecido := _malha(mapa, "mat_fabric_a").get_surface_override_material(0) as StandardMaterial3D
+	var mat_alvo := _malha(mapa, "mat_targets").get_surface_override_material(0) as StandardMaterial3D
 	var mat_chao := _malha(mapa, "mat_floor").get_surface_override_material(0) as StandardMaterial3D
-	_check("o tecido vê-se pelos dois lados e sem normal; o chão só pela face de fora, com a normal",
+	_check("o tecido e o alvo vêem-se pelos dois lados e sem normal; o chão só pela face de fora, com a normal",
 		mat_tecido.cull_mode == BaseMaterial3D.CULL_DISABLED and not mat_tecido.normal_enabled
+		and mat_alvo.cull_mode == BaseMaterial3D.CULL_DISABLED and not mat_alvo.normal_enabled
 		and mat_chao.cull_mode == BaseMaterial3D.CULL_BACK and mat_chao.normal_enabled)
 
 	# o chão é um retângulo só, do tamanho do limite: as paredes ficam logo fora dele
@@ -102,10 +99,24 @@ func _run() -> void:
 		if filho is StaticBody3D and filho.get_child(0) is CollisionShape3D and (filho.get_child(0).shape is BoxShape3D):
 			paredes += 1
 	_check("o limite do chão tem quatro paredes invisíveis", paredes == 4, str(paredes))
+
 	var mais_alto := -INF
+	var mais_baixo := INF
 	for no in malhas:
-		mais_alto = maxf(mais_alto, (no as MeshInstance3D).get_aabb().end.y)
-	_check("nenhuma peça passa de 6 m de altura", mais_alto < 6.0, "%.2f m" % mais_alto)
+		var caixa_peca: AABB = (no as MeshInstance3D).get_aabb()
+		mais_alto = maxf(mais_alto, caixa_peca.end.y)
+		mais_baixo = minf(mais_baixo, caixa_peca.position.y)
+	_check("nenhuma peça passa de 3,5 m de altura (o contorno e as paredes têm 3 m)", mais_alto < 3.5, "%.2f m" % mais_alto)
+	_check("nenhuma peça afunda no chão (as bases encostam em y = 0)", mais_baixo > -0.02, "%.3f m" % mais_baixo)
+
+	# as bases são espelhadas: cada ponto do laranja fica a 25 m do ponto do azul (x), com o mesmo z
+	var espelho := true
+	for i in MapaArena.NASCIMENTOS[0].size():
+		var azul: Vector3 = MapaArena.NASCIMENTOS[0][i]
+		var laranja: Vector3 = MapaArena.NASCIMENTOS[1][i]
+		if absf(laranja.x - (25.0 - azul.x)) > 1e-3 or absf(laranja.z - azul.z) > 1e-3:
+			espelho = false
+	_check("as bases são espelhadas (o laranja nasce em x = 25 - x do azul, com o mesmo z)", espelho)
 
 	var fora := []
 	for time in 2:
@@ -115,12 +126,23 @@ func _run() -> void:
 				fora.append(str(ponto))
 	_check("os pontos de nascimento dos dois times ficam dentro do chão", fora.is_empty(), str(fora))
 	var j = p.jogador
+	var espaco: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var presos := []
 	for time in 2:
 		for ponto in MapaArena.nascimentos(time):
-			if not _livre(p.get_world_3d().direct_space_state, ponto, j.get_rid()):
+			if not _livre(espaco, ponto, j.get_rid()):
 				presos.append(str(ponto))
 	_check("os pontos de nascimento estão livres (sem peça dentro)", presos.is_empty(), str(presos))
+
+	# os portões da base azul (o do norte, em z = -8,25, e o do meio, em z = 0) deixam passar: o vão está livre, e também
+	# um pouco depois dele, do lado de fora da base
+	var portoes_travados := []
+	for z in [-8.25, 0.0]:
+		for x in [2.5, 3.3]:
+			if not _livre(espaco, Vector3(x, 0.0, z), j.get_rid()):
+				portoes_travados.append("(%.1f, %.2f)" % [x, z])
+	_check("os portões da base azul deixam passar um jogador", portoes_travados.is_empty(), str(portoes_travados))
+
 	_check("o jogador nasce no PlayerStart", j.position.distance_to(MapaArena.NASCIMENTOS[0][0]) < 1e-3, str(j.position))
 	_check("o jogador começa olhando para +X", absf(j.rotation.y - MapaArena.GIRO_AZUL) < 1e-4, str(j.rotation.y))
 	await _fisica(120)

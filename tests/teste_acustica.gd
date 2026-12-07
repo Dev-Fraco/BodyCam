@@ -500,6 +500,9 @@ func _run() -> void:
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	root.add_child(p)
+	# o mapa sai da cena: este teste mede o som num lugar vazio, com as próprias paredes e a própria sala (como em teste_toque).
+	# As coberturas da base azul ficam na linha dos tiros (x = 0, de z = -3 a -8) e mudariam a oclusão e o perfil medidos
+	p.mapa.queue_free()
 	await _quadro(8)
 	p.partida.ativa = false
 	for b in p.bots:
