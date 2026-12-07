@@ -88,6 +88,8 @@ func _run() -> void:
 	var p = cena.instantiate()
 	_piso_de_teste()
 	root.add_child(p)
+	# o mapa do jogo tem peças no caminho do boneco: o teste mede o andar num chão livre
+	p.mapa.queue_free()
 	await _quadros(3)
 	var toque = p.toque
 	toque.ativo = true  # o teste roda no desktop: liga o toque à mão

@@ -28,7 +28,7 @@ const ESPESSURA_PAREDE := 1.0
 ## (ver _material). colisao: a malha bloqueia o jogador.
 const MATERIAIS := {
 	"con_barrier": {"d": "T_con_barrier_01_D", "n": "T_con_barrier_01_N", "orm": "T_con_barrier_01_ORM", "recorte": false, "colisao": true},
-	"dec_arrows": {"d": "T_dec_arrows_01_D", "n": "T_dec_arrows_01_N", "orm": "T_dec_arrows_01_ORM", "recorte": true, "colisao": false, "dupla": true},
+	"dec_arrows": {"d": "T_dec_arrows_01_D", "n": "T_dec_arrows_01_N", "orm": "T_dec_arrows_01_ORM", "recorte": true, "colisao": false, "dupla": true, "emissao": 0.8},
 	"fabric_a": {"d": "T_fabric_wall_01_a_D", "n": "T_fabric_wall_01_a_N", "orm": null, "recorte": false, "colisao": true, "dupla": true},
 	"fabric_b": {"d": "T_fabric_wall_b_D", "n": "T_fabric_wall_b_N", "orm": "T_fabric_wall_b_ORM", "recorte": false, "colisao": true, "dupla": true},
 	"floor": {"d": "T_floor_D", "n": "T_floor_N", "orm": "T_floor_ORM", "recorte": false, "colisao": true},
@@ -80,22 +80,28 @@ func _material(info: Dictionary) -> StandardMaterial3D:
 	m.normal_texture = _textura(info["n"])
 	if info["orm"] != null:
 		var orm := _textura(info["orm"])
-		# a textura "ORM" do pacote é, na verdade, MRA: R = metal, G = rugosidade, B = oclusão (conferido nas texturas: a madeira e
-		# o concreto têm R = 0, o metal tem R alto). Com o canal errado, o chão e as paredes viravam metal e ficavam pretos.
+		# o ORM do pacote segue a convenção do Unreal: R = oclusão, G = rugosidade, B = metal. Os PNGs chegaram com R e B trocados
+		# (a madeira saía azul e a normal tinha Z no R); a troca foi desfeita nos arquivos, e as normais usam o remapeamento neutro.
 		m.ao_enabled = true
 		m.ao_texture = orm
-		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		m.ao_light_affect = 0.5
 		m.roughness_texture = orm
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		m.metallic_texture = orm
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		m.roughness = 1.0
 		m.metallic = 1.0
 	else:
 		# sem ORM no pacote (o do tecido 01a não veio): rugosidade fixa e sem metal
 		m.roughness = 0.85
 		m.metallic = 0.0
+	# as setas são tinta vermelha escura, e com a luz do dia saíam pretas no render (medido). A emissão fraca, com a própria cor da
+	# textura, deixa a cor visível
+	if info.has("emissao"):
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission_energy_multiplier = float(info["emissao"])
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED if dupla else BaseMaterial3D.CULL_BACK
 	if info["recorte"]:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

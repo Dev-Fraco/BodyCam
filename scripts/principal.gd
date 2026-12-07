@@ -153,18 +153,16 @@ func _ao_terminar(vencedor: int) -> void:
 func _montar_ambiente() -> void:
 	# um dia de sol sobre o mapa, como nas fotos do pacote: céu azul, o sol que faz as sombras e a luz do céu no resto. O sol não
 	# ilumina a arma nem os braços (CAMADA_ARMA): eles têm a própria luz de preenchimento (ver Jogador)
-	var ceu := ProceduralSkyMaterial.new()
-	ceu.sky_top_color = Color(0.24, 0.47, 0.80)
-	ceu.sky_horizon_color = Color(0.76, 0.83, 0.90)
-	ceu.ground_bottom_color = Color(0.36, 0.32, 0.27)
-	ceu.ground_horizon_color = Color(0.76, 0.83, 0.90)
+	# o céu é uma imagem panorâmica (ceu_nuvens.jpg, gerada com ruído fixo): céu azul com nuvens e o chão do deserto ao fundo
+	var ceu := PanoramaSkyMaterial.new()
+	ceu.panorama = load("res://assets/mapa/ceu_nuvens.jpg") as Texture2D
 	var sky := Sky.new()
 	sky.sky_material = ceu
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = true
@@ -175,8 +173,8 @@ func _montar_ambiente() -> void:
 	add_child(ambiente)
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-50.0, -100.0, 0.0)
-	sol.light_color = Color(1.0, 0.96, 0.9)
-	sol.light_energy = 1.6
+	sol.light_color = Color(1.0, 0.92, 0.78)
+	sol.light_energy = 3.0
 	sol.shadow_enabled = true
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 60.0

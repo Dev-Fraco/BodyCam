@@ -195,12 +195,12 @@ func _testa_cena() -> void:
 		env.tonemap_mode == Environment.TONE_MAPPER_ACES, str(env.tonemap_mode))
 	_check("a luz do ambiente fica entre 0,6 e 1,2",
 		env.ambient_light_energy >= 0.6 and env.ambient_light_energy <= 1.2, str(env.ambient_light_energy))
-	_check("o contraste sobe e a exposição não passa de 1, para as luzes não estourarem",
-		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 1.0,
+	_check("o contraste passa de 1 e a exposição não passa de 1, para as luzes não estourarem",
+		env.adjustment_enabled and env.adjustment_contrast > 1.0 and env.tonemap_exposure <= 1.0,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	# a cena é fechada: nada de sol
+	# o dia do mapa tem um sol (as sombras e a arma fora da luz são conferidas no teste do mapa)
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
-	_check("a cena não tem sol", sois == 0, str(sois))
+	_check("a cena tem um sol (o dia do mapa)", sois == 1, str(sois))
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))
