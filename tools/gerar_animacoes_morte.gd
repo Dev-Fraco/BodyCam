@@ -3,9 +3,10 @@ extends SceneTree
 ## e é refeita no rig do militar (os ossos CC_Base_* do GLB soldier_full_tactical_gear.glb). Cada segmento do militar (do osso
 ## até o próximo osso da cadeia) aponta, no corpo, para o mesmo lado que o segmento correspondente do Mixamo aponta: a conta é
 ## pela direção, porque os dois rigs têm repousos diferentes. A animação começa com o militar de pé, na pose de repouso, sem
-## pulo (a diferença entre o repouso e a primeira pose do Mixamo some devagar). O quadril sobe e desce na proporção do
-## comprimento das pernas e não sai do lugar. No fim da queda, o corpo é empurrado até encostar no piso (a mesma altura mínima
-## que tinha em pé).
+## pulo (a diferença entre o repouso e a primeira pose do Mixamo some devagar). O quadril desce na proporção do
+## comprimento das pernas e não sai do lugar. Se o Mixamo o levanta (no pelas_costas, ele sobe o quadril no começo da queda),
+## o quadril fica na altura em pé: senão o militar sairia do chão no meio da queda. No fim da queda, o corpo é empurrado
+## até encostar no piso (a mesma altura mínima que tinha em pé).
 ## Grava a biblioteca morte/animacoes_morte.res. Rode de novo depois de mudar um FBX ou o GLB:
 ##   godot --headless --path . -s res://tools/gerar_animacoes_morte.gd
 
@@ -255,12 +256,12 @@ func _gerar(nome: String, arquivo: String, h_repouso: Vector2) -> Animation:
 			lb[j] = (base_pai.inverse() * gb[j]) if p >= 0 else gb[j]
 		gb_f.append(gb)
 		lb_f.append(lb)
-	# o quadril acompanha o do Mixamo na vertical, na proporção das pernas, e não sai do lugar
+	# o quadril acompanha o do Mixamo na vertical, na proporção das pernas, e não sai do lugar; nunca passa da altura em pé (ver o cabeçalho)
 	var deslocamento: Array[float] = []
 	var origem_inicio: Vector3 = glob_f[0][raiz_f].origin
 	for q in tempos.size():
 		var origem_q: Vector3 = glob_f[q][raiz_f].origin
-		deslocamento.append((origem_q - origem_inicio).dot(up_f) * k)
+		deslocamento.append(minf((origem_q - origem_inicio).dot(up_f) * k, 0.0))
 	# encosta no piso: no fim, a altura mínima do corpo tem que ser a mesma que tinha em pé
 	var q_fim := tempos.size() - 1
 	var cal := h_repouso.x - _alturas(_vertices(_globais(lb_f[q_fim], _origem_raiz(gb_f[q_fim], deslocamento[q_fim])))).x

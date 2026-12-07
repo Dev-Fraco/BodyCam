@@ -210,9 +210,9 @@ func _run() -> void:
 	_check("o alvo de treino leva o tiro, fica no lugar e não atira de volta",
 		alvo.vida < Combatente.VIDA_MAXIMA and alvo.estado == Bot.Estado.PARADO and tiros[0] == 0
 		and alvo.global_position.distance_to(posicao_treino) < 0.02, "vida %.0f, tiros %d" % [alvo.vida, tiros[0]])
-	# a queda leva até uns 2 s (o clipe), o tempo caído e o levantar: depois disso o alvo está de pé e pode levar bala
+	# o tiro que não mata só dá a reação, que dura uns 0,7 s e não derruba o alvo: depois disso ele está de pé e pode levar bala
 	await _fisica(200)
-	_check("o alvo de treino cai, se levanta e fica de pé de novo",
+	_check("o alvo de treino reage ao tiro sem cair, volta de pé e com a colisão ligada",
 		alvo.vivo and alvo._fase == Bot.Fase.NADA and not alvo._colisor.disabled, "fase %d" % alvo._fase)
 	# uma bala de verdade (a da arma do jogador) também acerta o alvo: o caminho é o mesmo dos outros combatentes
 	var vida_antes: float = alvo.vida

@@ -4,8 +4,9 @@ extends Combatente
 ## e atira com a precisão da sua personalidade. Não sabe onde o jogador está se não o viu ou se não foi atingido.
 
 enum Estado { PARADO, PATRULHA, ATAQUE, MORTO }
-## A reação a um tiro (ver _reagir): caindo, caído, levantando-se, ou morto no chão.
-enum Fase { NADA, CAINDO, CAIDO, LEVANTANDO, MORTO }
+## A reação a um tiro (ver _reagir): tocando o começo da animação do tiro, parado nessa pose, voltando ao repouso, ou morto
+## no chão.
+enum Fase { NADA, REAGINDO, SEGURANDO, VOLTANDO, MORTO }
 
 const VELOCIDADE := 3.2
 const DISTANCIA_VISAO := 45.0
@@ -14,8 +15,12 @@ const OLHOS := Vector3(0.0, 1.6, 0.0)
 const TEMPO_PROCURANDO := 4.0
 ## O alvo de treino volta no mesmo lugar este tempo (s) depois de morrer.
 const TEMPO_PARA_VOLTAR := 3.0
-## Quanto tempo (s) o bot fica caído depois de um tiro que não o matou, e quantas vezes mais rápido ele se levanta do que caiu.
-const TEMPO_CAIDO := 0.5
+## Num tiro que não mata, o bot toca só o começo da animação do tiro, até este tempo (s) do clipe. Nesse trecho o militar
+## ainda não sai do chão (ver tools/gerar_animacoes_morte.gd). O tiro que mata toca o clipe inteiro.
+const JANELA_REACAO := {"agachado": 0.2, "pelas_costas": 0.2, "rajada_corpo": 0.3, "tiro_barriga": 0.35}
+## Quanto tempo (s) o bot fica parado na pose do tiro antes de voltar ao repouso.
+const TEMPO_SEGURANDO := 0.15
+## Quantas vezes mais rápido que o clipe (ao contrário) o bot volta ao repouso.
 const VELOCIDADE_LEVANTAR := 2.0
 
 var precisao := 0.5
@@ -36,14 +41,19 @@ var de_treino := false
 var _posto := Vector3.ZERO
 var _giro_posto := 0.0
 ## A animação de morte do militar (o AnimationPlayer e o esqueleto dele) e o estado da reação. A posição da animação é
-## controlada aqui, no tempo do jogo: avança na queda, fica parada deitada e volta ao repouso ao se levantar.
+## controlada aqui, no tempo do jogo: avança na reação, fica parada na pose do tiro e volta ao repouso. No tiro que mata,
+## avança até o fim do clipe e o bot fica deitado.
 var _anim: AnimationPlayer
 var _esqueleto: Skeleton3D
 var _fase := Fase.NADA
 var _clip := ""
 var _duracao_clip := 0.0
+## Tempo (s) no clipe, e até onde ele vai nesta reação: a janela do tiro que não mata, ou o fim do clipe se o tiro mata.
 var _posicao := 0.0
-var _tempo_caido := 0.0
+var _fim_reacao := 0.0
+## Se a reação é de um tiro que matou (ou que mata no meio dela): o clipe vai até o fim e o bot fica deitado.
+var _letal := false
+var _tempo_segurando := 0.0
 
 
 func _ready() -> void:
@@ -89,15 +99,12 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	super.reviver(posicao, yaw)
 	estado = Estado.PARADO
 	alvo = null
-	_colisor_ligar(true)
-	_fase = Fase.NADA
-	_anim.stop()
-	_esqueleto.reset_bone_poses()
+	_terminar_reacao()
 
 
 func _physics_process(delta: float) -> void:
 	if _fase != Fase.NADA:
-		# caindo, caído, se levantando ou morto: não anda nem atira, e a física não o move (ele fica no chão, sem colisão)
+		# reagindo a um tiro ou morto: não anda nem atira, e a física não o move (ele fica onde levou o tiro)
 		_animar_reacao(delta)
 		return
 	if not vivo:
@@ -129,8 +136,8 @@ func _ao_tomar_dano(atacante: Combatente) -> void:
 		estado = Estado.ATAQUE
 
 
-## Um tiro faz o bot reagir com a animação de morte, mate ou não (ver _reagir). O que escolhe a queda é a parte do corpo,
-## a arma e de onde veio o tiro (ver _escolher_queda).
+## Um tiro faz o bot reagir (ver _reagir): o começo da animação da parte do corpo atingida, com a arma e de onde veio o tiro
+## (ver _escolher_queda). Só o tiro que mata deixa o bot cair.
 func tomar_dano(dano: float, na_cabeca: bool, atacante: Combatente, arma_nome: String) -> void:
 	if not vivo:
 		return
@@ -147,46 +154,46 @@ func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 		get_tree().create_timer(TEMPO_PARA_VOLTAR).timeout.connect(reviver.bind(_posto, _giro_posto))
 
 
-## Começa a queda com a animação `clip`. Se o bot já caiu, reinicia o tempo deitado (ou, se morreu, fica deitado de vez); se
-## estava se levantando, volta a cair do ponto em que está, para não dar um salto para o repouso.
+## Começa a reação a um tiro com a animação `clip`, ou a prolonga se o bot já está reagindo. Um tiro que não mata toca só a
+## janela do clipe (JANELA_REACAO): o bot para nessa pose, espera e volta ao repouso, vivo e com a colisão ligada. Um tiro que
+## mata toca o clipe até o fim e o bot fica deitado. Um tiro que chega quando o bot já começou a voltar ao repouso faz o clipe
+## tocar de novo do ponto em que está, sem salto; se ele morre nessa hora, a queda segue até o fim.
 func _reagir(clip: String, letal: bool) -> void:
-	_colisor_ligar(false)
-	match _fase:
-		Fase.NADA:
-			_clip = clip
-			_duracao_clip = _anim.get_animation("morte/" + clip).length
-			_posicao = 0.0
-			velocity = Vector3.ZERO
-			_fase = Fase.CAINDO
-			_anim.play("morte/" + clip)
-			_anim.pause()
-			_anim.seek(0.0, true)
-		Fase.CAIDO:
-			if letal:
-				_fase = Fase.MORTO
-			else:
-				_tempo_caido = 0.0
-		Fase.LEVANTANDO:
-			_fase = Fase.CAINDO
-		_:
-			pass
+	if _fase == Fase.MORTO:
+		return
+	if letal:
+		_letal = true
+		_colisor_ligar(false)
+	if _fase == Fase.NADA:
+		_clip = clip
+		_duracao_clip = _anim.get_animation("morte/" + clip).length
+		_posicao = 0.0
+		velocity = Vector3.ZERO
+		_anim.play("morte/" + clip)
+		_anim.pause()
+		_anim.seek(0.0, true)
+	_fim_reacao = _duracao_clip if _letal else minf(float(JANELA_REACAO[_clip]), _duracao_clip)
+	_fase = Fase.REAGINDO
 
 
-## Avança a reação um quadro de física: a queda para o fim do clipe, o tempo deitado, e o levantar de volta ao repouso
-## (o clipe ao contrário, mais rápido). Quem morreu cai até o fim e fica deitado no último quadro.
+## Avança a reação um quadro de física. Até o fim da janela o clipe toca e, no tiro que não mata, o bot segura a pose; depois
+## ele volta ao repouso, mais rápido que o clipe. Quem morreu toca o clipe até o fim e fica deitado no último quadro.
 func _animar_reacao(delta: float) -> void:
 	match _fase:
-		Fase.CAINDO:
-			_posicao = minf(_posicao + delta, _duracao_clip)
-			if _posicao >= _duracao_clip:
-				_fase = Fase.MORTO if not vivo else Fase.CAIDO
-				_tempo_caido = 0.0
-		Fase.CAIDO:
-			_tempo_caido += delta
-			if _tempo_caido >= TEMPO_CAIDO:
-				_fase = Fase.LEVANTANDO
+		Fase.REAGINDO:
+			_posicao = minf(_posicao + delta, _fim_reacao)
+			if _posicao >= _fim_reacao:
+				if _letal:
+					_fase = Fase.MORTO
+				else:
+					_fase = Fase.SEGURANDO
+					_tempo_segurando = 0.0
+		Fase.SEGURANDO:
+			_tempo_segurando += delta
+			if _tempo_segurando >= TEMPO_SEGURANDO:
+				_fase = Fase.VOLTANDO
 			return
-		Fase.LEVANTANDO:
+		Fase.VOLTANDO:
 			_posicao = maxf(_posicao - delta * VELOCIDADE_LEVANTAR, 0.0)
 			if _posicao <= 0.0:
 				_terminar_reacao()
@@ -199,13 +206,14 @@ func _animar_reacao(delta: float) -> void:
 ## O bot está de pé de novo: a pose volta ao repouso do militar, a colisão volta e ele segue a vida normal.
 func _terminar_reacao() -> void:
 	_fase = Fase.NADA
+	_letal = false
 	_anim.stop()
 	_esqueleto.reset_bone_poses()
 	_colisor_ligar(true)
 
 
-## A queda que o tiro escolhe: a cabeça dá o agachado; o fuzil automático, a rajada no corpo; quem atirou pelas costas (o
-## atirador está atrás do bot, em relação à frente dele), a queda para a frente; no resto, a queda do tiro na barriga.
+## A animação que o tiro escolhe (ver _reagir): a cabeça dá o agachado; o fuzil automático, a rajada no corpo; quem atirou
+## pelas costas (o atirador está atrás do bot, em relação à frente dele), a queda para a frente; no resto, a do tiro na barriga.
 func _escolher_queda(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> String:
 	if na_cabeca:
 		return "agachado"
