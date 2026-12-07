@@ -4,6 +4,8 @@ extends Combatente
 ## e atira com a precisão da sua personalidade. Não sabe onde o jogador está se não o viu ou se não foi atingido.
 
 enum Estado { PARADO, PATRULHA, ATAQUE, MORTO }
+## A reação a um tiro (ver _reagir): caindo, caído, levantando-se, ou morto no chão.
+enum Fase { NADA, CAINDO, CAIDO, LEVANTANDO, MORTO }
 
 const VELOCIDADE := 3.2
 const DISTANCIA_VISAO := 45.0
@@ -12,6 +14,9 @@ const OLHOS := Vector3(0.0, 1.6, 0.0)
 const TEMPO_PROCURANDO := 4.0
 ## O alvo de treino volta no mesmo lugar este tempo (s) depois de morrer.
 const TEMPO_PARA_VOLTAR := 3.0
+## Quanto tempo (s) o bot fica caído depois de um tiro que não o matou, e quantas vezes mais rápido ele se levanta do que caiu.
+const TEMPO_CAIDO := 0.5
+const VELOCIDADE_LEVANTAR := 2.0
 
 var precisao := 0.5
 var reacao := 0.45
@@ -30,6 +35,15 @@ var _lado := 1.0
 var de_treino := false
 var _posto := Vector3.ZERO
 var _giro_posto := 0.0
+## A animação de morte do militar (o AnimationPlayer e o esqueleto dele) e o estado da reação. A posição da animação é
+## controlada aqui, no tempo do jogo: avança na queda, fica parada deitada e volta ao repouso ao se levantar.
+var _anim: AnimationPlayer
+var _esqueleto: Skeleton3D
+var _fase := Fase.NADA
+var _clip := ""
+var _duracao_clip := 0.0
+var _posicao := 0.0
+var _tempo_caido := 0.0
 
 
 func _ready() -> void:
@@ -37,7 +51,11 @@ func _ready() -> void:
 	# o corpo visível do bot é o militar inteiro; a cápsula de Combatente segue só para a colisão
 	corpo.mesh = null
 	corpo.material_override = null
-	corpo.add_child(Soldado.criar_inteiro(altura))
+	var militar := Soldado.criar_inteiro(altura)
+	corpo.add_child(militar)
+	_esqueleto = militar.find_child("Skeleton3D", true, false) as Skeleton3D
+	_anim = militar.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_anim.add_animation_library("morte", load(Soldado.ANIMACOES_MORTE) as AnimationLibrary)
 	_nav = NavigationAgent3D.new()
 	_nav.path_desired_distance = 0.6
 	_nav.target_desired_distance = 1.0
@@ -72,11 +90,18 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 	estado = Estado.PARADO
 	alvo = null
 	_colisor_ligar(true)
+	_fase = Fase.NADA
+	_anim.stop()
+	_esqueleto.reset_bone_poses()
 
 
 func _physics_process(delta: float) -> void:
+	if _fase != Fase.NADA:
+		# caindo, caído, se levantando ou morto: não anda nem atira, e a física não o move (ele fica no chão, sem colisão)
+		_animar_reacao(delta)
+		return
 	if not vivo:
-		return  # morto: o corpo fica deitado onde caiu, sem gravidade (a colisão já está desligada e ele não atravessa o chão)
+		return
 	if de_treino or estado == Estado.PARADO or estado == Estado.MORTO:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -104,16 +129,100 @@ func _ao_tomar_dano(atacante: Combatente) -> void:
 		estado = Estado.ATAQUE
 
 
+## Um tiro faz o bot reagir com a animação de morte, mate ou não (ver _reagir). O que escolhe a queda é a parte do corpo,
+## a arma e de onde veio o tiro (ver _escolher_queda).
+func tomar_dano(dano: float, na_cabeca: bool, atacante: Combatente, arma_nome: String) -> void:
+	if not vivo:
+		return
+	super.tomar_dano(dano, na_cabeca, atacante, arma_nome)
+	if vivo:
+		_reagir(_escolher_queda(atacante, arma_nome, na_cabeca), false)
+
+
 func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 	estado = Estado.MORTO
+	_reagir(_escolher_queda(atacante, arma_nome, na_cabeca), true)
 	super._morrer(atacante, arma_nome, na_cabeca)
-	_colisor_ligar(false)
-	var t := create_tween()
-	t.tween_property(corpo, "rotation:z", -PI * 0.5, 0.25)
-	# deitado, o militar encosta no chão pelos braços: o centro do corpo fica a metade da largura dele do piso
-	t.parallel().tween_property(corpo, "position:y", Soldado.MEIA_LARGURA_INTEIRO * altura / Soldado.ALTURA_INTEIRO, 0.25)
 	if de_treino:
 		get_tree().create_timer(TEMPO_PARA_VOLTAR).timeout.connect(reviver.bind(_posto, _giro_posto))
+
+
+## Começa a queda com a animação `clip`. Se o bot já caiu, reinicia o tempo deitado (ou, se morreu, fica deitado de vez); se
+## estava se levantando, volta a cair do ponto em que está, para não dar um salto para o repouso.
+func _reagir(clip: String, letal: bool) -> void:
+	_colisor_ligar(false)
+	match _fase:
+		Fase.NADA:
+			_clip = clip
+			_duracao_clip = _anim.get_animation("morte/" + clip).length
+			_posicao = 0.0
+			velocity = Vector3.ZERO
+			_fase = Fase.CAINDO
+			_anim.play("morte/" + clip)
+			_anim.pause()
+			_anim.seek(0.0, true)
+		Fase.CAIDO:
+			if letal:
+				_fase = Fase.MORTO
+			else:
+				_tempo_caido = 0.0
+		Fase.LEVANTANDO:
+			_fase = Fase.CAINDO
+		_:
+			pass
+
+
+## Avança a reação um quadro de física: a queda para o fim do clipe, o tempo deitado, e o levantar de volta ao repouso
+## (o clipe ao contrário, mais rápido). Quem morreu cai até o fim e fica deitado no último quadro.
+func _animar_reacao(delta: float) -> void:
+	match _fase:
+		Fase.CAINDO:
+			_posicao = minf(_posicao + delta, _duracao_clip)
+			if _posicao >= _duracao_clip:
+				_fase = Fase.MORTO if not vivo else Fase.CAIDO
+				_tempo_caido = 0.0
+		Fase.CAIDO:
+			_tempo_caido += delta
+			if _tempo_caido >= TEMPO_CAIDO:
+				_fase = Fase.LEVANTANDO
+			return
+		Fase.LEVANTANDO:
+			_posicao = maxf(_posicao - delta * VELOCIDADE_LEVANTAR, 0.0)
+			if _posicao <= 0.0:
+				_terminar_reacao()
+				return
+		_:
+			return
+	_anim.seek(_posicao, true)
+
+
+## O bot está de pé de novo: a pose volta ao repouso do militar, a colisão volta e ele segue a vida normal.
+func _terminar_reacao() -> void:
+	_fase = Fase.NADA
+	_anim.stop()
+	_esqueleto.reset_bone_poses()
+	_colisor_ligar(true)
+
+
+## A queda que o tiro escolhe: a cabeça dá o agachado; o fuzil automático, a rajada no corpo; quem atirou pelas costas (o
+## atirador está atrás do bot, em relação à frente dele), a queda para a frente; no resto, a queda do tiro na barriga.
+func _escolher_queda(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> String:
+	if na_cabeca:
+		return "agachado"
+	if _arma_automatica(arma_nome):
+		return "rajada_corpo"
+	if atacante != null and (atacante.global_position - global_position).dot(-global_transform.basis.z) < 0.0:
+		return "pelas_costas"
+	return "tiro_barriga"
+
+
+## Se a arma com esse nome (como aparece nas mensagens de morte) é automática, pelo catálogo de armas.
+static func _arma_automatica(nome: String) -> bool:
+	for id in Arma.CATALOGO:
+		var d: Dictionary = Arma.CATALOGO[id]
+		if String(d["nome"]) == nome:
+			return bool(d["auto"])
+	return false
 
 
 func _colisor_ligar(ligado: bool) -> void:

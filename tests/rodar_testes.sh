@@ -30,6 +30,7 @@ TESTES=(
 	teste_eco
 	teste_projeteis
 	teste_mapa
+	teste_morte
 )
 
 FALHAS=0

@@ -210,6 +210,10 @@ func _run() -> void:
 	_check("o alvo de treino leva o tiro, fica no lugar e não atira de volta",
 		alvo.vida < Combatente.VIDA_MAXIMA and alvo.estado == Bot.Estado.PARADO and tiros[0] == 0
 		and alvo.global_position.distance_to(posicao_treino) < 0.02, "vida %.0f, tiros %d" % [alvo.vida, tiros[0]])
+	# a queda leva até uns 2 s (o clipe), o tempo caído e o levantar: depois disso o alvo está de pé e pode levar bala
+	await _fisica(200)
+	_check("o alvo de treino cai, se levanta e fica de pé de novo",
+		alvo.vivo and alvo._fase == Bot.Fase.NADA and not alvo._colisor.disabled, "fase %d" % alvo._fase)
 	# uma bala de verdade (a da arma do jogador) também acerta o alvo: o caminho é o mesmo dos outros combatentes
 	var vida_antes: float = alvo.vida
 	var olho_jogador: Vector3 = j.global_position + Vector3(0.0, 1.6, 0.0)
@@ -220,10 +224,11 @@ func _run() -> void:
 		alvo.vida < vida_antes and alvo.vivo, "vida %.0f -> %.0f" % [vida_antes, alvo.vida])
 	alvo.tomar_dano(100.0, true, j, "SCAR-H")
 	_check("o alvo de treino cai quando morre", not alvo.vivo)
-	# caído, o militar fica de lado no chão: 1,80 m no eixo X, e encosta no piso pelos braços, sem afundar
-	await _fisica(30)
+	# caído (o tiro na cabeça dá o agachado), o militar fica deitado no chão: encosta nele sem afundar, e fica lá até o fim
+	await _fisica(120)
+	_check("o alvo de treino fica caído no último quadro da queda", alvo._fase == Bot.Fase.MORTO)
 	var deitado := _caixa_do_militar(militar)
-	_check("o militar caído encosta no chão de lado, sem afundar",
+	_check("o militar caído fica deitado no chão, sem afundar",
 		absf(deitado.position.y) < 0.03 and maxf(deitado.size.x, deitado.size.z) > 1.6 and deitado.size.y < 1.0,
 		"y mínimo %.3f m, comprimento %.2f m, altura %.2f m" % [deitado.position.y, deitado.size.x, deitado.size.y])
 	await _fisica(int(Bot.TEMPO_PARA_VOLTAR * 60.0) + 30)
