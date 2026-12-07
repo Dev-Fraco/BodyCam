@@ -106,6 +106,8 @@ func _testa_jogador(p) -> void:
 	# parado, a pose é o ponto de repouso; no tiro, vai ao ponto do disparo e volta; na recarga, percorre os pontos dela
 	var segurar := float(Jogador.MODELOS_ARMA[&"scar"]["segurar"])
 	var disparo := float(Jogador.MODELOS_ARMA[&"scar"]["disparo"])
+	# a recarga desta parte é a de munição contada: a munição infinita do jogador não recarrega (ver Arma.infinita)
+	j.arma.infinita = false
 	j.arma.municao = 20
 	j._tempo = 10.0
 	j._atualizar_visual(0.0)

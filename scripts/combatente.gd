@@ -111,8 +111,20 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 ## O arsenal de partida: a arma da mão (a pistola, se não veio outra) e o soco, que todo combatente tem.
 func _armas_iniciais() -> void:
 	if arma == null:
-		arma = Arma.new(&"pistola")
-	armas = {arma.id: arma, &"soco": Arma.new(&"soco")}
+		arma = _nova_arma(&"pistola")
+	armas = {arma.id: arma, &"soco": _nova_arma(&"soco")}
+
+
+## Uma arma nova deste combatente: com munição infinita, se ele a tem (ver _municao_infinita).
+func _nova_arma(id: StringName) -> Arma:
+	var nova := Arma.new(id)
+	nova.infinita = _municao_infinita()
+	return nova
+
+
+## Se as armas deste combatente têm munição infinita. O bot não tem: segue com a munição contada. O jogador sobrescreve.
+func _municao_infinita() -> bool:
+	return false
 
 
 ## Pega a arma: se o combatente já a tem, ela volta para a mão com a munição que tinha; se não, paga o preço dela (grátis
@@ -125,7 +137,7 @@ func pegar_arma(id: StringName) -> bool:
 		if dinheiro < preco:
 			return false
 		dinheiro -= preco
-		armas[id] = Arma.new(id)
+		armas[id] = _nova_arma(id)
 	arma = armas[id]
 	return true
 

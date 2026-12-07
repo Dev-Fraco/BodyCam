@@ -152,18 +152,19 @@ func _run() -> void:
 		"giro %.3f, esperado %.3f" % [giro, esperado])
 
 	# ATIRAR segurado dispara a SMG (automática)
-	var municao0: int = jogador.arma.municao
+	# com munição infinita o pente não cai: quem conta os tiros é o sinal de tiro do jogador
+	var disparos := [0]
+	jogador.disparou.connect(func(_evento): disparos[0] += 1)
 	var pos_atirar: Vector2 = toque.posicao_do_botao(&"atirar")
 	_toca(4, pos_atirar, true)
 	await _quadros(20)
 	_toca(4, pos_atirar, false)
 	await _quadros(2)
-	_check("botão ATIRAR dispara", jogador.arma.municao < municao0,
-		"%d -> %d" % [municao0, jogador.arma.municao])
+	_check("botão ATIRAR dispara", disparos[0] > 0, "%d tiros" % disparos[0])
 
 	# mirar segurando ATIRAR: o mesmo dedo que segura o tiro arrasta e gira o olhar, e a arma continua disparando
 	var yaw_tiro: float = jogador.rotation.y
-	var municao_mirando: int = jogador.arma.municao
+	var disparos_antes: int = disparos[0]
 	_toca(12, pos_atirar, true)
 	await _quadros(2)
 	_arrasta(12, pos_atirar, Vector2(90.0, -40.0))
@@ -174,12 +175,15 @@ func _run() -> void:
 	await _quadros(2)
 	var girou: float = jogador.rotation.y - yaw_tiro
 	_check("segurando ATIRAR, arrastar com o mesmo dedo gira o olhar", absf(girou) > 0.1, "giro %.3f rad" % girou)
-	_check("arrastando segurando ATIRAR, a arma continua disparando", jogador.arma.municao < municao_mirando,
-		"%d -> %d" % [municao_mirando, jogador.arma.municao])
+	_check("arrastando segurando ATIRAR, a arma continua disparando", disparos[0] > disparos_antes,
+		"%d -> %d" % [disparos_antes, disparos[0]])
 
-	# RECARREGAR começa a recarga (a pente não está cheia depois dos tiros)
+	# RECARREGAR com munição infinita não faz nada: o pente nunca cai, então já está cheio e a recarga nem começa
+	_check("o jogador tem munição infinita", jogador.arma.infinita)
 	await _toca_botao(toque, 5, &"recarregar")
-	_check("botão RECARREGAR começa a recarga", jogador.arma.recarregando())
+	_check("com munição infinita, RECARREGAR não recarrega (o pente está cheio)",
+		not jogador.arma.recarregando() and jogador.arma.municao == jogador.arma.pente,
+		"%d de %d" % [jogador.arma.municao, jogador.arma.pente])
 
 	# PULAR tira o jogador do chão
 	var y0: float = jogador.global_position.y
@@ -265,6 +269,7 @@ func _run() -> void:
 	var alvo := Combatente.new()
 	alvo.configurar("Alvo", 1)
 	p.add_child(alvo)
+	_check("quem não é o jogador segue com munição contada", not alvo.arma.infinita)
 	alvo.global_position = jogador.global_position + Vector3(0.0, 0.0, -1.0)
 	var vida_alvo: float = alvo.vida
 	await _quadros(2)

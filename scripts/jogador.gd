@@ -11,6 +11,9 @@ const IMPULSO_PULO := 4.8
 const SENSIBILIDADE := 0.0022
 const OLHOS_EM_PE := 1.65
 const OLHOS_AGACHADO := 1.05
+## Munição infinita do jogador: a bala não acaba e a recarga nunca é preciso (ver Arma.infinita). Com false, volta a
+## munição contada, com pente e recarga. Os bots não mudam.
+const MUNICAO_INFINITA := true
 ## Campo de visão na vertical, em graus. Mais aberto que antes (72), como numa câmera corporal grande-angular: a lente
 ## (shaders/bodycam.gdshader) tira um pouco do centro, que fica com cerca de 79 graus. A arma aparece menor na tela, porque
 ## o modelo tem o mesmo tamanho e o campo ficou mais largo.
@@ -156,6 +159,11 @@ var _feixe: MeshInstance3D
 ## O soco: o braço que bate no próximo golpe (o esquerdo e o direito, alternados) e o tempo que falta para o golpe acabar (s).
 var _proximo_soco: StringName = &"soco_esquerdo"
 var _soco_restante := 0.0
+
+
+## O jogador tem munição infinita enquanto MUNICAO_INFINITA estiver ligada (ver Combatente._nova_arma).
+func _municao_infinita() -> bool:
+	return MUNICAO_INFINITA
 
 
 func _ready() -> void:

@@ -38,6 +38,9 @@ var _recarga: float
 var _proximo_tiro := 0.0
 var _tiros_seguidos := 0
 var _recarga_ate := -1.0
+## Munição infinita (o jogador tem; ver Combatente._municao_infinita): a bala não sai do pente e a recarga nem começa,
+## porque o pente nunca fica abaixo do cheio. O bot segue com a munição contada.
+var infinita := false
 
 
 func _init(arma_id: StringName = &"pistola") -> void:
@@ -66,13 +69,13 @@ func cadencia() -> float:
 
 
 func pode_atirar(agora: float) -> bool:
-	return (municao > 0 or corpo_a_corpo) and not recarregando() and agora >= _proximo_tiro
+	return (infinita or municao > 0 or corpo_a_corpo) and not recarregando() and agora >= _proximo_tiro
 
 
 ## Gasta uma bala. Quem atira consulta antes em_rajada() para saber qual coice a arma dá (ver Coice).
 func registrar_tiro(agora: float) -> void:
 	_tiros_seguidos += 1
-	if not corpo_a_corpo:
+	if not corpo_a_corpo and not infinita:
 		municao -= 1
 	_proximo_tiro = agora + _cadencia
 
@@ -110,7 +113,7 @@ func progresso_recarga(agora: float) -> float:
 
 
 func iniciar_recarga(agora: float) -> bool:
-	if recarregando() or municao >= pente or reserva <= 0:
+	if infinita or recarregando() or municao >= pente or reserva <= 0:
 		return false
 	_recarga_ate = agora + _recarga
 	return true

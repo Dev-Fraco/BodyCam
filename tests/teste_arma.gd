@@ -68,6 +68,27 @@ func _initialize() -> void:
 	_check("o soco não gasta munição e a cadência segura o próximo", soco.municao == 0 and not soco.pode_atirar(0.1) and soco.pode_atirar(0.5))
 	_check("o soco não recarrega", not soco.iniciar_recarga(1.0))
 
+	# munição infinita (o jogador): o tiro não gasta o pente nem a reserva, e a recarga nem começa, porque o pente fica cheio
+	var inf := Arma.new(&"scar")
+	inf.infinita = true
+	for i in 40:
+		inf.registrar_tiro(float(i))
+	_check("munição infinita: o pente não cai com os tiros", inf.municao == 30, str(inf.municao))
+	_check("munição infinita: a reserva não cai", inf.reserva == 90, str(inf.reserva))
+	_check("munição infinita: não começa recarga", not inf.iniciar_recarga(100.0) and not inf.recarregando())
+	_check("munição infinita: continua pronta para atirar", inf.pode_atirar(200.0))
+	# um pente já baixo também não gasta e não recarrega, porque é infinito
+	var baixa := Arma.new(&"pistola")
+	baixa.infinita = true
+	baixa.municao = 3
+	baixa.registrar_tiro(0.0)
+	_check("munição infinita: um pente baixo não gasta e não recarrega", baixa.municao == 3 and not baixa.iniciar_recarga(1.0),
+		str(baixa.municao))
+	# sem a munição infinita, o tiro gasta o pente como antes
+	var contada := Arma.new(&"pistola")
+	contada.registrar_tiro(0.0)
+	_check("sem munição infinita, o tiro gasta o pente", contada.municao == 16 and not contada.infinita, str(contada.municao))
+
 	print("")
 	if _falhas == 0:
 		print("TESTES DE ARMA PASSARAM")

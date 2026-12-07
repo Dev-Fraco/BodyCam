@@ -149,7 +149,10 @@ func _testa_laser() -> void:
 	_check("com o tremor da câmera, o laser fica onde estava",
 		j._laser.global_position.distance_to(marca) < 1e-6 and j._feixe.global_transform.is_equal_approx(feixe))
 
-	# a pistola troca o pente na recarga, com a animação do próprio modelo: isso é visual, e tem de ficar fora do laser
+	# a pistola troca o pente na recarga, com a animação do próprio modelo: isso é visual, e tem de ficar fora do laser.
+	# A recarga é a de munição contada (a munição infinita do jogador não recarrega): o pente está com um tiro a menos
+	j.arma.infinita = false
+	j.arma.municao = j.arma.pente - 1
 	j.arma.iniciar_recarga(j._tempo)
 	j._tempo += 1.1
 	_andar(j, 0.0, 0.02)
