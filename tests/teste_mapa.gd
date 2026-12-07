@@ -85,6 +85,11 @@ func _run() -> void:
 	_check("a barreira de concreto usa o ORM (rugosidade e metal)", mat_b.roughness_texture != null and mat_b.metallic_texture != null and mat_b.ao_texture != null)
 	var mat_s := _malha(mapa, "mat_dec_arrows").get_surface_override_material(0) as StandardMaterial3D
 	_check("as setas são recortadas pelo alfa", mat_s.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR)
+	var mat_tecido := _malha(mapa, "mat_fabric_a").get_surface_override_material(0) as StandardMaterial3D
+	var mat_chao := _malha(mapa, "mat_floor").get_surface_override_material(0) as StandardMaterial3D
+	_check("o tecido vê-se pelos dois lados e sem normal; o chão só pela face de fora, com a normal",
+		mat_tecido.cull_mode == BaseMaterial3D.CULL_DISABLED and not mat_tecido.normal_enabled
+		and mat_chao.cull_mode == BaseMaterial3D.CULL_BACK and mat_chao.normal_enabled)
 
 	# o chão é um retângulo só, do tamanho do limite: as paredes ficam logo fora dele
 	var caixa: AABB = _malha(mapa, "mat_floor").get_aabb()

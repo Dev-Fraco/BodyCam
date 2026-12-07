@@ -24,17 +24,18 @@ const ESPESSURA_PAREDE := 1.0
 
 ## Um material por chave ("mat_<chave>" no .glb). d = cor, n = normal, orm = oclusão (R), rugosidade (G) e metal (B), tudo
 ## do pacote. recorte: a textura tem partes transparentes (só o decal das setas, que é quase todo vazio); a areia tem poucas e,
-## com o recorte ligado, a barreira saía preta no render, então fica sem. colisao: a malha bloqueia o jogador.
+## com o recorte ligado, a barreira saía preta no render, então fica sem. dupla: a folha se vê pelos dois lados e não usa a normal
+## (ver _material). colisao: a malha bloqueia o jogador.
 const MATERIAIS := {
 	"con_barrier": {"d": "T_con_barrier_01_D", "n": "T_con_barrier_01_N", "orm": "T_con_barrier_01_ORM", "recorte": false, "colisao": true},
-	"dec_arrows": {"d": "T_dec_arrows_01_D", "n": "T_dec_arrows_01_N", "orm": "T_dec_arrows_01_ORM", "recorte": true, "colisao": false},
-	"fabric_a": {"d": "T_fabric_wall_01_a_D", "n": "T_fabric_wall_01_a_N", "orm": null, "recorte": false, "colisao": true},
-	"fabric_b": {"d": "T_fabric_wall_b_D", "n": "T_fabric_wall_b_N", "orm": "T_fabric_wall_b_ORM", "recorte": false, "colisao": true},
+	"dec_arrows": {"d": "T_dec_arrows_01_D", "n": "T_dec_arrows_01_N", "orm": "T_dec_arrows_01_ORM", "recorte": true, "colisao": false, "dupla": true},
+	"fabric_a": {"d": "T_fabric_wall_01_a_D", "n": "T_fabric_wall_01_a_N", "orm": null, "recorte": false, "colisao": true, "dupla": true},
+	"fabric_b": {"d": "T_fabric_wall_b_D", "n": "T_fabric_wall_b_N", "orm": "T_fabric_wall_b_ORM", "recorte": false, "colisao": true, "dupla": true},
 	"floor": {"d": "T_floor_D", "n": "T_floor_N", "orm": "T_floor_ORM", "recorte": false, "colisao": true},
 	"metall_barrier": {"d": "T_metall_barrier_01_D", "n": "T_metall_barrier_01_N", "orm": "T_metall_barrier_01_ORM", "recorte": false, "colisao": true},
 	"metal_parts": {"d": "T_metal_parts_01_D", "n": "T_metal_parts_01_N", "orm": "T_metal_parts_01_ORM", "recorte": false, "colisao": true},
 	"sand_barrier": {"d": "T_sand_barrier_01_D", "n": "T_sand_barrier_01_N", "orm": "T_sand_barrier_01_ORM", "recorte": false, "colisao": true},
-	"targets": {"d": "T_military_targets_01_D", "n": "T_military_targets_01_N", "orm": "T_military_targets_01_ORM", "recorte": false, "colisao": true},
+	"targets": {"d": "T_military_targets_01_D", "n": "T_military_targets_01_N", "orm": "T_military_targets_01_ORM", "recorte": false, "colisao": true, "dupla": true},
 	"wood_part": {"d": "T_wood_part_D", "n": "T_wood_part_N", "orm": "T_wood_part_ORM", "recorte": false, "colisao": true},
 }
 
@@ -72,7 +73,10 @@ func _textura(nome: String) -> Texture2D:
 func _material(info: Dictionary) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _textura(info["d"])
-	m.normal_enabled = true
+	# as folhas (tecido, alvos e setas) são de dois lados e não usam a normal: com os dois lados e a normal ligados, a face de
+	# frente escurecia (medido no chão do mapa, mesmo com a normal plana). As peças fechadas mostram só a face de fora, com a normal.
+	var dupla: bool = info.get("dupla", false)
+	m.normal_enabled = not dupla
 	m.normal_texture = _textura(info["n"])
 	if info["orm"] != null:
 		var orm := _textura(info["orm"])
@@ -92,8 +96,7 @@ func _material(info: Dictionary) -> StandardMaterial3D:
 		# sem ORM no pacote (o do tecido 01a não veio): rugosidade fixa e sem metal
 		m.roughness = 0.85
 		m.metallic = 0.0
-	# o material pai do pacote é de dois lados
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED if dupla else BaseMaterial3D.CULL_BACK
 	if info["recorte"]:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
