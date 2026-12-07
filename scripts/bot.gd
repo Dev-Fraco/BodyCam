@@ -34,6 +34,10 @@ var _giro_posto := 0.0
 
 func _ready() -> void:
 	super._ready()
+	# o corpo visível do bot é o militar inteiro; a cápsula de Combatente segue só para a colisão
+	corpo.mesh = null
+	corpo.material_override = null
+	corpo.add_child(Soldado.criar_inteiro(altura))
 	_nav = NavigationAgent3D.new()
 	_nav.path_desired_distance = 0.6
 	_nav.target_desired_distance = 1.0
@@ -71,7 +75,9 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not vivo or de_treino or estado == Estado.PARADO or estado == Estado.MORTO:
+	if not vivo:
+		return  # morto: o corpo fica deitado onde caiu, sem gravidade (a colisão já está desligada e ele não atravessa o chão)
+	if de_treino or estado == Estado.PARADO or estado == Estado.MORTO:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	else:
@@ -104,7 +110,8 @@ func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 	_colisor_ligar(false)
 	var t := create_tween()
 	t.tween_property(corpo, "rotation:z", -PI * 0.5, 0.25)
-	t.parallel().tween_property(corpo, "position:y", Combatente.RAIO, 0.25)
+	# deitado, o militar encosta no chão pelos braços: o centro do corpo fica a metade da largura dele do piso
+	t.parallel().tween_property(corpo, "position:y", Soldado.MEIA_LARGURA_INTEIRO * altura / Soldado.ALTURA_INTEIRO, 0.25)
 	if de_treino:
 		get_tree().create_timer(TEMPO_PARA_VOLTAR).timeout.connect(reviver.bind(_posto, _giro_posto))
 

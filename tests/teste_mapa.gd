@@ -2,7 +2,8 @@ extends SceneTree
 ## Teste (headless) do mapa: o .glb carrega com as malhas de cada material, cada uma com o seu material e a colisão, o chão
 ## e as paredes do limite existem, nenhuma peça afunda nem passa de 3,5 m, as bases são espelhadas, os portões deixam passar
 ## um jogador, os pontos de nascimento estão livres de peças, o jogador nasce no PlayerStart e fica em pé no chão, o alvo de
-## treino fica parado (não atira e volta quando morre), e o sol faz sombras sem iluminar a arma.
+## treino é o militar inteiro: fica parado (não atira), cai de lado quando morre e volta depois; e o sol faz sombras sem
+## iluminar a arma.
 
 var _falhas := 0
 
@@ -36,6 +37,44 @@ func _livre(espaco: PhysicsDirectSpaceState3D, ponto: Vector3, jogador: RID) -> 
 	consulta.transform = Transform3D(Basis(), ponto + Vector3(0.0, 1.0, 0.0))
 	consulta.exclude = [jogador]
 	return espaco.intersect_shape(consulta, 1).is_empty()
+
+
+## A caixa, no mundo, do militar do jeito que o motor desenha: cada vértice passa pelos ossos (a pose atual) e depois pelo
+## transform do esqueleto. A caixa da malha não serve, porque ela está no espaço dos ossos e não diz a altura real.
+func _caixa_do_militar(raiz: Node3D) -> AABB:
+	if raiz == null:
+		return AABB()
+	var baixo := Vector3(INF, INF, INF)
+	var alto := Vector3(-INF, -INF, -INF)
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		if malha.mesh == null:
+			continue
+		var esqueleto := malha.get_node_or_null(malha.skeleton) as Skeleton3D
+		for s in malha.mesh.get_surface_count():
+			var dados := malha.mesh.surface_get_arrays(s)
+			var vertices: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+			if esqueleto == null or malha.skin == null:
+				for v in vertices:
+					var p := malha.global_transform * v
+					baixo = baixo.min(p)
+					alto = alto.max(p)
+				continue
+			var ossos: PackedInt32Array = dados[Mesh.ARRAY_BONES]
+			var pesos: PackedFloat32Array = dados[Mesh.ARRAY_WEIGHTS]
+			var poses: Array[Transform3D] = []
+			for i in malha.skin.get_bind_count():
+				poses.append(esqueleto.get_bone_global_pose(esqueleto.find_bone(malha.skin.get_bind_name(i))) * malha.skin.get_bind_pose(i))
+			for i in vertices.size():
+				var p := Vector3.ZERO
+				for k in 4:
+					var w := pesos[i * 4 + k]
+					if w > 0.0:
+						p += w * (poses[ossos[i * 4 + k]] * vertices[i])
+				var mundo := esqueleto.global_transform * p
+				baixo = baixo.min(mundo)
+				alto = alto.max(mundo)
+	return AABB(baixo, alto - baixo)
 
 
 func _initialize() -> void:
@@ -154,6 +193,16 @@ func _run() -> void:
 	_check("o alvo de treino é um bot parado no lugar dele, livre de peças",
 		alvo != null and alvo.de_treino and alvo.global_position.distance_to(posicao_treino) < 0.02
 		and _livre(espaco, alvo.global_position, alvo.get_rid()), "sem alvo" if alvo == null else str(alvo.global_position))
+	# o corpo do alvo é o militar inteiro (sem a cápsula), de 1,80 m, de pé no chão e centrado sobre o alvo
+	var militar: Node3D = alvo.corpo.get_node_or_null("Militar") as Node3D
+	_check("o alvo de treino tem o militar inteiro no lugar da cápsula", alvo.corpo.mesh == null and militar != null)
+	if militar != null:
+		var caixa_militar := _caixa_do_militar(militar)
+		var centro := caixa_militar.get_center()
+		_check("o militar tem 1,80 m, com os pés no chão e o centro sobre o alvo",
+			absf(caixa_militar.size.y - 1.8) < 0.02 and absf(caixa_militar.position.y) < 0.02
+			and absf(centro.x - alvo.global_position.x) < 0.02 and absf(centro.z - alvo.global_position.z) < 0.02,
+			"altura %.3f m, pés em %.3f m" % [caixa_militar.size.y, caixa_militar.position.y])
 	var tiros := [0]
 	alvo.disparou.connect(func(_evento): tiros[0] += 1)
 	alvo.tomar_dano(20.0, false, j, "Pistola")
@@ -171,6 +220,12 @@ func _run() -> void:
 		alvo.vida < vida_antes and alvo.vivo, "vida %.0f -> %.0f" % [vida_antes, alvo.vida])
 	alvo.tomar_dano(100.0, true, j, "SCAR-H")
 	_check("o alvo de treino cai quando morre", not alvo.vivo)
+	# caído, o militar fica de lado no chão: 1,80 m no eixo X, e encosta no piso pelos braços, sem afundar
+	await _fisica(30)
+	var deitado := _caixa_do_militar(militar)
+	_check("o militar caído encosta no chão de lado, sem afundar",
+		absf(deitado.position.y) < 0.03 and maxf(deitado.size.x, deitado.size.z) > 1.6 and deitado.size.y < 1.0,
+		"y mínimo %.3f m, comprimento %.2f m, altura %.2f m" % [deitado.position.y, deitado.size.x, deitado.size.y])
 	await _fisica(int(Bot.TEMPO_PARA_VOLTAR * 60.0) + 30)
 	_check("o alvo de treino volta no mesmo lugar, com a vida cheia",
 		alvo.vivo and alvo.vida == Combatente.VIDA_MAXIMA and alvo.global_position.distance_to(posicao_treino) < 0.02,

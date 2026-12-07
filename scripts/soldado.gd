@@ -7,12 +7,32 @@ extends RefCounted
 const CENA_BRACOS := "res://assets/modelos/soldado/soldado_bracos.glb"
 const CENA_CORPO := "res://assets/modelos/soldado/soldado_corpo.glb"
 const MEDIDAS := "res://assets/modelos/soldado/soldado_bracos.json"
+## O militar inteiro (o modelo da Sketchfab, CC-BY-4.0), que é o corpo dos bots. As medidas saem do próprio arquivo, em
+## metros: ALTURA_INTEIRO é da cabeça aos pés; CENTRO_INTEIRO é o meio do corpo em x e z; MEIA_LARGURA_INTEIRO é a metade
+## da largura com os braços, a altura do centro do corpo quando ele cai de lado. Ele vem com a frente em +Z.
+const CENA_INTEIRO := "res://assets/modelos/soldado/soldier_full_tactical_gear.glb"
+const ALTURA_INTEIRO := 1.8
+const CENTRO_INTEIRO := Vector3(-0.014, 0.0, -0.0485)
+const MEIA_LARGURA_INTEIRO := 0.41
 
 
 ## A parte de baixo do corpo, da cintura para baixo: com os pés na origem, o "pra cima" em +Y e a frente em -Z.
 static func criar_corpo() -> Node3D:
 	var cena: PackedScene = load(CENA_CORPO)
 	return cena.instantiate() as Node3D
+
+
+## O militar inteiro para o corpo de um bot: de pé, com os pés a altura/2 abaixo da origem (a origem é o centro do corpo,
+## como era a cápsula) e centrado em x e z. Ele é encolhido ou esticado para `altura` metros e girado de 180° para a frente
+## ficar em -Z, que é a frente dos bots.
+static func criar_inteiro(altura: float) -> Node3D:
+	var escala := altura / ALTURA_INTEIRO
+	var cena: PackedScene = load(CENA_INTEIRO)
+	var militar := cena.instantiate() as Node3D
+	militar.name = "Militar"
+	militar.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * escala),
+			Vector3(CENTRO_INTEIRO.x * escala, -altura * 0.5, CENTRO_INTEIRO.z * escala))
+	return militar
 
 
 ## Prende as seis peças dos braços ao esqueleto da arma. `ossos` diz, para cada lado ("L" e "R"), o osso do rig que segue

@@ -64,7 +64,8 @@ func definir_altura(nova: float) -> void:
 	altura = nova
 	_forma.height = nova
 	_colisor.position.y = nova * 0.5
-	(corpo.mesh as CapsuleMesh).height = nova
+	if corpo.mesh is CapsuleMesh:  # o bot tem o militar no lugar da cápsula (ver Bot._ready)
+		(corpo.mesh as CapsuleMesh).height = nova
 	corpo.position.y = nova * 0.5
 
 
