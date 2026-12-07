@@ -87,6 +87,10 @@ func _run() -> void:
 		var meio: Color = img.get_pixel(836, 470)
 		_check("a moldura é preta nos cantos e vazada no centro", canto.a > 0.9 and canto.r < 0.05 and meio.a < 0.05,
 			"canto %.2f, centro %.2f" % [canto.a, meio.a])
+		# a moldura ocupa a tela inteira: sem isso, a textura (maior que a tela) deixava só o canto de cima à esquerda
+		_check("a moldura cobre a tela inteira, então os quatro cantos aparecem",
+			borda_gopro.size.is_equal_approx(root.get_visible_rect().size),
+			"moldura %s, tela %s" % [borda_gopro.size, root.get_visible_rect().size])
 	bc.mostrar_menu(false)
 	_check("menu fecha", not bc._menu.visible)
 

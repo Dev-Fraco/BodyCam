@@ -10,6 +10,8 @@ const DISTANCIA_VISAO := 45.0
 const COS_CAMPO := 0.2
 const OLHOS := Vector3(0.0, 1.6, 0.0)
 const TEMPO_PROCURANDO := 4.0
+## O alvo de treino volta no mesmo lugar este tempo (s) depois de morrer.
+const TEMPO_PARA_VOLTAR := 3.0
 
 var precisao := 0.5
 var reacao := 0.45
@@ -23,6 +25,11 @@ var _primeira_vista := 0.0
 var _ultima_vista := -999.0
 var _tempo_lado := 0.0
 var _lado := 1.0
+## O alvo de treino: um bot parado no lugar (não anda, não reage a tiro e não atira). Quando morre, volta no
+## mesmo lugar depois de TEMPO_PARA_VOLTAR. Fica fora da partida, então não entra no placar nem no modo livre.
+var de_treino := false
+var _posto := Vector3.ZERO
+var _giro_posto := 0.0
 
 
 func _ready() -> void:
@@ -31,6 +38,15 @@ func _ready() -> void:
 	_nav.path_desired_distance = 0.6
 	_nav.target_desired_distance = 1.0
 	add_child(_nav)
+
+
+## Põe o bot de treino no lugar dele (posição e giro, em radianos). Depois de morrer, ele volta para cá.
+func colocar_de_treino(posicao: Vector3, giro: float) -> void:
+	de_treino = true
+	_posto = posicao
+	_giro_posto = giro
+	global_position = posicao
+	rotation.y = giro
 
 
 func configurar_personalidade(prec: float, reac: float) -> void:
@@ -55,7 +71,7 @@ func reviver(posicao: Vector3, yaw: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not vivo or estado == Estado.PARADO or estado == Estado.MORTO:
+	if not vivo or de_treino or estado == Estado.PARADO or estado == Estado.MORTO:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	else:
@@ -71,6 +87,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _ao_tomar_dano(atacante: Combatente) -> void:
+	if de_treino:
+		return  # o alvo de treino leva o tiro e fica parado: não procura quem atirou
 	if atacante != null and atacante.time != time and vivo:
 		if alvo != atacante:
 			alvo = atacante
@@ -87,6 +105,8 @@ func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 	var t := create_tween()
 	t.tween_property(corpo, "rotation:z", -PI * 0.5, 0.25)
 	t.parallel().tween_property(corpo, "position:y", Combatente.RAIO, 0.25)
+	if de_treino:
+		get_tree().create_timer(TEMPO_PARA_VOLTAR).timeout.connect(reviver.bind(_posto, _giro_posto))
 
 
 func _colisor_ligar(ligado: bool) -> void:

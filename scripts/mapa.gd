@@ -25,14 +25,13 @@ const ALTURA_PAREDE := 4.0
 const ESPESSURA_PAREDE := 1.0
 
 ## Um material por chave ("mat_<chave>" no .glb). d = cor, n = normal, orm = oclusão (R), rugosidade (G) e metal (B), tudo
-## do pacote. dupla: a folha se vê pelos dois lados e não usa a normal (ver _material): é o tecido e o alvo de tiro.
+## do pacote. dupla: a folha se vê pelos dois lados e não usa a normal (ver _material): é o tecido.
 const MATERIAIS := {
 	"con_barrier": {"d": "T_con_barrier_01_D", "n": "T_con_barrier_01_N", "orm": "T_con_barrier_01_ORM"},
 	"fabric_a": {"d": "T_fabric_wall_01_a_D", "n": "T_fabric_wall_01_a_N", "orm": null, "dupla": true},
 	"floor": {"d": "T_floor_D", "n": "T_floor_N", "orm": "T_floor_ORM"},
 	"metall_barrier": {"d": "T_metall_barrier_01_D", "n": "T_metall_barrier_01_N", "orm": "T_metall_barrier_01_ORM"},
 	"sand_barrier": {"d": "T_sand_barrier_01_D", "n": "T_sand_barrier_01_N", "orm": "T_sand_barrier_01_ORM"},
-	"targets": {"d": "T_military_targets_01_D", "n": "T_military_targets_01_N", "orm": "T_military_targets_01_ORM", "dupla": true},
 	"wood_part": {"d": "T_wood_part_D", "n": "T_wood_part_N", "orm": "T_wood_part_ORM"},
 }
 
@@ -68,7 +67,7 @@ func _textura(nome: String) -> Texture2D:
 func _material(info: Dictionary) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _textura(info["d"])
-	# as folhas (tecido e alvos) são de dois lados e não usam a normal: com os dois lados e a normal ligados, a face de frente
+	# a folha (tecido) é de dois lados e não usa a normal: com os dois lados e a normal ligados, a face de frente
 	# escurecia (medido no chão do mapa, mesmo com a normal plana). As peças fechadas mostram só a face de fora, com a normal.
 	var dupla: bool = info.get("dupla", false)
 	m.normal_enabled = not dupla

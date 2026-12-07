@@ -300,6 +300,8 @@ func _montar() -> void:
 	moldura.texture = load("res://assets/hud/moldura_gopro.png") as Texture2D
 	moldura.set_anchors_preset(Control.PRESET_FULL_RECT)
 	moldura.stretch_mode = TextureRect.STRETCH_SCALE
+	# sem isso, o tamanho mínimo da textura (1672 x 941) estica a moldura para fora da tela: só o canto de cima à esquerda aparecia
+	moldura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(moldura)
 

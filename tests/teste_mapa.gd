@@ -1,8 +1,8 @@
 extends SceneTree
 ## Teste (headless) do mapa: o .glb carrega com as malhas de cada material, cada uma com o seu material e a colisão, o chão
 ## e as paredes do limite existem, nenhuma peça afunda nem passa de 3,5 m, as bases são espelhadas, os portões deixam passar
-## um jogador, os pontos de nascimento estão livres de peças, e o jogador nasce no PlayerStart, fica em pé no chão e o sol
-## faz sombras sem iluminar a arma.
+## um jogador, os pontos de nascimento estão livres de peças, o jogador nasce no PlayerStart e fica em pé no chão, o alvo de
+## treino fica parado (não atira e volta quando morre), e o sol faz sombras sem iluminar a arma.
 
 var _falhas := 0
 
@@ -81,11 +81,9 @@ func _run() -> void:
 	_check("a barreira de concreto usa o ORM (rugosidade e metal)",
 		mat_b.roughness_texture != null and mat_b.metallic_texture != null and mat_b.ao_texture != null)
 	var mat_tecido := _malha(mapa, "mat_fabric_a").get_surface_override_material(0) as StandardMaterial3D
-	var mat_alvo := _malha(mapa, "mat_targets").get_surface_override_material(0) as StandardMaterial3D
 	var mat_chao := _malha(mapa, "mat_floor").get_surface_override_material(0) as StandardMaterial3D
-	_check("o tecido e o alvo vêem-se pelos dois lados e sem normal; o chão só pela face de fora, com a normal",
+	_check("o tecido vê-se pelos dois lados e sem normal; o chão só pela face de fora, com a normal",
 		mat_tecido.cull_mode == BaseMaterial3D.CULL_DISABLED and not mat_tecido.normal_enabled
-		and mat_alvo.cull_mode == BaseMaterial3D.CULL_DISABLED and not mat_alvo.normal_enabled
 		and mat_chao.cull_mode == BaseMaterial3D.CULL_BACK and mat_chao.normal_enabled)
 
 	# o chão é um retângulo só, do tamanho do limite: as paredes ficam logo fora dele
@@ -148,6 +146,35 @@ func _run() -> void:
 	await _fisica(120)
 	_check("o jogador cai e fica em pé no chão do mapa", j.is_on_floor() and j.global_position.y > -0.05 and j.global_position.y < 1.2,
 		"y = %.3f" % j.global_position.y)
+
+	# o alvo de treino: um bot parado na faixa do meio, fora da partida. Não anda, não reage a tiro nem atira; quando morre,
+	# cai e volta no mesmo lugar depois de um tempo
+	var alvo: Bot = p.alvo_treino
+	var posicao_treino: Vector3 = p.get_script().get_script_constant_map()["POSICAO_ALVO_TREINO"]
+	_check("o alvo de treino é um bot parado no lugar dele, livre de peças",
+		alvo != null and alvo.de_treino and alvo.global_position.distance_to(posicao_treino) < 0.02
+		and _livre(espaco, alvo.global_position, alvo.get_rid()), "sem alvo" if alvo == null else str(alvo.global_position))
+	var tiros := [0]
+	alvo.disparou.connect(func(_evento): tiros[0] += 1)
+	alvo.tomar_dano(20.0, false, j, "Pistola")
+	await _fisica(60)
+	_check("o alvo de treino leva o tiro, fica no lugar e não atira de volta",
+		alvo.vida < Combatente.VIDA_MAXIMA and alvo.estado == Bot.Estado.PARADO and tiros[0] == 0
+		and alvo.global_position.distance_to(posicao_treino) < 0.02, "vida %.0f, tiros %d" % [alvo.vida, tiros[0]])
+	# uma bala de verdade (a da arma do jogador) também acerta o alvo: o caminho é o mesmo dos outros combatentes
+	var vida_antes: float = alvo.vida
+	var olho_jogador: Vector3 = j.global_position + Vector3(0.0, 1.6, 0.0)
+	var direcao_tiro: Vector3 = (alvo.global_position + Vector3(0.0, 0.9, 0.0) - olho_jogador).normalized()
+	Projeteis.lancar(j, olho_jogador, direcao_tiro, j.arma)
+	await _fisica(60)
+	_check("uma bala do jogador acerta o alvo de treino e tira vida",
+		alvo.vida < vida_antes and alvo.vivo, "vida %.0f -> %.0f" % [vida_antes, alvo.vida])
+	alvo.tomar_dano(100.0, true, j, "SCAR-H")
+	_check("o alvo de treino cai quando morre", not alvo.vivo)
+	await _fisica(int(Bot.TEMPO_PARA_VOLTAR * 60.0) + 30)
+	_check("o alvo de treino volta no mesmo lugar, com a vida cheia",
+		alvo.vivo and alvo.vida == Combatente.VIDA_MAXIMA and alvo.global_position.distance_to(posicao_treino) < 0.02,
+		"vivo %s, vida %.0f" % [alvo.vivo, alvo.vida])
 
 	var sol: DirectionalLight3D = null
 	for filho in p.get_children():

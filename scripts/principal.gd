@@ -14,6 +14,9 @@ var editor_hud: EditorHud
 ## Os bots estão desligados no jogo. Os testes que precisam deles ligam com_bots antes de a cena entrar na árvore.
 var com_bots := false
 var bots: Array[Bot] = []
+## O alvo de treino: um bot parado na faixa do meio, de frente para a base azul (ver Bot.de_treino). Não atira.
+const POSICAO_ALVO_TREINO := Vector3(9.0, 0.0, 0.0)
+var alvo_treino: Bot
 
 
 func _ready() -> void:
@@ -43,6 +46,11 @@ func _ready() -> void:
 			_criar_bot("Azul %d" % (i + 2), 0, i)
 		for i in 5:
 			_criar_bot("Laranja %d" % (i + 1), 1, i + 4)
+	# o alvo de treino: um bot parado na faixa do meio, de frente para a base azul. Não atira e volta quando morre
+	alvo_treino = Bot.new()
+	alvo_treino.configurar("Alvo", 1)
+	add_child(alvo_treino)
+	alvo_treino.colocar_de_treino(POSICAO_ALVO_TREINO, PI * 0.5)
 	bodycam = BodycamVisual.new()
 	add_child(bodycam)
 	bodycam.seguir(jogador.camera, jogador)
