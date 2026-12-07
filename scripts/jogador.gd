@@ -676,7 +676,7 @@ func _dar_passo() -> void:
 	_tocar(_som_passo, Sons.passo(superficie, randi() % Sons.PASSO_VARIANTES), lerpf(-26.0, -20.0, _intensidade))
 
 
-## O piso que está sob o jogador: o colisor de baixo dele, se tiver o metadado "superficie"; senão, concreto (o da garagem).
+## O piso que está sob o jogador: o colisor de baixo dele, se tiver o metadado "superficie"; senão, concreto (o padrão).
 func _superficie_sob_pe() -> String:
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)

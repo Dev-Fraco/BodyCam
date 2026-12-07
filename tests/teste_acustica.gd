@@ -44,6 +44,30 @@ func _colocar_parede() -> StaticBody3D:
 	return parede
 
 
+## A sala do teste de galpão: 30 × 30 m, paredes de 8 m e teto em y = 8 (as faces internas ficam em x e z = ±15). É a
+## mesma forma da sala de teste_eco, e sai logo depois do teste (para não mudar as medições).
+func _galpao_de_teste() -> Node3D:
+	var sala := Node3D.new()
+	root.add_child(sala)
+	var caixas := [
+		[Vector3(15.15, 4.0, 0.0), Vector3(0.3, 8.0, 30.6)],
+		[Vector3(-15.15, 4.0, 0.0), Vector3(0.3, 8.0, 30.6)],
+		[Vector3(0.0, 4.0, 15.15), Vector3(30.6, 8.0, 0.3)],
+		[Vector3(0.0, 4.0, -15.15), Vector3(30.6, 8.0, 0.3)],
+		[Vector3(0.0, 8.15, 0.0), Vector3(30.6, 0.3, 30.6)],
+	]
+	for c in caixas:
+		var corpo := StaticBody3D.new()
+		corpo.position = c[0]
+		var colisor := CollisionShape3D.new()
+		var forma := BoxShape3D.new()
+		forma.size = c[1]
+		colisor.shape = forma
+		corpo.add_child(colisor)
+		sala.add_child(corpo)
+	return sala
+
+
 ## Lê do Master tudo o que já foi captado.
 func _ler() -> PackedVector2Array:
 	var n := _cap.get_frames_available()
@@ -321,9 +345,14 @@ func _testa_eventos() -> void:
 	_acustica.definir_qualidade("alta")
 	await _esvaziar()
 
-	_check("perfil pelo ponto: no centro da garagem é galpão; fora dela, ao ar livre, é aberto",
+	# uma sala de 30 × 30 m, com paredes de 8 m e teto: o galpão do teste (a mesma forma da sala de teste_eco)
+	var sala := _galpao_de_teste()
+	await _fisica(2)
+	_check("perfil pelo ponto: no centro de uma sala grande é galpão; fora dela, ao ar livre, é aberto",
 		_acustica.perfil_em(Vector3(0.0, 1.6, 0.0)) == "galpao"
 		and _acustica.perfil_em(Vector3(0.0, 1.6, -60.0)) == "aberto")
+	sala.queue_free()
+	await _fisica(2)
 
 	# oclusão: a contagem de paredes é feita antes e depois de colocar a parede provisória
 	var sem := _acustica.contar_paredes(Vector3(0, 1.65, -12))
@@ -381,8 +410,8 @@ func _testa_saturacao() -> void:
 
 ## Parte 4: o que o Master realmente mistura (medição).
 func _testa_medicoes() -> void:
-	# a cauda de eco fica desligada nesta parte, para medir só o tiro direto (como num campo aberto): a garagem é o lugar
-	# dos tiros, e a cauda dela entraria nas medições. O eco tem teste próprio (teste_eco.gd)
+	# a cauda de eco fica desligada nesta parte, para medir só o tiro direto (como num campo aberto), e a cauda entraria
+	# nas medições. O eco tem teste próprio (teste_eco.gd)
 	var eco_antes := float(_acustica.ajustes["reverb_escala"])
 	_acustica.ajustar("reverb_escala", 0.0)
 	_camera.global_position = Vector3(0.0, 1.65, 0.0)

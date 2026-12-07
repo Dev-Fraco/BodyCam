@@ -38,6 +38,17 @@ func definir_nascimentos(time: int, pontos: Array[Vector3]) -> void:
 	nascimentos[time] = pontos
 
 
+## O ponto de nascimento do combatente de número i do time. Sem pontos definidos (a cena ainda não tem mapa), o azul
+## nasce a oeste e o laranja a leste, de 2 m em 2 m a partir da origem, para ninguém nascer em cima de outro.
+func _nascimento(time: int, i: int) -> Vector3:
+	var pontos: Array = nascimentos[time]
+	if not pontos.is_empty():
+		var p: Vector3 = pontos[i % pontos.size()]
+		return p
+	var lado := -1.0 if time == 0 else 1.0
+	return Vector3(lado * (2.0 + 2.0 * i), 0.0, 0.0)
+
+
 func iniciar() -> void:
 	ativa = true
 	rodada = 1
@@ -114,8 +125,7 @@ func _comecar_compra() -> void:
 	vencedor_da_rodada = -1
 	var contagem: Array[int] = [0, 0]
 	for c in combatentes:
-		var pontos: Array = nascimentos[c.time]
-		var p: Vector3 = pontos[contagem[c.time] % pontos.size()]
+		var p := _nascimento(c.time, contagem[c.time])
 		contagem[c.time] += 1
 		# o time azul nasce a oeste olhando para o leste; o laranja, a leste olhando para o oeste
 		c.reviver(p, -PI * 0.5 if c.time == 0 else PI * 0.5)

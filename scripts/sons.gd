@@ -6,7 +6,7 @@ extends RefCounted
 
 const TAXA := 44100
 const PASTA := "res://assets/sons/"
-## Passos por piso. A garagem é de concreto: seis gravações, três de cada pé. Um piso sem som próprio usa o concreto.
+## Passos por piso: seis gravações de concreto, três de cada pé. Um piso sem som próprio usa o concreto.
 const PASSOS := {
 	"concreto": ["passos/concreto_l1.ogg", "passos/concreto_r1.ogg", "passos/concreto_l2.ogg",
 		"passos/concreto_r2.ogg", "passos/concreto_l3.ogg", "passos/concreto_r3.ogg"],

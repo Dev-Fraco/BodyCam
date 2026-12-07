@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste (headless) da cena principal: partida por rodadas, economia, compra, bots que atiram e navegação.
+## Teste (headless) da cena principal: partida por rodadas, economia, compra e bots que atiram.
 
 var _falhas := 0
 
@@ -15,6 +15,18 @@ func _quadros(n: int) -> void:
 		await physics_frame
 
 
+## Um piso liso, com a face de cima em y = 0: a cena não tem mapa, e os combatentes precisam ter onde ficar de pé.
+func _piso_de_teste() -> void:
+	var piso := StaticBody3D.new()
+	piso.position = Vector3(0.0, -0.5, 0.0)
+	var colisor := CollisionShape3D.new()
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(200.0, 1.0, 200.0)
+	colisor.shape = forma
+	piso.add_child(colisor)
+	root.add_child(piso)
+
+
 func _initialize() -> void:
 	_run()
 
@@ -24,6 +36,7 @@ func _run() -> void:
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
 	p.com_bots = true  # esta suíte testa a partida de time contra time, com os bots
+	_piso_de_teste()
 	root.add_child(p)
 	await _quadros(3)
 
@@ -31,13 +44,6 @@ func _run() -> void:
 		str(p.bots.size()))
 	_check("começa na compra, rodada 1, placar zero", p.partida.fase == p.partida.Fase.COMPRA
 		and p.partida.rodada == 1 and p.partida.placar == [0, 0])
-
-	# navegação: há caminho do nascimento azul ao laranja, pela garagem (espera o mapa de navegação sincronizar)
-	await _quadros(10)
-	var mapa_nav: RID = p.mapa.regiao.get_navigation_map()
-	var caminho: PackedVector3Array = NavigationServer3D.map_get_path(mapa_nav,
-		p.mapa.nascimento_azul[0], p.mapa.nascimento_laranja[0], true)
-	_check("há caminho entre os dois nascimentos, pela garagem", caminho.size() >= 2, str(caminho.size()))
 
 	# compra: as armas são grátis por enquanto (preço 0), então o SCAR-H compra mesmo sem dinheiro; o colete ainda custa
 	var jogador = p.jogador
@@ -94,10 +100,10 @@ func _run() -> void:
 	for b in p.bots:
 		if b.time == 0:
 			b.tomar_dano(999.0, false, null, "Pistola")
-	# dentro da garagem, no corredor do nascimento laranja (z = -21), a 10 m do jogador: a linha entre os dois fica livre
-	var laranja: Vector3 = p.mapa.nascimento_laranja[0]
-	solitario.global_position = laranja
-	jogador.global_position = Vector3(laranja.x - 10.0, laranja.y, laranja.z)
+	# num trecho livre do piso de teste, longe dos nascimentos: o bot laranja a 10 m do jogador, na mesma linha, e a linha
+	# entre os dois fica livre
+	solitario.global_position = Vector3(10.0, 0.0, 20.0)
+	jogador.global_position = Vector3(0.0, 0.0, 20.0)
 	solitario.rotation.y = PI * 0.5  # de frente para o jogador, que está a oeste
 	jogador.rotation.y = -PI * 0.5  # de frente para o bot, que está a leste
 	var vida_antes: float = jogador.vida

@@ -193,18 +193,14 @@ func _testa_cena() -> void:
 	var env := amb.environment
 	_check("o tonemap é ACES (contraste alto, luz que estoura na janela)",
 		env.tonemap_mode == Environment.TONE_MAPPER_ACES, str(env.tonemap_mode))
-	_check("a luz do ambiente mostra o piso fora dos focos (entre 0,6 e 1,2)",
+	_check("a luz do ambiente fica entre 0,6 e 1,2",
 		env.ambient_light_energy >= 0.6 and env.ambient_light_energy <= 1.2, str(env.ambient_light_energy))
 	_check("o contraste sobe e a exposição não passa de 1, para as luzes não estourarem",
 		env.adjustment_enabled and env.adjustment_contrast >= 1.1 and env.tonemap_exposure <= 1.0,
 		"contraste %.2f, exposição %.2f" % [env.adjustment_contrast, env.tonemap_exposure])
-	# a garagem é fechada: nada de sol, e a luz vem dos 112 focos da grade de lâmpadas (sem sombra, sem luz omni)
+	# a cena é fechada: nada de sol
 	var sois: int = p.find_children("*", "DirectionalLight3D", true, false).size()
-	# só as luzes do mapa: o clarão do cano é do jogador, e fica fora da conta
-	var focos: int = p.mapa.find_children("*", "SpotLight3D", true, false).size()
-	var omnis: int = p.mapa.find_children("*", "OmniLight3D", true, false).size()
-	_check("a garagem não tem sol, tem os 112 focos da grade de lâmpadas e nenhuma luz omni",
-		sois == 0 and focos == 112 and omnis == 0, "sol %d, focos %d, omni %d" % [sois, focos, omnis])
+	_check("a cena não tem sol", sois == 0, str(sois))
 
 	_check("a mira no peito fica deslocada para o lado, não colada no olho",
 		Jogador.POSICAO_MIRA.x > 0.05 and Jogador.POSICAO_MIRA.y < -0.1, str(Jogador.POSICAO_MIRA))

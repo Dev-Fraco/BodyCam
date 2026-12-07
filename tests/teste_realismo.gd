@@ -1,7 +1,6 @@
 extends SceneTree
-## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); o cenário (nascimentos e patrulha sobre
-## a malha de navegação da garagem); o balanço da câmera (passo tático, andar e correr); o modelo da arma na mão e o olho
-## de peixe.
+## Teste (headless) do realismo: sons de tiro, recarga e passo (gravações em OGG); a superfície sob o pé; o balanço da câmera
+## (passo tático, andar e correr); o modelo da arma na mão e o olho de peixe.
 
 var _falhas := 0
 
@@ -20,6 +19,18 @@ func _quadros(n: int) -> void:
 func _fisica(n: int) -> void:
 	for i in n:
 		await physics_frame
+
+
+## Um piso liso, com a face de cima em y = 0: a cena não tem mapa, e o jogador precisa ter onde pisar.
+func _piso_de_teste() -> void:
+	var piso := StaticBody3D.new()
+	piso.position = Vector3(0.0, -0.5, 0.0)
+	var colisor := CollisionShape3D.new()
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(200.0, 1.0, 200.0)
+	colisor.shape = forma
+	piso.add_child(colisor)
+	root.add_child(piso)
 
 
 ## Anda sem o motor de física (a velocidade é dada à mão): cada quadro roda só a parte visual do jogador.
@@ -72,34 +83,6 @@ func _testa_sons() -> void:
 	_check("no concreto, pé esquerdo e direito têm arquivos diferentes", concreto[0] != concreto[1] and concreto[1] != concreto[2])
 	_check("todos os passos são OGG", concreto[0] is AudioStreamOggVorbis and concreto[5] is AudioStreamOggVorbis)
 
-
-## Cenário: os nascimentos e os pontos de patrulha estão sobre a malha de navegação da garagem e são alcançáveis a partir
-## do lado azul.
-func _testa_cenario(p) -> void:
-	var mapa: Mapa = p.mapa
-	var regiao: NavigationRegion3D = mapa.regiao
-
-	await _fisica(10)
-	var nav: RID = regiao.get_navigation_map()
-	var pontos: Array = []
-	pontos.append_array(mapa.nascimento_azul)
-	pontos.append_array(mapa.nascimento_laranja)
-	pontos.append_array(mapa.pontos_patrulha)
-	var fora: Array = []
-	for ponto in pontos:
-		# o navmesh fica na face de cima do piso (y ≈ 0,03): confere a posição no plano e que o ponto não está num nível elevado
-		var perto: Vector3 = NavigationServer3D.map_get_closest_point(nav, ponto)
-		if Vector2(perto.x, perto.z).distance_to(Vector2(ponto.x, ponto.z)) > 0.3 or perto.y > 1.0:
-			fora.append(ponto)
-	_check("nascimentos e pontos de patrulha estão sobre a malha de navegação", fora.is_empty(), str(fora))
-
-	var azul: Vector3 = mapa.nascimento_azul[0]
-	var inalcancaveis: Array = []
-	for ponto in mapa.pontos_patrulha:
-		var caminho: PackedVector3Array = NavigationServer3D.map_get_path(nav, azul, ponto, true)
-		if caminho.is_empty() or Vector2(caminho[caminho.size() - 1].x, caminho[caminho.size() - 1].z).distance_to(Vector2(ponto.x, ponto.z)) > 0.5:
-			inalcancaveis.append(ponto)
-	_check("todos os pontos de patrulha são alcançáveis a partir do nascimento azul", inalcancaveis.is_empty(), str(inalcancaveis))
 
 
 func _testa_jogador(p) -> void:
@@ -154,10 +137,10 @@ func _testa_jogador(p) -> void:
 	_check("0,2 s depois da recarga, a pose volta ao repouso",
 		absf(j._animacao_arma.current_animation_position - segurar) < 1e-3, "%f" % j._animacao_arma.current_animation_position)
 
-	# superfície sob o pé: a garagem é de concreto, e um passo conta e guarda o piso
+	# superfície sob o pé: sem marca de superfície, o piso é concreto (o padrão), e um passo conta e guarda o piso
 	j.global_position = Vector3(0.0, 1.0, -10.0)
 	await _fisica(40)
-	_check("no piso da garagem, o piso é concreto", j._superficie_sob_pe() == "concreto", j._superficie_sob_pe())
+	_check("sem marca de superfície, o piso é concreto", j._superficie_sob_pe() == "concreto", j._superficie_sob_pe())
 	var antes: int = j.passos_dados
 	j._dar_passo()
 	_check("um passo conta e guarda o piso", j.passos_dados == antes + 1 and j.superficie == "concreto")
@@ -221,12 +204,12 @@ func _run() -> void:
 	_testa_sons()
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
+	_piso_de_teste()
 	root.add_child(p)
 	await _quadros(8)
 	p.jogador.dinheiro = 5000
 	for b in p.bots:
 		b.liberar(false)
-	await _testa_cenario(p)
 	await _testa_jogador(p)
 
 	print("")

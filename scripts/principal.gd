@@ -1,9 +1,8 @@
 extends Node3D
-## Cena principal: ambiente, mapa, jogador, partida e a câmera corporal (BodycamVisual).
+## Cena principal: ambiente, jogador, partida e a câmera corporal (BodycamVisual). O cenário (mapa) não faz parte dela.
 ## Sem bots (com_bots = false, o padrão), o jogador anda sozinho e a rodada dura até ele morrer. Com com_bots = true,
 ## entram os bots: Azul com quatro e Laranja com cinco, em mata-mata por rodada, como num jogo de tiro tático.
 
-var mapa: Mapa
 var partida: Partida
 var jogador: Jogador
 var bodycam: BodycamVisual
@@ -21,13 +20,8 @@ func _ready() -> void:
 	# o layout do HUD que o jogador salvou (ou o de fábrica, se nunca editou)
 	LayoutHud.carregar()
 	_montar_ambiente()
-	mapa = Mapa.new()
-	add_child(mapa)
-	mapa.construir()
 	partida = Partida.new()
 	add_child(partida)
-	partida.definir_nascimentos(0, mapa.nascimento_azul)
-	partida.definir_nascimentos(1, mapa.nascimento_laranja)
 	jogador = Jogador.new()
 	jogador.configurar("Você", 0)
 	add_child(jogador)
@@ -113,7 +107,6 @@ func _criar_bot(nome_bot: String, time: int, indice: int) -> void:
 	var b := Bot.new()
 	b.configurar(nome_bot, time)
 	b.configurar_personalidade(0.35 + 0.1 * float(indice % 5), 0.3 + 0.1 * float(indice % 4))
-	b.pontos_patrulha = mapa.pontos_patrulha
 	add_child(b)
 	b.disparou.connect(acustica.tocar_disparo)
 	partida.adicionar(b)
@@ -151,8 +144,8 @@ func _ao_terminar(vencedor: int) -> void:
 
 
 func _montar_ambiente() -> void:
-	# a garagem é fechada: não há sol nem céu. A luz vem dos focos das faixas do teto (ver Mapa) e de uma luz de ambiente,
-	# que mostra o piso e as paredes fora dos focos sem apagar as sombras dos cantos
+	# o ambiente é fechado: não há sol nem céu. A luz vem da luz de ambiente (e das luzes que o mapa trouxer), que mostra a
+	# cena sem apagar as sombras dos cantos
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.02, 0.025)

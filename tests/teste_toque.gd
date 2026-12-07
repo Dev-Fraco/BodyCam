@@ -64,6 +64,19 @@ func _toca_ponto(indice: int, pos: Vector2) -> void:
 		await process_frame
 
 
+## Um piso liso, com a face de cima em y = 0: a cena não tem mapa, e o jogador precisa ter onde pisar (o pulo e o andar
+## dependem do chão).
+func _piso_de_teste() -> void:
+	var piso := StaticBody3D.new()
+	piso.position = Vector3(0.0, -0.5, 0.0)
+	var colisor := CollisionShape3D.new()
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(200.0, 1.0, 200.0)
+	colisor.shape = forma
+	piso.add_child(colisor)
+	root.add_child(piso)
+
+
 func _initialize() -> void:
 	_run()
 
@@ -73,6 +86,7 @@ func _run() -> void:
 	_check("no desktop o toque fica desligado", not ControlesToque.dispositivo_de_toque())
 	var cena: PackedScene = load("res://scenes/principal.tscn")
 	var p = cena.instantiate()
+	_piso_de_teste()
 	root.add_child(p)
 	await _quadros(3)
 	var toque = p.toque
