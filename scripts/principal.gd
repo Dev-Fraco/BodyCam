@@ -1,10 +1,11 @@
 extends Node3D
-## Cena principal: ambiente, jogador, partida e a câmera corporal (BodycamVisual). O cenário (mapa) não faz parte dela.
+## Cena principal: ambiente, o mapa (MapaArena), jogador, partida e a câmera corporal (BodycamVisual).
 ## Sem bots (com_bots = false, o padrão), o jogador anda sozinho e a rodada dura até ele morrer. Com com_bots = true,
 ## entram os bots: Azul com quatro e Laranja com cinco, em mata-mata por rodada, como num jogo de tiro tático.
 
 var partida: Partida
 var jogador: Jogador
+var mapa: MapaArena
 var bodycam: BodycamVisual
 var acustica: Acustica
 var toque: ControlesToque
@@ -20,8 +21,14 @@ func _ready() -> void:
 	# o layout do HUD que o jogador salvou (ou o de fábrica, se nunca editou)
 	LayoutHud.carregar()
 	_montar_ambiente()
+	# o mapa (o Overview do pacote Military Range): é o cenário, com o chão e as paredes do limite
+	mapa = MapaArena.new()
+	add_child(mapa)
 	partida = Partida.new()
 	add_child(partida)
+	# cada time nasce nos seus pontos do mapa: o azul a oeste (o jogador no PlayerStart), o laranja a leste
+	partida.definir_nascimentos(0, MapaArena.nascimentos(0))
+	partida.definir_nascimentos(1, MapaArena.nascimentos(1))
 	jogador = Jogador.new()
 	jogador.configurar("Você", 0)
 	add_child(jogador)
@@ -144,20 +151,34 @@ func _ao_terminar(vencedor: int) -> void:
 
 
 func _montar_ambiente() -> void:
-	# o ambiente é fechado: não há sol nem céu. A luz vem da luz de ambiente (e das luzes que o mapa trouxer), que mostra a
-	# cena sem apagar as sombras dos cantos
+	# um dia de sol sobre o mapa, como nas fotos do pacote: céu azul, o sol que faz as sombras e a luz do céu no resto. O sol não
+	# ilumina a arma nem os braços (CAMADA_ARMA): eles têm a própria luz de preenchimento (ver Jogador)
+	var ceu := ProceduralSkyMaterial.new()
+	ceu.sky_top_color = Color(0.24, 0.47, 0.80)
+	ceu.sky_horizon_color = Color(0.76, 0.83, 0.90)
+	ceu.ground_bottom_color = Color(0.36, 0.32, 0.27)
+	ceu.ground_horizon_color = Color(0.76, 0.83, 0.90)
+	var sky := Sky.new()
+	sky.sky_material = ceu
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.02, 0.02, 0.025)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.62, 0.66)
-	env.ambient_light_energy = 0.85
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
-	# contraste moderado e cores um pouco dessaturadas, como numa câmera de segurança
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.1
-	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.0
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
 	add_child(ambiente)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-50.0, -100.0, 0.0)
+	sol.light_color = Color(1.0, 0.96, 0.9)
+	sol.light_energy = 1.6
+	sol.shadow_enabled = true
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sol.directional_shadow_max_distance = 60.0
+	sol.light_cull_mask = 0xFFFFFFFF & ~Jogador.CAMADA_ARMA
+	add_child(sol)

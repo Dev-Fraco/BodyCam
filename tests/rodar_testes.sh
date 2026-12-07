@@ -29,6 +29,7 @@ TESTES=(
 	teste_acustica
 	teste_eco
 	teste_projeteis
+	teste_mapa
 )
 
 FALHAS=0
