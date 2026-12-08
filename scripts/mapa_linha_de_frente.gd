@@ -21,6 +21,13 @@ const COMPRIMENTO_TABUAS := 3.88
 ## Meia largura de uma porta de 2,22 m (o DoorWay do pacote) e da passagem da trincheira para o bunker (2,30 m).
 const MEIA_PORTA := 1.11
 const MEIA_PORTA_TRINCHEIRA := 1.15
+## Sobreposição entre as peças de um trecho de sacos (metros): cada peça entra 0,2 m na vizinha. As pontas dos sacos são
+## arredondadas, e sem essa sobra fica uma fresta visível em cada emenda (e no meio das tampas das trincheiras).
+const SOBREPOSICAO_SACOS := 0.2
+## O vão livre de cada porta, em x da malha (entre os batentes). Os batentes e a verga são colisores; o vão não é.
+const VAO_DA_PORTA := {"bunker_porta": Vector2(0.44, 1.54)}
+## A altura da verga, no topo do vão: o jogador passa embaixo dela (ele tem 1,8 m).
+const ALTURA_DA_VERGA := 2.0
 ## Os pontos de nascimento de cada time (no chão, em metros), um por combatente. O azul nasce no fundo da trincheira de
 ## acesso, a oeste, olhando para o norte; o laranja é o espelho em x, olhando para o sul.
 const NASCIMENTOS := [
@@ -136,17 +143,21 @@ func _trincheiras() -> void:
 ## O bunker de comando da retaguarda: paredes finas de 0,07 m (do pacote de bunker), um buraco no norte, a porta da trincheira
 ## em z = 0 e uma parede interna com porta. Dentro, as camas, a mesa com a cozinha, as estantes e os caixotes.
 func _bunker_de_comando() -> void:
-	# as paredes de cada canto encostam na face da outra (sem sobrepor): a oeste e a leste cobrem as pontas
+	# as paredes de cada canto encostam na face da outra (sem sobrepor): a oeste e a leste cobrem as pontas. A parede leste
+	# vai até a parede de sacos da trincheira (x = -41,995), sem a fresta de 5 mm que sobrava entre as duas
 	_parede_fina(_ret(-56.0, -12.0, -55.93, 12.0))
 	_parede_fina(_ret(-55.93, -12.0, -53.0, -11.93))
 	_parede_fina(_ret(-50.0, -12.0, -42.07, -11.93))
 	_parede_fina(_ret(-55.93, 11.93, -42.07, 12.0))
-	_parede_fina(_ret(-42.07, -12.0, -42.0, -MEIA_PORTA_TRINCHEIRA))
-	_parede_fina(_ret(-42.07, MEIA_PORTA_TRINCHEIRA, -42.0, 12.0))
-	_parede_grossa(_ret(-49.32, -11.93, -48.68, -MEIA_PORTA))
-	_parede_grossa(_ret(-49.32, MEIA_PORTA, -48.68, 11.93))
+	_parede_fina(_ret(-42.07, -12.0, -41.995, -MEIA_PORTA_TRINCHEIRA))
+	_parede_fina(_ret(-42.07, MEIA_PORTA_TRINCHEIRA, -41.995, 12.0))
+	# a parede interna é fina, como as externas, no eixo que a grossa tinha (x = -49). A peça grossa tem janelas recuadas que
+	# atravessam a parede: parecia buraco, e não passava
+	_parede_fina(_ret(-49.035, -11.93, -48.965, -MEIA_PORTA))
+	_parede_fina(_ret(-49.035, MEIA_PORTA, -48.965, 11.93))
 	_porta(_ret(-49.285, -MEIA_PORTA, -48.715, MEIA_PORTA), "bunker_porta")
-	_porta(_ret(-42.0, -MEIA_PORTA_TRINCHEIRA, -41.42, MEIA_PORTA_TRINCHEIRA), "porta_trincheira")
+	# a porta da trincheira é a mesma porta de bunker (2,2 m de largura e 2,3 m de altura): a outra peça tinha só 1,3 m de altura
+	_porta(_ret(-42.0, -MEIA_PORTA_TRINCHEIRA, -41.42, MEIA_PORTA_TRINCHEIRA), "bunker_porta")
 	# os pilares dos cantos oeste (os do lado leste ficam dentro da parede de sacos da trincheira, então não entram)
 	for p in [Vector2(-56.0, -12.0), Vector2(-56.0, 12.0)]:
 		_mobilia("bunker_pilar", p.x, p.y, 0.0)
@@ -166,8 +177,8 @@ func _bunker_de_comando() -> void:
 	_mobilia("cama", -43.2, 6.0, 90.0)
 	_mobilia("estante", -45.5, -11.3, 0.0)
 	_mobilia("caixotes", -46.5, 8.0, 0.0)
-	# o que a granada derrubou do lado de fora do buraco no norte
-	_mobilia("saco_b", -51.5, -14.2, 10.0)
+	# o que a granada derrubou do lado de fora do buraco no norte, para os lados dele: o vão em x = -51,5 fica livre
+	_mobilia("saco_b", -47.0, -14.4, 10.0)
 	_mobilia("saco_a", -54.0, -14.6, -20.0)
 	_chapa_no_chao(-49.0, -14.8, 35.0)
 
@@ -193,19 +204,19 @@ func _campo_do_lado() -> void:
 ## A granja em ruínas, no centro: x de -7 a 7 e z de -5 a 5. Portas em x = -7, x = 7 e z = 5, e uma parede interna com porta.
 ## A parede norte tem uma janela estourada, e a leste tem um buraco entre z = 2 e 4. Não é espelhada: é o ponto de disputa.
 func _centro() -> void:
-	# as paredes leste e oeste param na face das paredes norte e sul (sem sobrepor)
+	# as paredes leste e oeste param na face das paredes norte e sul, e as norte e sul vão até a quina de fora: sem frestas
 	_parede_fina(_ret(-7.035, -4.965, -6.965, -MEIA_PORTA))
 	_parede_fina(_ret(-7.035, MEIA_PORTA, -6.965, 4.965))
 	_parede_fina(_ret(6.965, -4.965, 7.035, -MEIA_PORTA))
 	_parede_fina(_ret(6.965, MEIA_PORTA, 7.035, 2.0))
 	_parede_fina(_ret(6.965, 4.0, 7.035, 4.965))
-	_parede_fina(_ret(-7.0, -5.035, -1.0, -4.965))
-	_parede_fina(_ret(1.0, -5.035, 7.0, -4.965))
-	_parede_fina(_ret(-7.0, 4.965, -MEIA_PORTA, 5.035))
-	_parede_fina(_ret(MEIA_PORTA, 4.965, 7.0, 5.035))
-	_parede_grossa(_ret(-0.32, -5.0, 0.32, -MEIA_PORTA))
-	# a parede termina na face da porta do sul (z = 4,715), para não entrar na abertura
-	_parede_grossa(_ret(-0.32, MEIA_PORTA, 0.32, 4.715))
+	# a janela estourada da parede norte tem 3 m: a parede interna fica no meio dela, e cada lado tem 1,18 m para passar
+	_parede_fina(_ret(-7.035, -5.035, -1.5, -4.965))
+	_parede_fina(_ret(1.5, -5.035, 7.035, -4.965))
+	_parede_fina(_ret(-7.035, 4.965, -MEIA_PORTA, 5.035))
+	_parede_fina(_ret(MEIA_PORTA, 4.965, 7.035, 5.035))
+	# a parede interna só tem o trecho norte, com a porta no meio. O trecho sul foi tirado: ele bloqueava a porta do sul
+	_parede_fina(_ret(-0.035, -5.0, 0.035, -MEIA_PORTA))
 	_porta(_ret(-7.285, -MEIA_PORTA, -6.715, MEIA_PORTA), "bunker_porta")
 	_porta(_ret(6.715, -MEIA_PORTA, 7.285, MEIA_PORTA), "bunker_porta")
 	_porta(_ret(-MEIA_PORTA, 4.715, MEIA_PORTA, 5.285), "bunker_porta")
@@ -226,10 +237,11 @@ func _campo_central() -> void:
 	# sala leste da granja
 	_mobilia("estante", 3.4, -4.3, 0.0)
 	_mobilia("cama", 5.6, -2.8, 90.0)
-	_mobilia("mesa", 4.2, 2.3, 0.0)
-	_mobilia("fogao", 3.8, 2.0, 0.0, topo_mesa, false)
-	_mobilia("frigideira", 4.6, 2.6, 60.0, topo_mesa, false)
-	_mobilia("caixote", 5.8, 3.9, 0.0)
+	# a mesa fica no meio da sala, longe do buraco do leste: o caminho de z = 2 a 4 tem de ficar livre para passar
+	_mobilia("mesa", 3.4, -0.3, 0.0)
+	_mobilia("fogao", 3.0, -0.6, 0.0, topo_mesa, false)
+	_mobilia("frigideira", 3.8, 0.0, 60.0, topo_mesa, false)
+	_mobilia("caixote", 5.8, -0.9, 0.0)
 	# o entulho em volta da granja
 	_mobilia("saco_c", -9.6, 0.0, 0.0)
 	_mobilia("saco_b", -10.0, -2.5, 20.0)
@@ -381,7 +393,7 @@ func _gira(graus: float) -> float:
 
 ## Parede de sacos: cada trecho é dividido em peças de 2,21 m, alternando os três modelos de sacos.
 func _sacos(r: Rect2) -> void:
-	_trecho(r, ["parede_2m_a", "parede_2m_b", "parede_2m_e"], COMPRIMENTO_SACOS, 0.0, true)
+	_trecho(r, ["parede_2m_a", "parede_2m_b", "parede_2m_e"], COMPRIMENTO_SACOS, 0.0, true, SOBREPOSICAO_SACOS)
 
 
 ## Parede fina de bunker (0,07 m de espessura). A colisão tem a espessura real: a cápsula do jogador tem 0,7 m de largura, e a
@@ -390,43 +402,78 @@ func _parede_fina(r: Rect2) -> void:
 	_trecho(r, ["bunker_2m_a"], 2.0, 0.0, true)
 
 
-## Parede grossa de bunker (0,64 m de espessura).
-func _parede_grossa(r: Rect2) -> void:
-	_trecho(r, ["bunker_2m_b"], 2.0, 0.0, true)
-
-
 ## Tábuas do chão da trincheira (sem colisão: é só o piso, que já está em y = 0).
 func _tabuas(r: Rect2) -> void:
 	_trecho(r, ["tabuas"], COMPRIMENTO_TABUAS, 0.0, false)
 
 
-## Porta ou abertura de bunker, encaixada no retângulo dela.
+## Porta de bunker, encaixada no retângulo dela. Os colisores são os dois batentes e a verga: o vão fica livre, para o jogador
+## atravessar.
 func _porta(r: Rect2, nome: String) -> void:
-	_encaixar(nome, r, false, 0.0, true)
+	var t := _encaixar(nome, r, false, 0.0, false)
+	_colisores_da_porta(nome, t * (_malha(nome)["pre"] as Transform3D))
+
+
+## Os três colisores de uma porta, com a medida da malha (lo e hi, do pacote) e a transformação completa dela no mundo.
+func _colisores_da_porta(nome: String, t: Transform3D) -> void:
+	var caixa: Dictionary = PecasTrincheiras.CAIXAS[nome]
+	var lo: Vector3 = caixa["min"]
+	var hi: Vector3 = caixa["max"]
+	var vao: Vector2 = VAO_DA_PORTA[nome]
+	# batente esquerdo, batente direito e verga (o que fica sobre o vão)
+	_caixa_local(t, lo, Vector3(vao.x, ALTURA_DA_VERGA, hi.z), nome)
+	_caixa_local(t, Vector3(vao.y, lo.y, lo.z), Vector3(hi.x, ALTURA_DA_VERGA, hi.z), nome)
+	_caixa_local(t, Vector3(lo.x, ALTURA_DA_VERGA, lo.z), hi, nome)
+
+
+## Uma caixa de colisão dada em medidas da malha (lo e hi), com a transformação completa "t" (a peça já encaixada e girada).
+func _caixa_local(t: Transform3D, lo: Vector3, hi: Vector3, nome: String) -> void:
+	var escala := Vector3(t.basis.x.length(), t.basis.y.length(), t.basis.z.length())
+	_caixas.append({"t": Transform3D(t.basis.orthonormalized(), t * ((lo + hi) * 0.5)), "tam": (hi - lo) * escala, "nome": nome})
 
 
 ## Um trecho de parede ou de chão: a peça é repetida ao longo do comprimento, em partes iguais, e cada parte é encaixada.
-func _trecho(r: Rect2, modelos: Array, comprimento_peca: float, espessura_min: float, colisor: bool) -> void:
+## Com sobreposição, cada peça entra um pouco na vizinha (sem isso sobra fresta entre as pontas arredondadas). O colisor é um
+## só para o trecho inteiro, do tamanho do retângulo, para as sobreposições não aparecerem como colisores que se batem.
+func _trecho(r: Rect2, modelos: Array, comprimento_peca: float, espessura_min: float, colisor: bool, sobreposicao: float = 0.0) -> void:
 	var compr := maxf(r.size.x, r.size.y)
 	if compr < 0.2:
 		return
 	var longo_x := r.size.x >= r.size.y
-	var n := maxi(1, roundi(compr / comprimento_peca))
+	# o número de peças leva em conta a sobra: cada uma tem o comprimento da peça, menos a sobreposição das duas pontas
+	var n := maxi(1, roundi(compr / (comprimento_peca - sobreposicao)))
+	var altura := 0.0
+	for modelo in modelos:
+		var malha := _malha(modelo)
+		altura = maxf(altura, (malha["hi"] as Vector3).y - (malha["lo"] as Vector3).y)
+	var meia := sobreposicao * 0.5
 	for k in n:
 		var a := compr * float(k) / float(n)
 		var b := compr * float(k + 1) / float(n)
+		if k > 0:
+			a = maxf(0.0, a - meia)
+		if k < n - 1:
+			b = minf(compr, b + meia)
 		var sub: Rect2
 		if longo_x:
 			sub = Rect2(r.position.x + a, r.position.y, b - a, r.size.y)
 		else:
 			sub = Rect2(r.position.x, r.position.y + a, r.size.x, b - a)
 		var nome: String = modelos[_sementes.randi() % modelos.size()]
-		_encaixar(nome, sub, _sementes.randi() % 2 == 1, espessura_min, colisor)
+		_encaixar(nome, sub, _sementes.randi() % 2 == 1, espessura_min, false)
+	if colisor:
+		_caixa_de_trecho(r, altura, String(modelos[0]))
+
+
+## O colisor de um trecho inteiro: o retângulo do chão, com a altura das peças.
+func _caixa_de_trecho(r: Rect2, altura: float, nome: String) -> void:
+	var c := r.get_center()
+	_caixas.append({"t": Transform3D(Basis(), Vector3(c.x, altura * 0.5, c.y)), "tam": Vector3(r.size.x, altura, r.size.y), "nome": nome})
 
 
 ## Encaixa a peça no retângulo do chão: o comprimento da peça vai para o lado longo do retângulo, e a peça é esticada nesses
 ## dois eixos (até 10%) para que o contorno dela caia exatamente no retângulo. Depois, a base da peça vai para y = 0.
-func _encaixar(nome: String, r: Rect2, virar: bool, espessura_min: float, colisor: bool) -> void:
+func _encaixar(nome: String, r: Rect2, virar: bool, espessura_min: float, colisor: bool) -> Transform3D:
 	var m := _malha(nome)
 	var lo: Vector3 = m["lo"]
 	var hi: Vector3 = m["hi"]
@@ -444,7 +491,9 @@ func _encaixar(nome: String, r: Rect2, virar: bool, espessura_min: float, coliso
 	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(sx, 1.0, sz))
 	var e := _envolvente(Transform3D(base, Vector3.ZERO), lo, hi)
 	var origem := Vector3(r.position.x - e.position.x, -e.position.y, r.position.y - e.position.z)
-	_colocar(nome, Transform3D(base, origem), colisor, espessura_min)
+	var t := Transform3D(base, origem)
+	_colocar(nome, t, colisor, espessura_min)
+	return t
 
 
 ## Põe a peça no ponto (x, z), com o centro do contorno nele, girada em graus (em torno de y), com a base em y_base.
@@ -492,6 +541,7 @@ func _colocar(nome: String, t: Transform3D, colisor: bool, espessura_min: float)
 	(_multi[nome] as Array).append(t * (m["pre"] as Transform3D))
 	if colisor:
 		_caixa_da_peca(nome, m, t, espessura_min)
+
 
 
 ## O colisor em caixa de uma peça: a caixa da cena (lo e hi), depois do encaixe (t), com a espessura mínima pedida. A caixa

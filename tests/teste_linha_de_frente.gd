@@ -12,6 +12,33 @@ const PASSO := 0.5
 const SOBREPOSICAO_TOLERADA := 0.02
 ## As árvores mortas ficam a pelo menos isto do centro do mapa, na beira do campo (em z).
 const DISTANCIA_MINIMA_ARVORES := 30.0
+## As passagens que o jogador tem de atravessar, de "de" a "para", sem bater: as portas, as saídas, os buracos e os cruzamentos.
+## Cada uma cruza a abertura inteira, e o ponto de partida fica livre (sem peça dentro).
+const PASSAGENS := [
+	{"nome": "porta da trincheira para o bunker", "de": Vector3(-39.8, 0.0, 0.0), "para": Vector3(-42.6, 0.0, 0.0)},
+	{"nome": "porta interna do bunker", "de": Vector3(-46.5, 0.0, 0.0), "para": Vector3(-49.0, 0.0, 0.0)},
+	{"nome": "porta oeste da granja", "de": Vector3(-8.0, 0.0, 0.0), "para": Vector3(-6.0, 0.0, 0.0)},
+	{"nome": "porta leste da granja", "de": Vector3(6.0, 0.0, 0.0), "para": Vector3(8.0, 0.0, 0.0)},
+	{"nome": "porta sul da granja", "de": Vector3(0.0, 0.0, 3.5), "para": Vector3(0.0, 0.0, 6.5)},
+	{"nome": "porta interna da granja", "de": Vector3(-1.2, 0.0, 0.0), "para": Vector3(1.2, 0.0, 0.0)},
+	{"nome": "janela norte da granja", "de": Vector3(-0.9, 0.0, -7.0), "para": Vector3(-0.9, 0.0, -3.0)},
+	{"nome": "buraco leste da granja", "de": Vector3(5.0, 0.0, 3.0), "para": Vector3(9.0, 0.0, 3.0)},
+	{"nome": "buraco norte do bunker", "de": Vector3(-51.5, 0.0, -9.5), "para": Vector3(-51.5, 0.0, -14.5)},
+	{"nome": "saída da frente em z = 0", "de": Vector3(-21.5, 0.0, 0.0), "para": Vector3(-19.5, 0.0, 0.0)},
+	{"nome": "saída da frente em z = -26", "de": Vector3(-21.5, 0.0, -26.0), "para": Vector3(-19.5, 0.0, -26.0)},
+	{"nome": "saída da frente em z = 26", "de": Vector3(-21.5, 0.0, 26.0), "para": Vector3(-19.5, 0.0, 26.0)},
+	{"nome": "buraco de granada em z = 10", "de": Vector3(-21.5, 0.0, 10.0), "para": Vector3(-19.5, 0.0, 10.0)},
+	{"nome": "cruzamento norte (z = -16)", "de": Vector3(-39.5, 0.0, -16.0), "para": Vector3(-21.5, 0.0, -16.0)},
+	{"nome": "cruzamento sul (z = 16)", "de": Vector3(-39.5, 0.0, 16.0), "para": Vector3(-21.5, 0.0, 16.0)},
+]
+## As quinas das paredes (retângulos do chão de 7 cm, com a folga de 5 mm onde uma parede encosta na outra): nenhum ponto pode
+## ficar sem colisor, senão a quina tem um vão.
+const QUINAS := [
+	Rect2(-7.035, -5.035, 0.07, 0.07), Rect2(6.965, -5.035, 0.07, 0.07),
+	Rect2(-7.035, 4.965, 0.07, 0.07), Rect2(6.965, 4.965, 0.07, 0.07),
+	Rect2(-56.0, -12.0, 0.07, 0.07), Rect2(-42.07, -12.0, 0.075, 0.07),
+	Rect2(-56.0, 11.93, 0.07, 0.07), Rect2(-42.07, 11.93, 0.075, 0.07),
+]
 
 var _falhas := 0
 
@@ -121,6 +148,26 @@ func _profundidade(a: Dictionary, b: Dictionary) -> float:
 		var rb := hb.x * absf(eb[0].dot(eixo)) + hb.y * absf(eb[1].dot(eixo)) + hb.z * absf(eb[2].dot(eixo))
 		menor = minf(menor, ra + rb - absf(d.dot(eixo)))
 	return menor
+
+
+## Uma cápsula de jogador atravessa de "de" a "para" sem bater: o ponto de partida fica livre e o movimento inteiro também.
+func _atravessa(espaco: PhysicsDirectSpaceState3D, consulta: PhysicsShapeQueryParameters3D, de: Vector3, para: Vector3) -> bool:
+	if not _livre(espaco, consulta, de):
+		return false
+	consulta.motion = para - de
+	var livre: PackedFloat32Array = espaco.cast_motion(consulta)
+	return livre.size() == 2 and livre[1] >= 0.999
+
+
+## Um ponto (x, z) está coberto por algum colisor de caixa (na altura do peito, 0,5 m)?
+func _coberto(caixas: Array, x: float, z: float) -> bool:
+	var ponto := Vector3(x, 0.5, z)
+	for c in caixas:
+		var local: Vector3 = (c["t"] as Transform3D).affine_inverse() * ponto
+		var meia: Vector3 = (c["tam"] as Vector3) * 0.5
+		if absf(local.x) <= meia.x and absf(local.y) <= meia.y and absf(local.z) <= meia.z:
+			return true
+	return false
 
 
 func _initialize() -> void:
@@ -294,6 +341,28 @@ func _run() -> void:
 		alcance_azul += a
 	_check("a grade do chão tem caminho livre (%d células livres, %d alcançadas do azul)" % [celulas_livres, alcance_azul],
 		alcance_azul > celulas_livres * 0.5)
+
+	# as passagens: o jogador atravessa cada porta, saída, buraco e cruzamento sem bater (a cápsula cruza a abertura inteira)
+	var fechadas := []
+	for passagem in PASSAGENS:
+		if not _atravessa(espaco, consulta, passagem["de"], passagem["para"]):
+			fechadas.append(passagem["nome"])
+	_check("o jogador atravessa as %d passagens (portas, saídas, buracos e cruzamentos)" % PASSAGENS.size(), fechadas.is_empty(),
+		", ".join(fechadas))
+
+	# as quinas: nenhum ponto de um canto de parede fica sem colisor (um vão de quina é um buraco que o olho vê)
+	# os pontos ficam no centro de cada célula de 5 mm (na borda exata, a conta de ponto flutuante acusaria vão falso)
+	var vazios := 0
+	for q in QUINAS:
+		var qx := int(roundf(q.size.x / 0.005))
+		var qz := int(roundf(q.size.y / 0.005))
+		for i in qx:
+			for k in qz:
+				var x: float = q.position.x + (i + 0.5) * q.size.x / qx
+				var z: float = q.position.y + (k + 0.5) * q.size.y / qz
+				if not _coberto(caixas, x, z):
+					vazios += 1
+	_check("as quinas das paredes não têm vão (%d quinas)" % QUINAS.size(), vazios == 0, "%d pontos sem colisor" % vazios)
 
 	# o alvo de treino: fica no lugar dele, de pé e livre de peças
 	var posicao_treino: Vector3 = MapaLinhaDeFrente.POSICAO_ALVO_TREINO
