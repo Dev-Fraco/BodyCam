@@ -63,20 +63,24 @@ O cenário de entrada é uma região devastada de trincheiras, feita com as peç
 
 Visto de cima (X para a direita, Z para baixo, centro em x = 0):
 
-- **Bunker de comando azul (x de −56 a −42, z de −12 a 12):** paredes finas de 7 cm, um buraco na parede norte (a granada derrubou o que está do lado de fora), duas salas (camas, mesa com a cozinha, estantes e caixotes) e uma porta interna. A porta do leste dá para a trincheira de acesso.
-- **Trincheira de acesso (x = −40, de z −22 a 22):** o nascimento azul fica aqui, e dela saem duas comunicações, em z = −16 e z = 16, que chegam à frente.
-- **Frente (x = −22, de z −32 a 32):** a parede do leste tem três saídas para a terra de ninguém (z = −26, 0 e 26) e um buraco de granada entre z = 9 e 11.
+- **Bunker de comando azul (x de −56 a −42, z de −12 a 12):** paredes finas de 7 cm e sem buraco: a parede norte está inteira, e o entulho que ficou do lado de fora fica onde caiu. Duas salas (camas, mesa com a cozinha, estantes e caixotes) e uma porta interna. A porta do leste dá para a trincheira de acesso por uma rampa de 2 m, que desce 0,8 m do nível do bunker até o fundo da trincheira.
+- **Trincheira de acesso (x = −40, de z −22 a 22):** cavada 0,8 m abaixo do campo. O nascimento azul fica aqui, e dela saem duas comunicações, em z = −16 e z = 16, que chegam à frente.
+- **Frente (x = −22, de z −32 a 32):** também cavada 0,8 m abaixo do campo. A parede do leste tem três portas para a terra de ninguém (z = −26, 0 e 26), e o resto dela é fechado.
 - **Terra de ninguém:** nove crateras, com o chão esculpido (buraco e borda de terra solta), barricadas de sacos com chapas caídas, abrigos de chapa, troncos caídos e tocos. As árvores mortas, de 5 a 8 m, ficam só na beira do campo (z = ±36,5).
-- **Granja em ruína (centro, x de −7 a 7, z de −5 a 5):** portas em x = ±7 e em z = 5, uma parede interna com porta, um buraco na parede leste (z de 2 a 4) e uma abertura de 3 m no norte. É o ponto de disputa, e não tem espelho.
+- **Granja em ruína (centro, x de −7 a 7, z de −5 a 5):** paredes inteiras, com portas em x = ±7 e em z = 5 e uma parede interna com porta. Não tem abertura: a janela do norte e o buraco do leste foram fechados. É o ponto de disputa, e não tem espelho.
 - **Lado laranja:** o espelho exato do azul em x (bunker em x de 42 a 56, trincheira em x = 40), com as mesmas barricadas.
+
+As trincheiras são cavadas, não levantadas: o chão dentro delas fica 0,8 m abaixo do campo, e um talude de 1 m na borda desce do campo até o fundo. As paredes de sacos saem desse fundo, com 2,5 m de altura, então sobram cerca de 1,7 m acima do campo. Não há buraco nas trincheiras: as paredes se encostam nas quinas, e os únicos vãos são as portas e os cruzamentos.
 
 Cada time tem cinco pontos de nascimento: o azul na trincheira de acesso, olhando para +X, e o laranja na trincheira espelhada, olhando para −X. O alvo de treino fica em (−31, 0, 0), no campo entre a trincheira de acesso e a frente, de frente para a base azul.
 
-Escala: 1 unidade = 1 m, com o chão em y = 0. As paredes de sacos têm cerca de 2,5 m, e as do bunker 2,2 m. Há uma névoa leve por cima, e o mesmo sol e céu da arena.
+Escala: 1 unidade = 1 m, com o chão em y = 0 no campo. As paredes de sacos têm cerca de 2,5 m, e as do bunker 2,2 m. Há uma névoa leve por cima, e o mesmo sol e céu da arena.
+
+Colisão: cada parede e porta é uma caixa, e a porta tem a verga por cima. Os objetos soltos (móveis, sacos, chapas e troncos) têm o colisor do próprio formato, a envoltória convexa da malha, em vez de um quadrado; as árvores são cilindros. Por isso dá para passar pelo lado de um objeto que não ocupa o quadrado inteiro.
 
 O que o pacote não traz, e o mapa não tem: veículos, fachadas, telhados e janelas de prédio. Por isso o bunker e a granja são abertos por cima: as paredes e as portas formam os cômodos, sem laje (ver *Ainda falta*).
 
-Por que assim: a base azul tem duas comunicações e três saídas da frente para a terra de ninguém, e a granja fica no meio, entre as duas bases. Nenhum caminho se fecha sozinho, e o teste confere que o azul chega ao laranja andando por uma grade do chão. Os vãos abertos de propósito são as portas, as saídas da frente, o buraco de granada e os cruzamentos; as quinas das paredes não têm vão, e o teste confere as duas coisas (15 passagens e 8 quinas). As portas do bunker e da granja têm vão livre de 2 m de altura, com a verga por cima, e as paredes do bunker e da granja são finas (7 cm).
+Por que assim: a base azul tem duas comunicações e três saídas da frente para a terra de ninguém, e a granja fica no meio, entre as duas bases. Nenhum caminho se fecha sozinho, e o teste confere que o azul chega ao laranja andando por uma grade do chão. Os vãos abertos de propósito são as portas (do bunker, da granja e as três da frente) e os cruzamentos das comunicações; as quinas das paredes não têm vão, e o teste confere as duas coisas (11 passagens e 8 quinas). As portas têm vão livre de 2 m de altura, com a verga por cima, e as paredes do bunker e da granja são finas (7 cm).
 
 **Medido** por `tests/teste_linha_de_frente.gd`, com 24 verificações: a tabela de medidas bate com as malhas importadas das 39 peças; o chão cobre o limite, e o raio de cima acerta a face de cima (inclusive no fundo das crateras); nenhuma peça afunda, sai do limite ou passa de 3,5 m (só as árvores passam, e ficam na beira); nenhum colisor entra em outro, com tolerância de 2 cm (o pilar de canto do bunker é a junção de duas paredes, e não conta); os nascimentos estão livres e são espelhados; o azul chega a todos os nascimentos laranja andando pela grade (28 mil das 32 mil células livres, em passos de 0,5 m); o jogador atravessa cada uma das 15 passagens e nenhuma das 8 quinas tem vão; e o alvo e o jogador ficam de pé no chão. As vistas (planta, trincheira, bunker, frente, granja e barricadas) foram conferidas em captura de tela com o renderizador do Godot, em software (Xvfb), não num celular.
 

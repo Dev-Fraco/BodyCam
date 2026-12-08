@@ -1,33 +1,32 @@
 extends SceneTree
 ## Teste (headless) da linha de frente: a tabela de medidas bate com as malhas importadas, o chão é uma malha de altura com
-## as crateras e tem colisão (o raio de cima acerta a face de cima), as peças ficam entre y = 0 e 3,5 m (as árvores, mais
-## altas, ficam só na beira do campo) e dentro do mapa, os colisores não se sobrepõem, os pontos de nascimento estão livres e
-## são espelhados, uma pessoa (cápsula) anda do nascimento azul ao laranja por uma grade do chão, o alvo de treino fica livre,
-## o jogador nasce no ponto azul, e o sol faz sombras sem iluminar a arma.
+## as crateras e as trincheiras cavadas (0,8 m abaixo do campo), tem colisão (o raio de cima acerta a face de cima), as peças
+## ficam entre o chão e 3,5 m (as árvores, mais altas, ficam só na beira do campo) e dentro do mapa, as paredes não se sobrepõem
+## nem os objetos soltos entram nelas, os pontos de nascimento estão livres, no chão e são espelhados, uma pessoa (cápsula) anda
+## do nascimento azul ao laranja por uma grade do chão, o alvo de treino fica livre, o jogador nasce no ponto azul e o sol faz
+## sombras sem iluminar a arma.
 ## As transformações das peças são lidas da lista que o mapa entrega ao MultiMesh: o renderizador do headless não guarda os
 ## dados das instâncias (devolveria a identidade), e a visão de verdade é conferida com captura de tela.
 
 const PASSO := 0.5
+## O passo de uma cápsula andando, na travessia das passagens (metros): fino o bastante para não pular uma parede de 7 cm.
+const PASSO_DA_TRAVESSIA := 0.05
 ## Sobreposição entre dois colisores só conta se for maior que isto, em todos os eixos (metros).
 const SOBREPOSICAO_TOLERADA := 0.02
 ## As árvores mortas ficam a pelo menos isto do centro do mapa, na beira do campo (em z).
 const DISTANCIA_MINIMA_ARVORES := 30.0
-## As passagens que o jogador tem de atravessar, de "de" a "para", sem bater: as portas, as saídas, os buracos e os cruzamentos.
-## Cada uma cruza a abertura inteira, e o ponto de partida fica livre (sem peça dentro).
+## As passagens que o jogador tem de atravessar, de "de" a "para", sem bater: as portas (do bunker, da granja e da frente) e os
+## cruzamentos das trincheiras. Cada uma cruza a abertura inteira, e o ponto de partida fica livre (sem peça dentro).
 const PASSAGENS := [
-	{"nome": "porta da trincheira para o bunker", "de": Vector3(-39.8, 0.0, 0.0), "para": Vector3(-42.6, 0.0, 0.0)},
+	{"nome": "porta da trincheira para o bunker (pela rampa)", "de": Vector3(-39.8, 0.0, 0.0), "para": Vector3(-42.6, 0.0, 0.0)},
 	{"nome": "porta interna do bunker", "de": Vector3(-46.5, 0.0, 0.0), "para": Vector3(-49.0, 0.0, 0.0)},
 	{"nome": "porta oeste da granja", "de": Vector3(-8.0, 0.0, 0.0), "para": Vector3(-6.0, 0.0, 0.0)},
 	{"nome": "porta leste da granja", "de": Vector3(6.0, 0.0, 0.0), "para": Vector3(8.0, 0.0, 0.0)},
 	{"nome": "porta sul da granja", "de": Vector3(0.0, 0.0, 3.5), "para": Vector3(0.0, 0.0, 6.5)},
 	{"nome": "porta interna da granja", "de": Vector3(-1.2, 0.0, 0.0), "para": Vector3(1.2, 0.0, 0.0)},
-	{"nome": "janela norte da granja", "de": Vector3(-0.9, 0.0, -7.0), "para": Vector3(-0.9, 0.0, -3.0)},
-	{"nome": "buraco leste da granja", "de": Vector3(5.0, 0.0, 3.0), "para": Vector3(9.0, 0.0, 3.0)},
-	{"nome": "buraco norte do bunker", "de": Vector3(-51.5, 0.0, -9.5), "para": Vector3(-51.5, 0.0, -14.5)},
-	{"nome": "saída da frente em z = 0", "de": Vector3(-21.5, 0.0, 0.0), "para": Vector3(-19.5, 0.0, 0.0)},
-	{"nome": "saída da frente em z = -26", "de": Vector3(-21.5, 0.0, -26.0), "para": Vector3(-19.5, 0.0, -26.0)},
-	{"nome": "saída da frente em z = 26", "de": Vector3(-21.5, 0.0, 26.0), "para": Vector3(-19.5, 0.0, 26.0)},
-	{"nome": "buraco de granada em z = 10", "de": Vector3(-21.5, 0.0, 10.0), "para": Vector3(-19.5, 0.0, 10.0)},
+	{"nome": "porta da frente em z = -26", "de": Vector3(-21.5, 0.0, -26.0), "para": Vector3(-19.5, 0.0, -26.0)},
+	{"nome": "porta da frente em z = 0", "de": Vector3(-21.5, 0.0, 0.0), "para": Vector3(-19.5, 0.0, 0.0)},
+	{"nome": "porta da frente em z = 26", "de": Vector3(-21.5, 0.0, 26.0), "para": Vector3(-19.5, 0.0, 26.0)},
 	{"nome": "cruzamento norte (z = -16)", "de": Vector3(-39.5, 0.0, -16.0), "para": Vector3(-21.5, 0.0, -16.0)},
 	{"nome": "cruzamento sul (z = 16)", "de": Vector3(-39.5, 0.0, 16.0), "para": Vector3(-21.5, 0.0, 16.0)},
 ]
@@ -41,6 +40,7 @@ const QUINAS := [
 ]
 
 var _falhas := 0
+var _mapa: MapaLinhaDeFrente = null
 
 
 func _check(nome: String, ok: bool, info: String = "") -> void:
@@ -75,9 +75,10 @@ func _consulta(ignorar: Array[RID]) -> PhysicsShapeQueryParameters3D:
 	return consulta
 
 
-## Cabe uma cápsula de jogador neste ponto do chão, sem bater em nada?
+## Cabe uma cápsula de jogador neste ponto do chão (a altura do terreno ali), sem bater em nada?
 func _livre(espaco: PhysicsDirectSpaceState3D, consulta: PhysicsShapeQueryParameters3D, ponto: Vector3) -> bool:
-	consulta.transform = Transform3D(Basis(), ponto + Vector3(0.0, 1.0, 0.0))
+	var altura: float = _mapa.altura_do_chao(ponto.x, ponto.z)
+	consulta.transform = Transform3D(Basis(), Vector3(ponto.x, altura + 1.0, ponto.z))
 	return espaco.intersect_shape(consulta, 1).is_empty()
 
 
@@ -150,13 +151,21 @@ func _profundidade(a: Dictionary, b: Dictionary) -> float:
 	return menor
 
 
-## Uma cápsula de jogador atravessa de "de" a "para" sem bater: o ponto de partida fica livre e o movimento inteiro também.
+## Uma cápsula de jogador atravessa de "de" a "para" sem bater: ela anda em passos finos, cada posição no chão (que pode subir
+## ou descer, na rampa), e nenhuma delas bate.
 func _atravessa(espaco: PhysicsDirectSpaceState3D, consulta: PhysicsShapeQueryParameters3D, de: Vector3, para: Vector3) -> bool:
-	if not _livre(espaco, consulta, de):
-		return false
-	consulta.motion = para - de
-	var livre: PackedFloat32Array = espaco.cast_motion(consulta)
-	return livre.size() == 2 and livre[1] >= 0.999
+	var passos := maxi(1, ceili(de.distance_to(para) / PASSO_DA_TRAVESSIA))
+	for k in range(passos + 1):
+		if not _livre(espaco, consulta, de.lerp(para, float(k) / float(passos))):
+			return false
+	return true
+
+
+## Um ponto está dentro de uma caixa de colisão, mais fundo que a tolerância (a borda não conta)?
+func _dentro_da_caixa(c: Dictionary, ponto: Vector3, tolerancia: float) -> bool:
+	var local: Vector3 = (c["t"] as Transform3D).affine_inverse() * ponto
+	var meia: Vector3 = (c["tam"] as Vector3) * 0.5 - Vector3.ONE * tolerancia
+	return absf(local.x) < meia.x and absf(local.y) < meia.y and absf(local.z) < meia.z
 
 
 ## Um ponto (x, z) está coberto por algum colisor de caixa (na altura do peito, 0,5 m)?
@@ -187,6 +196,7 @@ func _run() -> void:
 		print("FALHAS: 1 (sem o mapa da linha de frente, o resto não roda)")
 		quit(1)
 		return
+	_mapa = mapa
 	var espaco: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var jogador = p.jogador
 	var alvo = p.alvo_treino
@@ -243,8 +253,15 @@ func _run() -> void:
 		raio_errado.is_empty(), str(raio_errado))
 	_check("há nove crateras, na terra de ninguém", mapa.crateras().size() == 9, str(mapa.crateras().size()))
 
-	# as peças (lidas da lista que vai para o MultiMesh): de pé no chão, dentro do limite, e as estruturas até 3,5 m
-	var afundadas := []
+	# as trincheiras são cavadas: o chão de dentro fica 0,8 m abaixo do campo, e o campo fica no nível zero
+	var fundo_ok: bool = absf(mapa.altura_do_chao(-21.5, 10.0) + 0.8) < 1e-3 and absf(mapa.altura_do_chao(-30.0, 16.0) + 0.8) < 1e-3 \
+		and absf(mapa.altura_do_chao(-30.0, 0.0)) < 1e-3 and absf(mapa.altura_do_chao(-60.0 + 0.5, 0.0) - mapa.altura_do_chao(-59.0, 0.0)) < 1e-3
+	_check("as trincheiras são cavadas: o chão de dentro fica 0,8 m abaixo do campo", fundo_ok,
+		"%.3f / %.3f / %.3f" % [mapa.altura_do_chao(-21.5, 10.0), mapa.altura_do_chao(-30.0, 16.0), mapa.altura_do_chao(-30.0, 0.0)])
+
+	# as peças (lidas da lista que vai para o MultiMesh): no chão (a base não afunda nem flutua), dentro do limite, e as estruturas
+	# até 3,5 m
+	var fora_do_chao := []
 	var altas := []
 	var fora := []
 	var arvores_no_campo := []
@@ -255,24 +272,34 @@ func _run() -> void:
 		for t in grupos[nome]:
 			total += 1
 			var caixa: AABB = (t as Transform3D) * caixa_malha
-			if caixa.position.y < -0.02:
-				afundadas.append(nome)
+			var alturas_sob := [mapa.altura_do_chao(caixa.get_center().x, caixa.get_center().z)]
+			for cx in [caixa.position.x, caixa.end.x]:
+				for cz in [caixa.position.z, caixa.end.z]:
+					alturas_sob.append(mapa.altura_do_chao(cx, cz))
+			var chao_baixo: float = alturas_sob.min()
+			var chao_alto: float = alturas_sob.max()
+			# afundada: a base fica abaixo do chão sob ela. Flutuando: a base fica acima do chão, sem estar apoiada em outra peça
+			# (um fogão em cima da mesa tem a base a 0,9 m, e isso é o certo)
+			var afundada := caixa.position.y < chao_baixo - 0.02
+			var flutuando := caixa.position.y > chao_alto + 0.05 and caixa.position.y < 0.5
+			if afundada or flutuando:
+				fora_do_chao.append("%s y=%.2f chão %.2f..%.2f" % [nome, caixa.position.y, chao_baixo, chao_alto])
 			if caixa.position.x < MapaLinhaDeFrente.LIMITE_X.x or caixa.end.x > MapaLinhaDeFrente.LIMITE_X.y \
 					or caixa.position.z < MapaLinhaDeFrente.LIMITE_Z.x or caixa.end.z > MapaLinhaDeFrente.LIMITE_Z.y:
 				fora.append(nome)
 			if String(nome).begins_with("arvore_"):
 				if absf(caixa.get_center().z) < DISTANCIA_MINIMA_ARVORES:
 					arvores_no_campo.append("%s em z %.1f" % [nome, caixa.get_center().z])
-			elif caixa.end.y > 3.5:
+			elif caixa.end.y > 3.5 + caixa.position.y:
 				altas.append("%s %.2f m" % [nome, caixa.end.y])
 	_check("o mapa tem %d peças montadas" % total, total > 400, str(total))
-	_check("nenhuma peça afunda no chão (as bases encostam em y = 0)", afundadas.is_empty(), str(afundadas))
+	_check("nenhuma peça afunda no chão nem flutua (a base encosta no chão sob ela)", fora_do_chao.is_empty(), str(fora_do_chao.slice(0, 6)))
 	_check("nenhuma peça sai do limite do mapa", fora.is_empty(), str(fora))
-	_check("nenhuma estrutura passa de 3,5 m de altura", altas.is_empty(), str(altas))
+	_check("nenhuma estrutura passa de 3,5 m acima da base", altas.is_empty(), str(altas))
 	_check("as árvores mortas ficam só na beira do campo (|z| >= %.0f m)" % DISTANCIA_MINIMA_ARVORES, arvores_no_campo.is_empty(),
 		str(arvores_no_campo))
 
-	# os colisores: a caixa de cada peça e as paredes do limite. Nenhuma sobrepõe outra além da tolerância
+	# os colisores em caixa: a caixa das paredes, portas e do limite. Nenhuma sobrepõe outra além da tolerância
 	var caixas: Array = mapa.caixas_de_colisao()
 	var paredes := 0
 	for c in caixas:
@@ -295,23 +322,39 @@ func _run() -> void:
 	var resumo := []
 	for s in sobrepostas.slice(0, 12):
 		resumo.append("%.2f m %s em %s" % [s[0], s[1], s[2]])
-	_check("nenhum colisor de peça entra em outro (tolerância %.2f m; %d colisores)" % [SOBREPOSICAO_TOLERADA, caixas.size()],
+	_check("nenhuma parede de caixa entra em outra (tolerância %.2f m; %d caixas)" % [SOBREPOSICAO_TOLERADA, caixas.size()],
 		sobrepostas.is_empty(), "%d pares; os maiores: %s" % [sobrepostas.size(), " | ".join(resumo)])
 
-	# os pontos de nascimento: livres, dos dois lados e espelhados (o laranja é o azul com x trocado de sinal)
+	# os objetos soltos (envoltórias convexas, no formato de cada um): nenhum ponto deles entra numa parede
+	var convexas: Array = mapa.formas_convexas()
+	var pontos_dentro := 0
+	for f in convexas:
+		for ponto in f["pontos"]:
+			for c in caixas:
+				if _dentro_da_caixa(c, ponto, SOBREPOSICAO_TOLERADA):
+					pontos_dentro += 1
+					break
+	_check("nenhum objeto solto (móvel, saco, chapa, tronco) entra numa parede (%d objetos)" % convexas.size(),
+		pontos_dentro == 0, "%d pontos dentro de paredes" % pontos_dentro)
+
+	# os pontos de nascimento: livres, no chão da rampa, dos dois lados e espelhados (o laranja é o azul com x trocado de sinal)
 	var presos := []
+	var fora_do_solo := []
 	for time in 2:
 		for ponto in MapaLinhaDeFrente.nascimentos(time):
 			if not _livre(espaco, consulta, ponto):
 				presos.append(str(ponto))
+			if absf(ponto.y - mapa.altura_do_chao(ponto.x, ponto.z)) > 0.01:
+				fora_do_solo.append(str(ponto))
 	_check("os pontos de nascimento dos dois times estão livres (sem peça dentro)", presos.is_empty(), str(presos))
+	_check("os pontos de nascimento estão no chão da rampa (a altura do terreno ali)", fora_do_solo.is_empty(), str(fora_do_solo))
 	var espelho := true
 	for i in MapaLinhaDeFrente.NASCIMENTOS[0].size():
 		var azul: Vector3 = MapaLinhaDeFrente.NASCIMENTOS[0][i]
 		var laranja: Vector3 = MapaLinhaDeFrente.NASCIMENTOS[1][i]
-		if absf(laranja.x + azul.x) > 1e-3 or absf(laranja.z - azul.z) > 1e-3:
+		if absf(laranja.x + azul.x) > 1e-3 or absf(laranja.z - azul.z) > 1e-3 or absf(laranja.y - azul.y) > 1e-3:
 			espelho = false
-	_check("as bases são espelhadas (o laranja nasce em x = -x do azul, com o mesmo z)", espelho)
+	_check("as bases são espelhadas (o laranja nasce em x = -x do azul, com o mesmo z e a mesma altura)", espelho)
 
 	# a grade do chão: uma cápsula de jogador anda de célula em célula (passo de 0,5 m), sem bater nas peças. O azul chega
 	# ao laranja, e todos os pontos de nascimento se alcançam
@@ -342,12 +385,12 @@ func _run() -> void:
 	_check("a grade do chão tem caminho livre (%d células livres, %d alcançadas do azul)" % [celulas_livres, alcance_azul],
 		alcance_azul > celulas_livres * 0.5)
 
-	# as passagens: o jogador atravessa cada porta, saída, buraco e cruzamento sem bater (a cápsula cruza a abertura inteira)
+	# as passagens: o jogador atravessa cada porta e cruzamento sem bater (a cápsula cruza a abertura inteira)
 	var fechadas := []
 	for passagem in PASSAGENS:
 		if not _atravessa(espaco, consulta, passagem["de"], passagem["para"]):
 			fechadas.append(passagem["nome"])
-	_check("o jogador atravessa as %d passagens (portas, saídas, buracos e cruzamentos)" % PASSAGENS.size(), fechadas.is_empty(),
+	_check("o jogador atravessa as %d passagens (portas e cruzamentos, sem buraco)" % PASSAGENS.size(), fechadas.is_empty(),
 		", ".join(fechadas))
 
 	# as quinas: nenhum ponto de um canto de parede fica sem colisor (um vão de quina é um buraco que o olho vê)
@@ -371,12 +414,16 @@ func _run() -> void:
 		and _livre(espaco, consulta, alvo.global_position), "sem alvo" if alvo == null else str(alvo.global_position))
 
 	# o jogador nasce no ponto azul, olhando para +X, e fica em pé no chão
+	# na rampa, o jogador pode escorregar alguns centímetros nos primeiros quadros: a tolerância é de 5 cm
+	var ponto_azul: Vector3 = MapaLinhaDeFrente.NASCIMENTOS[0][0]
+	var no_ponto := Vector2(jogador.position.x - ponto_azul.x, jogador.position.z - ponto_azul.z).length() < 0.05 \
+		and absf(jogador.position.y - ponto_azul.y) < 0.05
 	_check("o jogador nasce no ponto azul e olha para +X",
-		jogador.position.distance_to(MapaLinhaDeFrente.NASCIMENTOS[0][0]) < 1e-3
-		and absf(jogador.rotation.y - MapaLinhaDeFrente.GIRO_AZUL) < 1e-4, str(jogador.position))
+		no_ponto and absf(jogador.rotation.y - MapaLinhaDeFrente.GIRO_AZUL) < 1e-4, str(jogador.position))
 	await _fisica(120)
-	_check("o jogador cai e fica em pé no chão do mapa", jogador.is_on_floor() and jogador.global_position.y > -0.05
-		and jogador.global_position.y < 1.2, "y = %.3f" % jogador.global_position.y)
+	var chao_do_jogador: float = mapa.altura_do_chao(jogador.global_position.x, jogador.global_position.z)
+	_check("o jogador cai e fica em pé no chão do mapa (na altura do terreno ali)", jogador.is_on_floor()
+		and absf(jogador.global_position.y - chao_do_jogador) < 0.05, "y = %.3f, chão %.3f" % [jogador.global_position.y, chao_do_jogador])
 
 	var sol: DirectionalLight3D = null
 	for filho in p.get_children():
