@@ -77,6 +77,8 @@ var _zonas: Array = []
 var _fora_do_talude: Array = []
 var _soleiras: Array = []
 var _rampas: Array = []
+## Os trechos de parede de sacos, cada um com o retângulo e a base: atrás de cada um fica o fundo de madeira (ver _montar_fundos).
+var _fundos: Array = []
 
 
 ## Os pontos de nascimento de um time, como o Partida pede (Array[Vector3]).
@@ -125,6 +127,7 @@ func _ready() -> void:
 	_arvores()
 	_limites()
 	_montar_instancias()
+	_montar_fundos()
 	_montar_colisores()
 
 
@@ -476,6 +479,7 @@ func _gira(graus: float) -> float:
 ## da trincheira, ou o campo, para as barricadas).
 func _sacos(r: Rect2, y0: float = 0.0) -> void:
 	_trecho(r, ["parede_2m_a", "parede_2m_b", "parede_2m_e"], COMPRIMENTO_SACOS, 0.0, true, SOBREPOSICAO_SACOS, y0)
+	_fundos.append({"r": r, "y0": y0})
 
 
 ## Parede fina de bunker (0,07 m de espessura). A colisão tem a espessura real: a cápsula do jogador tem 0,7 m de largura, e a
@@ -545,6 +549,26 @@ func _trecho(r: Rect2, modelos: Array, comprimento_peca: float, espessura_min: f
 		_encaixar(nome, sub, _sementes.randi() % 2 == 1, espessura_min, false, y0)
 	if colisor:
 		_caixa_de_trecho(r, altura, String(modelos[0]), y0)
+
+
+## O fundo de cada trecho de sacos: uma parede cheia, do tamanho do colisor, atrás das peças. As tábuas do modelo deixam
+## frestas entre si, e o modelo parede_2m_b não tem tábua nenhuma; sem o fundo, a terra aparece entre os postes.
+func _montar_fundos() -> void:
+	# uma cor de madeira velha, lisa: a textura de um caixote esticada no fundo ficava listrada
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.36, 0.35, 0.25)
+	material.roughness = 0.95
+	for fundo in _fundos:
+		var r: Rect2 = fundo["r"]
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(r.size.x, ALTURA_DO_SACO, r.size.y)
+		var no := MeshInstance3D.new()
+		no.name = "Fundo"
+		no.mesh = caixa
+		no.material_override = material
+		var c := r.get_center()
+		no.position = Vector3(c.x, float(fundo["y0"]) + ALTURA_DO_SACO * 0.5, c.y)
+		add_child(no)
 
 
 ## O colisor de um trecho inteiro: o retângulo do chão, com a altura das peças, a partir da base y0.
