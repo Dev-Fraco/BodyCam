@@ -72,6 +72,9 @@ const SEGMENTOS := [
 ]
 ## Quanto tempo (em segundos) a diferença entre o repouso do militar e a primeira pose do Mixamo leva para sumir.
 const TEMPO_DE_ENCAIXE := 0.6
+## Quedas que têm que ir para trás (o tiro veio de frente): o corpo gira em volta do quadril, aos poucos, até a cabeça
+## terminar apontando para trás. A fonte pode cair de lado; isso corrige sem mudar a altura nem o chão.
+const GIRO_PARA_TRAS := ["tiro_barriga"]
 
 ## O militar: o esqueleto, o repouso de cada osso, a pele e a direção de cima (no espaço do esqueleto, em unidades dele).
 var _alvo: Skeleton3D
@@ -256,6 +259,23 @@ func _gerar(nome: String, arquivo: String, h_repouso: Vector2) -> Animation:
 			lb[j] = (base_pai.inverse() * gb[j]) if p >= 0 else gb[j]
 		gb_f.append(gb)
 		lb_f.append(lb)
+	# a queda para trás: o giro vai junto do quadril, então só o osso da raiz muda (os outros seguem o pai)
+	if nome in GIRO_PARA_TRAS:
+		var q_ultimo := tempos.size() - 1
+		var g_fim := _globais(lb_f[q_ultimo], Vector3.ZERO)
+		var h: Vector3 = g_fim[_topo].origin - g_fim[_raiz].origin
+		h = (h - _up * h.dot(_up)).normalized()
+		# no GLB, sem a rotação de 180° que o militar ganha ao ser criado (Soldado.criar_inteiro), as costas ficam em -Z
+		var tras: Vector3 = _alvo.global_transform.basis.inverse() * Vector3.FORWARD
+		tras = (tras - _up * tras.dot(_up)).normalized()
+		var giro_total := acos(clampf(h.dot(tras), -1.0, 1.0)) * signf(h.cross(tras).dot(_up))
+		print("  %s: a cabeça cai %.0f° fora de trás; o corpo gira %.0f° em volta do quadril" % [
+			nome, rad_to_deg(acos(clampf(h.dot(tras), -1.0, 1.0))), rad_to_deg(giro_total)])
+		for q in tempos.size():
+			var fator := smoothstep(0.0, tempos[q_ultimo], tempos[q])
+			var rotacao := Basis(_up, giro_total * fator)
+			var base_pai: Basis = Basis() if _pais[_raiz] < 0 else gb_f[q][_pais[_raiz]]
+			lb_f[q][_raiz] = base_pai.inverse() * (rotacao * gb_f[q][_raiz])
 	# o quadril acompanha o do Mixamo na vertical, na proporção das pernas, e não sai do lugar; nunca passa da altura em pé (ver o cabeçalho)
 	var deslocamento: Array[float] = []
 	var origem_inicio: Vector3 = glob_f[0][raiz_f].origin

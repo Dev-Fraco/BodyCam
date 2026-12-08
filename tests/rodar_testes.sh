@@ -32,6 +32,8 @@ TESTES=(
 	teste_mapa
 	teste_linha_de_frente
 	teste_morte
+	teste_galeria_animacoes
+	teste_movimento_arma
 )
 
 FALHAS=0

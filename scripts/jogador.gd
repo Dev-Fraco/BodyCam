@@ -60,6 +60,8 @@ const MODELOS_ARMA := {
 		"deslocamento": Vector3(0.0027, -1.076, 0.2896), "ponta": Vector3(0.0657, 0.0006, -0.1815), "clarao": 0.2,
 		"mira": Vector3(-0.0661, -0.0001, -0.30),
 		"clipe": "Pistola", "segurar": 2.7093, "disparo": 2.7923, "recarga": [0.0, 0.835, 1.792, 2.7083],
+		"movimento": {"parado": "RIG_UE5_Comando_Idle", "andar": "RIG_UE5_Comando_Walk", "correr": "RIG_UE5_Comando_Run",
+			"mirar_parado": "RIG_UE5_Comando_Aim_Idle", "mirar_andar": "RIG_UE5_Comando_Aim_Walk"},
 		"texturas": {},
 		"malhas_bracos": ["SCAR_Bracos_FP"],
 		"bracos_ossos": {"L": {"sup": "DEF-upper_arm.L_054", "ante": "DEF-forearm.L_056", "mao": "DEF-hand.L_058"},
@@ -144,6 +146,8 @@ static var _pedidos: Dictionary = {}
 var _animacao_arma: AnimationPlayer
 ## A pose da animação no quadro anterior; e, depois de uma recarga, a pose de onde a volta ao repouso começa.
 var _pose_anterior := 0.0
+## O clipe de movimento da arma que está tocando (ver _tocar_movimento); vazio quando a arma está na pose de tiro e recarga.
+var _clipe_tocando := &""
 var _pose_retorno := 0.0
 var _retorno_t := RETORNO_RECARGA
 var _luz_cano: OmniLight3D
@@ -754,6 +758,11 @@ func _mostrar_modelo(modelo: Node3D, id: StringName) -> void:
 		return
 	_pose_anterior = float(cfg["segurar"])
 	_retorno_t = RETORNO_RECARGA
+	_clipe_tocando = &""
+	# os clipes de movimento (parado, andar, correr, mirar) rodam em loop; a pose de tiro e recarga é a do clipe da arma
+	if cfg.has("movimento"):
+		for clipe in cfg["movimento"].values():
+			_animacao_arma.get_animation(clipe).loop_mode = Animation.LOOP_LINEAR
 	_animacao_arma.play(cfg["clipe"])
 	_animacao_arma.seek(_pose_anterior, true)
 	_animacao_arma.pause()
@@ -871,6 +880,15 @@ static func _camada_da_arma(no: Node) -> void:
 func _animar_arma(delta: float) -> void:
 	var cfg: Dictionary = MODELOS_ARMA[arma.id]
 	var repouso := float(cfg["segurar"])
+	# parada, andando, correndo ou mirando, a arma toca o clipe de movimento em loop; atirando ou recarregando, a pose é a do
+	# clipe da arma (ver _mostrar_modelo), que volta a ser tocada aqui quando o movimento para
+	if cfg.has("movimento") and not arma.recarregando() and _retorno_t >= RETORNO_RECARGA and _coice.pulso < 0.01:
+		_tocar_movimento(cfg["movimento"], chave_de_movimento(velocidade_relativa(), mirando))
+		return
+	if _clipe_tocando != &"":
+		_clipe_tocando = &""
+		_animacao_arma.play(cfg["clipe"])
+		_animacao_arma.pause()
 	if arma.recarregando():
 		_pose_anterior = _ponto_da_recarga(cfg["recarga"], arma.progresso_recarga(_tempo))
 	else:
@@ -880,6 +898,27 @@ func _animar_arma(delta: float) -> void:
 			base = lerpf(_pose_retorno, repouso, smoothstep(0.0, RETORNO_RECARGA, _retorno_t))
 		_pose_anterior = lerpf(base, float(cfg["disparo"]), _coice.pulso)
 	_animacao_arma.seek(_pose_anterior, true)
+
+
+## Toca o clipe de movimento da arma em loop (ver MODELOS_ARMA "movimento"); só troca quando o movimento muda.
+func _tocar_movimento(movimento: Dictionary, chave: StringName) -> void:
+	var clipe := StringName(movimento.get(String(chave), movimento["parado"]))
+	if clipe == _clipe_tocando:
+		return
+	_clipe_tocando = clipe
+	_animacao_arma.play(clipe, TRANSICAO_BRACOS)
+
+
+## O movimento da arma a partir da velocidade (0 a 1, ver velocidade_relativa) e da mira: mirar (parado ou andando), correr,
+## andar ou parado.
+static func chave_de_movimento(velocidade: float, mirando_agora: bool) -> StringName:
+	if mirando_agora:
+		return &"mirar_andar" if velocidade > 0.05 else &"mirar_parado"
+	if velocidade > 0.8:
+		return &"correr"
+	if velocidade > 0.05:
+		return &"andar"
+	return &"parado"
 
 
 ## O tempo do clipe no ponto da recarga: os pontos são espaçados igualmente, de 0 (início) a 1 (fim) do progresso.
