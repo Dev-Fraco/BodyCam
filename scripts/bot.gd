@@ -15,9 +15,18 @@ const OLHOS := Vector3(0.0, 1.6, 0.0)
 const TEMPO_PROCURANDO := 4.0
 ## O alvo de treino volta no mesmo lugar este tempo (s) depois de morrer.
 const TEMPO_PARA_VOLTAR := 3.0
-## Num tiro que não mata, o bot toca só o começo da animação do tiro, até este tempo (s) do clipe. Nesse trecho o militar
-## ainda não sai do chão (ver tools/gerar_animacoes_morte.gd). O tiro que mata toca o clipe inteiro.
-const JANELA_REACAO := {"agachado": 0.2, "pelas_costas": 0.2, "rajada_corpo": 0.3, "tiro_barriga": 0.35}
+## Num tiro que não mata pelas costas, o bot toca só o começo da queda para a frente, até este tempo (s) do clipe; nesse trecho
+## o militar ainda não sai do chão (ver tools/gerar_animacoes_morte.gd). Os outros tiros que não matam tocam o clipe de dano
+## inteiro (ver _escolher_ferida). O tiro que mata toca o clipe da morte inteiro.
+const JANELA_REACAO := {"pelas_costas": 0.2}
+## A velocidade de reprodução do clipe de andar, por metro por segundo que o bot anda. Em velocidade normal, o clipe faz o
+## passo de 1,08 m/s (medido com tools/gerar_animacoes_corpo.gd), então o pé fica no chão quando a reprodução é a velocidade
+## do bot dividida por 1,08.
+const REPRODUCAO_ANDAR := 0.93
+## Abaixo desta velocidade (m/s), o bot está parado: fica no repouso, ou mira se está atacando.
+const VELOCIDADE_PARADO := 0.2
+## Tempo (s) em que a pose se mistura ao trocar de clipe de corpo (andar, mirar).
+const TRANSICAO_CORPO := 0.15
 ## Quanto tempo (s) o bot fica parado na pose do tiro antes de voltar ao repouso.
 const TEMPO_SEGURANDO := 0.15
 ## Quantas vezes mais rápido que o clipe (ao contrário) o bot volta ao repouso.
@@ -54,6 +63,8 @@ var _fim_reacao := 0.0
 ## Se a reação é de um tiro que matou (ou que mata no meio dela): o clipe vai até o fim e o bot fica deitado.
 var _letal := false
 var _tempo_segurando := 0.0
+## O clipe de corpo que toca fora da reação (andar ou mirar; vazio no repouso), para só trocar quando o movimento muda.
+var _clipe_corpo := ""
 
 
 func _ready() -> void:
@@ -66,6 +77,7 @@ func _ready() -> void:
 	_esqueleto = militar.find_child("Skeleton3D", true, false) as Skeleton3D
 	_anim = militar.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_anim.add_animation_library("morte", load(Soldado.ANIMACOES_MORTE) as AnimationLibrary)
+	_anim.add_animation_library("corpo", load(Soldado.ANIMACOES_CORPO) as AnimationLibrary)
 	_nav = NavigationAgent3D.new()
 	_nav.path_desired_distance = 0.6
 	_nav.target_desired_distance = 1.0
@@ -109,6 +121,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not vivo:
 		return
+	var mirando := false
 	if de_treino or estado == Estado.PARADO or estado == Estado.MORTO:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -117,9 +130,11 @@ func _physics_process(delta: float) -> void:
 		var visto: Combatente = _inimigo_visivel()
 		_atualizar_alvo(visto)
 		if estado == Estado.ATAQUE:
+			mirando = visto != null
 			_combater(delta, visto != null)
 		else:
 			_patrulhar(delta)
+	_animar_corpo(mirando)
 	aplicar_gravidade(delta)
 	move_and_slide()
 
@@ -136,14 +151,14 @@ func _ao_tomar_dano(atacante: Combatente) -> void:
 		estado = Estado.ATAQUE
 
 
-## Um tiro faz o bot reagir (ver _reagir): o começo da animação da parte do corpo atingida, com a arma e de onde veio o tiro
-## (ver _escolher_queda). Só o tiro que mata deixa o bot cair.
+## Um tiro faz o bot reagir (ver _reagir): o dano da parte atingida, ou, pelas costas, o começo da queda (ver _escolher_ferida).
+## Só o tiro que mata deixa o bot cair.
 func tomar_dano(dano: float, na_cabeca: bool, atacante: Combatente, arma_nome: String) -> void:
 	if not vivo:
 		return
 	super.tomar_dano(dano, na_cabeca, atacante, arma_nome)
 	if vivo:
-		_reagir(_escolher_queda(atacante, arma_nome, na_cabeca), false)
+		_reagir(_escolher_ferida(atacante, na_cabeca), false)
 
 
 func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
@@ -154,10 +169,11 @@ func _morrer(atacante: Combatente, arma_nome: String, na_cabeca: bool) -> void:
 		get_tree().create_timer(TEMPO_PARA_VOLTAR).timeout.connect(reviver.bind(_posto, _giro_posto))
 
 
-## Começa a reação a um tiro com a animação `clip`, ou a prolonga se o bot já está reagindo. Um tiro que não mata toca só a
-## janela do clipe (JANELA_REACAO): o bot para nessa pose, espera e volta ao repouso, vivo e com a colisão ligada. Um tiro que
-## mata toca o clipe até o fim e o bot fica deitado. Um tiro que chega quando o bot já começou a voltar ao repouso faz o clipe
-## tocar de novo do ponto em que está, sem salto; se ele morre nessa hora, a queda segue até o fim.
+## Começa a reação a um tiro com o clipe `clip` (de morte, ou de dano que não mata), ou a prolonga se o bot já está reagindo.
+## O tiro que não mata toca o clipe até a janela dele (JANELA_REACAO), ou o clipe inteiro: o bot para nessa pose, espera e
+## volta ao repouso, vivo e com a colisão ligada. O tiro que mata toca o clipe da morte até o fim e o bot fica deitado; se ele
+## chega durante um dano, a queda troca para o clipe da morte do ponto em que o bot está. Um tiro que chega quando o bot já
+## começou a voltar ao repouso faz o clipe tocar de novo do ponto em que está, sem salto.
 func _reagir(clip: String, letal: bool) -> void:
 	if _fase == Fase.MORTO:
 		return
@@ -165,14 +181,10 @@ func _reagir(clip: String, letal: bool) -> void:
 		_letal = true
 		_colisor_ligar(false)
 	if _fase == Fase.NADA:
-		_clip = clip
-		_duracao_clip = _anim.get_animation("morte/" + clip).length
-		_posicao = 0.0
-		velocity = Vector3.ZERO
-		_anim.play("morte/" + clip)
-		_anim.pause()
-		_anim.seek(0.0, true)
-	_fim_reacao = _duracao_clip if _letal else minf(float(JANELA_REACAO[_clip]), _duracao_clip)
+		_iniciar_clipe(clip, 0.0)
+	elif letal and _clip.begins_with("dano_"):
+		_iniciar_clipe(clip, _posicao)
+	_fim_reacao = _duracao_clip if _letal else minf(float(JANELA_REACAO.get(_clip, _duracao_clip)), _duracao_clip)
 	_fase = Fase.REAGINDO
 
 
@@ -207,6 +219,7 @@ func _animar_reacao(delta: float) -> void:
 func _terminar_reacao() -> void:
 	_fase = Fase.NADA
 	_letal = false
+	_clipe_corpo = ""
 	_anim.stop()
 	_esqueleto.reset_bone_poses()
 	_colisor_ligar(true)
@@ -219,9 +232,62 @@ func _escolher_queda(atacante: Combatente, arma_nome: String, na_cabeca: bool) -
 		return "agachado"
 	if _arma_automatica(arma_nome):
 		return "rajada_corpo"
-	if atacante != null and (atacante.global_position - global_position).dot(-global_transform.basis.z) < 0.0:
+	if _atirado_das_costas(atacante):
 		return "pelas_costas"
 	return "tiro_barriga"
+
+
+## O tiro que não mata: o dano da cabeça, o começo da queda para a frente (pelas costas) ou o dano do peito.
+func _escolher_ferida(atacante: Combatente, na_cabeca: bool) -> String:
+	if na_cabeca:
+		return "dano_cabeca"
+	if _atirado_das_costas(atacante):
+		return "pelas_costas"
+	return "dano_peito"
+
+
+## Se o atirador está atrás do bot, em relação à frente dele.
+func _atirado_das_costas(atacante: Combatente) -> bool:
+	return atacante != null and (atacante.global_position - global_position).dot(-global_transform.basis.z) < 0.0
+
+
+## Toca o clipe `clip` (de morte ou de dano) parado no tempo `inicio` (s). O esqueleto é mexido pela reação (ver _posicao).
+func _iniciar_clipe(clip: String, inicio: float) -> void:
+	var caminho := _caminho_do_clipe(clip)
+	_clip = clip
+	_duracao_clip = _anim.get_animation(caminho).length
+	_posicao = minf(inicio, _duracao_clip)
+	velocity = Vector3.ZERO
+	_clipe_corpo = ""
+	_anim.speed_scale = 1.0
+	_anim.play(caminho)
+	_anim.pause()
+	_anim.seek(_posicao, true)
+
+
+## O nome do clipe na biblioteca: os de dano estão em "corpo", e os de morte em "morte".
+static func _caminho_do_clipe(clip: String) -> String:
+	return ("corpo/" if clip.begins_with("dano_") else "morte/") + clip
+
+
+## O corpo quando não está reagindo: mira parado se está atacando e vê o inimigo; anda, no ritmo da velocidade, se está se
+## movendo; senão fica no repouso do militar. Só troca de clipe quando o movimento muda.
+func _animar_corpo(mirando: bool) -> void:
+	var horizontal := Vector2(velocity.x, velocity.z).length()
+	var clipe := ""
+	if mirando:
+		clipe = "corpo/mirar_parado"
+	elif horizontal > VELOCIDADE_PARADO:
+		clipe = "corpo/andar"
+	_anim.speed_scale = horizontal * REPRODUCAO_ANDAR if clipe == "corpo/andar" else 1.0
+	if clipe == _clipe_corpo:
+		return
+	_clipe_corpo = clipe
+	if clipe == "":
+		_anim.stop()
+		_esqueleto.reset_bone_poses()
+	else:
+		_anim.play(clipe, TRANSICAO_CORPO)
 
 
 ## Se a arma com esse nome (como aparece nas mensagens de morte) é automática, pelo catálogo de armas.

@@ -16,6 +16,7 @@ const CENTRO_INTEIRO := Vector3(-0.014, 0.0, -0.0485)
 const MEIA_LARGURA_INTEIRO := 0.41
 ## As animações de morte do militar inteiro (ver tools/gerar_animacoes_morte.gd): quatro quedas, cada uma com o nome do tiro.
 const ANIMACOES_MORTE := "res://assets/modelos/soldado/morte/animacoes_morte.res"
+const ANIMACOES_CORPO := "res://assets/modelos/soldado/animacoes/animacoes_corpo.res"
 
 
 ## A parte de baixo do corpo, da cintura para baixo: com os pés na origem, o "pra cima" em +Y e a frente em -Z.

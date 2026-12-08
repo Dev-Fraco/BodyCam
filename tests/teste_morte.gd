@@ -1,8 +1,9 @@
 extends SceneTree
-## Teste (headless) da reação do bot a um tiro. Um tiro que não mata faz o bot tocar só o começo da animação do tiro (cada
-## clipe até a sua janela, com o militar ainda no chão), parar nessa pose, voltar ao repouso e seguir vivo, com a colisão
-## ligada. Um tiro que mata toca o clipe até o fim e o bot fica deitado. Também cobre a escolha da animação (cabeça, arma
-## automática, costas ou barriga), os tiros que chegam durante a reação, a morte no meio da reação e o reviver.
+## Teste (headless) da reação do bot a um tiro. Um tiro que não mata toca o dano da parte atingida (cabeça ou peito) ou, pelas
+## costas, só o começo da queda para a frente (até a janela, com o militar ainda no chão); depois para nessa pose, volta ao
+## repouso e segue vivo, com a colisão ligada. Um tiro que mata toca o clipe da morte até o fim e o bot fica deitado. Também
+## cobre a escolha da animação (cabeça, arma automática, costas ou barriga), os tiros que chegam durante a reação, a morte no
+## meio da reação e o reviver.
 
 var _falhas := 0
 
@@ -138,50 +139,51 @@ func _run() -> void:
 	_check("arma automática é a que o catálogo diz, pelo nome que aparece na morte",
 		Bot._arma_automatica("SCAR-H") and not Bot._arma_automatica("Pistola") and not Bot._arma_automatica("Soco")
 		and not Bot._arma_automatica("Arma inventada"))
-	_check("tiro na cabeça que não mata: o agachado",
-		_clipe_do_tiro(sel, 10.0, true, frente, "Pistola") == "agachado")
-	_check("tiro de fuzil automático que não mata: a rajada no corpo",
-		_clipe_do_tiro(sel, 10.0, false, frente, "SCAR-H") == "rajada_corpo")
-	_check("tiro pelas costas que não mata: a queda para a frente",
+	_check("tiro na cabeça que não mata: o dano da cabeça",
+		_clipe_do_tiro(sel, 10.0, true, frente, "Pistola") == "dano_cabeca")
+	_check("tiro de fuzil automático que não mata: o dano do peito, como qualquer tiro de frente",
+		_clipe_do_tiro(sel, 10.0, false, frente, "SCAR-H") == "dano_peito")
+	_check("tiro pelas costas que não mata: o começo da queda para a frente",
 		_clipe_do_tiro(sel, 10.0, false, costas, "Pistola") == "pelas_costas")
-	_check("tiro de frente que não mata: a queda do tiro na barriga",
-		_clipe_do_tiro(sel, 10.0, false, frente, "Pistola") == "tiro_barriga")
+	_check("tiro de frente que não mata: o dano do peito",
+		_clipe_do_tiro(sel, 10.0, false, frente, "Pistola") == "dano_peito")
 	_check("o tiro que não mata deixa o bot vivo, com a vida que o tiro tirou",
 		sel.vivo and is_equal_approx(sel.vida, 90.0), "vida %.0f" % sel.vida)
 	var janelas := true
 	var info := ""
-	for caso in [[true, "Pistola", frente, "agachado"], [false, "SCAR-H", frente, "rajada_corpo"],
-			[false, "Pistola", costas, "pelas_costas"], [false, "Pistola", frente, "tiro_barriga"]]:
+	for caso in [[true, "Pistola", frente, "dano_cabeca"], [false, "SCAR-H", frente, "dano_peito"],
+			[false, "Pistola", costas, "pelas_costas"], [false, "Pistola", frente, "dano_peito"]]:
 		var clipe := _clipe_do_tiro(sel, 10.0, caso[0], caso[2], caso[1])
-		janelas = janelas and clipe == caso[3] and sel._fim_reacao < sel._duracao_clip \
-			and is_equal_approx(sel._fim_reacao, Bot.JANELA_REACAO[clipe])
+		var fim_esperado := minf(float(Bot.JANELA_REACAO.get(clipe, sel._duracao_clip)), sel._duracao_clip)
+		janelas = janelas and clipe == caso[3] and is_equal_approx(sel._fim_reacao, fim_esperado)
 		info += "%s %.2f de %.2f s; " % [clipe, sel._fim_reacao, sel._duracao_clip]
-	_check("num tiro que não mata, cada clipe toca só a sua janela, menor que o clipe", janelas, info)
+	_check("num tiro que não mata, o dano toca o clipe inteiro e a queda pelas costas só a sua janela", janelas, info)
 	_check("tiro na cabeça que mata: morre no agachado, sem vida e sem colisão",
 		_clipe_do_tiro(sel, 200.0, true, frente, "SCAR-H") == "agachado" and not sel.vivo
 		and sel.estado == Bot.Estado.MORTO and sel._colisor.disabled)
 
-	# 1b) na janela de cada clipe, o militar continua no chão: a parte mais baixa da pele não sai do piso nem entra nele
+	# 1b) na reação a cada tiro que não mata, o militar continua no chão: a parte mais baixa da pele não sai do piso nem entra nele
 	var pose := _bot(mundo, Vector3(-30.0, 0.0, 0.0), 0.0, false)
 	var frente_pose := _atirador(mundo, Vector3(-30.0, 0.0, -6.0))
 	var costas_pose := _atirador(mundo, Vector3(-30.0, 0.0, 6.0))
 	var em_pe := _pele_mais_baixa(pose.corpo)
 	var maior_desvio := 0.0
 	var pior := ""
-	for caso in [[true, "Pistola", frente_pose, "agachado"], [false, "SCAR-H", frente_pose, "rajada_corpo"],
-			[false, "Pistola", costas_pose, "pelas_costas"], [false, "Pistola", frente_pose, "tiro_barriga"]]:
+	for caso in [[true, "Pistola", frente_pose], [false, "SCAR-H", frente_pose],
+			[false, "Pistola", costas_pose], [false, "Pistola", frente_pose]]:
 		var clipe := _clipe_do_tiro(pose, 10.0, caso[0], caso[2], caso[1])
 		pose._anim.seek(pose._fim_reacao, true)
 		var desvio := absf(_pele_mais_baixa(pose.corpo) - em_pe)
 		if desvio > maior_desvio:
 			maior_desvio = desvio
 			pior = "%s, %.3f m" % [clipe, desvio]
-	_check("na janela de cada clipe, o militar não sai do chão nem afunda (até 4 cm)", maior_desvio <= 0.04,
+	_check("na reação a cada tiro que não mata, o militar não sai do chão nem afunda (até 4 cm)", maior_desvio <= 0.04,
 		"maior desvio: " + pior)
 	pose.reviver(pose.global_position, 0.0)
 
-	# 2) um tiro que não mata: toca o começo do clipe, para nessa pose, volta ao repouso e segue vivo, sem nunca cair. Os tiros
-	# que chegam durante a reação tiram vida e não trocam a animação nem reiniciam o clipe do ponto em que o bot está
+	# 2) um tiro de frente que não mata: toca o dano do peito inteiro, para na última pose, volta ao repouso e segue vivo, sem
+	# nunca cair. Os tiros que chegam durante a reação tiram vida e não trocam a animação nem reiniciam o clipe do ponto em que
+	# o bot está
 	var alvo := _bot(mundo, Vector3(20.0, 0.0, 0.0), 0.0, true)
 	var de_frente := _atirador(mundo, Vector3(20.0, 0.0, -6.0))
 	await _fisica(60)
@@ -189,21 +191,21 @@ func _run() -> void:
 	var pos_tiro := alvo.global_position
 	alvo.tomar_dano(10.0, false, de_frente, "Pistola")
 	_check("o tiro que não mata começa a reação com o clipe escolhido, com a colisão ligada e o bot vivo",
-		alvo._fase == Bot.Fase.REAGINDO and alvo._clip == "tiro_barriga" and not alvo._colisor.disabled and alvo.vivo,
+		alvo._fase == Bot.Fase.REAGINDO and alvo._clip == "dano_peito" and not alvo._colisor.disabled and alvo.vivo,
 		"fase %d, clipe %s" % [alvo._fase, alvo._clip])
 	await _fisica(3)
 	var posicao_antes := alvo._posicao
 	alvo.tomar_dano(10.0, true, de_frente, "SCAR-H")
 	_check("um segundo tiro durante a reação tira vida, mas não troca o clipe nem reinicia o tempo",
-		alvo._fase == Bot.Fase.REAGINDO and alvo._clip == "tiro_barriga" and is_equal_approx(alvo._posicao, posicao_antes)
+		alvo._fase == Bot.Fase.REAGINDO and alvo._clip == "dano_peito" and is_equal_approx(alvo._posicao, posicao_antes)
 		and is_equal_approx(alvo.vida, 50.0), "vida %.0f" % alvo.vida)
 	var quadros := 0
 	while alvo._fase == Bot.Fase.REAGINDO and quadros < 900:
 		await physics_frame
 		quadros += 1
-	_check("a reação para na janela do clipe: o bot segura a pose do tiro, sem cair e sem chegar ao fim do clipe",
-		alvo._fase == Bot.Fase.SEGURANDO and is_equal_approx(alvo._posicao, alvo._fim_reacao)
-		and alvo._fim_reacao < alvo._duracao_clip,
+	_check("a reação do tiro no peito toca o clipe inteiro e para na última pose, sem cair",
+		alvo._fase == Bot.Fase.SEGURANDO and is_equal_approx(alvo._posicao, alvo._duracao_clip)
+		and is_equal_approx(alvo._fim_reacao, alvo._duracao_clip),
 		"fase %d, tempo no clipe %.2f s de %.2f s" % [alvo._fase, alvo._posicao, alvo._duracao_clip])
 	_check("durante a reação o bot não anda: fica onde levou o tiro", alvo.global_position.distance_to(pos_tiro) < 0.001,
 		"deslocou %.4f m" % alvo.global_position.distance_to(pos_tiro))
@@ -220,7 +222,7 @@ func _run() -> void:
 	var posicao_volta := alvo._posicao
 	alvo.tomar_dano(5.0, false, de_frente, "Pistola")
 	_check("um tiro durante a volta ao repouso faz o clipe tocar de novo do ponto em que está, sem salto",
-		alvo._fase == Bot.Fase.REAGINDO and is_equal_approx(alvo._posicao, posicao_volta) and alvo._clip == "tiro_barriga",
+		alvo._fase == Bot.Fase.REAGINDO and is_equal_approx(alvo._posicao, posicao_volta) and alvo._clip == "dano_peito",
 		"antes %.3f, depois %.3f" % [posicao_volta, alvo._posicao])
 	quadros = 0
 	while alvo._fase != Bot.Fase.NADA and quadros < 1800:
@@ -232,6 +234,27 @@ func _run() -> void:
 	_check("o bot nunca saiu do lugar, e a vida é a que os tiros deixaram (100 − 10 − 40 − 5)",
 		alvo.global_position.distance_to(pos_tiro) < 0.001 and is_equal_approx(alvo.vida, 45.0),
 		"vida %.0f" % alvo.vida)
+
+	# 2b) um tiro pelas costas que não mata: a queda para a frente toca só a janela, para nessa pose e volta ao repouso, sem cair
+	var costas_viva := _bot(mundo, Vector3(40.0, 0.0, 0.0), 0.0, true)
+	var atirador_costas := _atirador(mundo, Vector3(40.0, 0.0, 6.0))
+	await _fisica(60)
+	costas_viva.tomar_dano(10.0, false, atirador_costas, "Pistola")
+	quadros = 0
+	while costas_viva._fase == Bot.Fase.REAGINDO and quadros < 900:
+		await physics_frame
+		quadros += 1
+	_check("tiro pelas costas que não mata: a queda toca só a janela e para ali, sem cair",
+		costas_viva._fase == Bot.Fase.SEGURANDO and costas_viva._clip == "pelas_costas"
+		and is_equal_approx(costas_viva._posicao, Bot.JANELA_REACAO["pelas_costas"])
+		and costas_viva._fim_reacao < costas_viva._duracao_clip and costas_viva.vivo,
+		"fase %d, tempo no clipe %.2f s" % [costas_viva._fase, costas_viva._posicao])
+	quadros = 0
+	while costas_viva._fase != Bot.Fase.NADA and quadros < 1800:
+		await physics_frame
+		quadros += 1
+	_check("depois da janela, a queda volta ao repouso e o bot segue de pé e vivo",
+		costas_viva._fase == Bot.Fase.NADA and costas_viva.vivo and not costas_viva._anim.is_playing())
 
 	# 3) o tiro que mata: a queda toca o clipe até o fim e o bot fica deitado, sem se levantar e sem se mexer
 	var morto := _bot(mundo, Vector3(-20.0, 0.0, 0.0), 0.0, false)

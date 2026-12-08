@@ -32,6 +32,7 @@ TESTES=(
 	teste_mapa
 	teste_linha_de_frente
 	teste_morte
+	teste_corpo_bot
 	teste_galeria_animacoes
 	teste_movimento_arma
 )

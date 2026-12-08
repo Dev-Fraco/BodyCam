@@ -7,7 +7,6 @@ extends Node3D
 
 const ESPACO := 1.4
 const PAUSA := 1.5
-const ANIMACOES_CORPO := "res://assets/modelos/soldado/animacoes/animacoes_corpo.res"
 ## O nome que aparece sobre o bot, e o clipe dele: "biblioteca/clipe".
 const FILA := [
 	["Andar", "corpo/andar"],
@@ -54,7 +53,7 @@ func _colocar_bot(i: int, x: float) -> void:
 	var militar := Soldado.criar_inteiro(Soldado.ALTURA_INTEIRO)
 	base.add_child(militar)
 	var ap := militar.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	ap.add_animation_library("corpo", load(ANIMACOES_CORPO) as AnimationLibrary)
+	ap.add_animation_library("corpo", load(Soldado.ANIMACOES_CORPO) as AnimationLibrary)
 	ap.add_animation_library("morte", load(Soldado.ANIMACOES_MORTE) as AnimationLibrary)
 	ap.play(FILA[i][1])
 	var rotulo := Label3D.new()
