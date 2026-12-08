@@ -3,9 +3,11 @@ extends Node3D
 ## Sem bots (com_bots = false, o padrão), o jogador anda sozinho e a rodada dura até ele morrer. Com com_bots = true,
 ## entram os bots: Azul com quatro e Laranja com cinco, em mata-mata por rodada, como num jogo de tiro tático.
 
+## true: o cenário é a "Linha de frente" (MapaLinhaDeFrente, trincheiras e bunkers). false: a arena (MapaArena), como antes.
+@export var mapa_de_guerra := false
 var partida: Partida
 var jogador: Jogador
-var mapa: MapaArena
+var mapa: Node3D
 var bodycam: BodycamVisual
 var acustica: Acustica
 var toque: ControlesToque
@@ -24,14 +26,14 @@ func _ready() -> void:
 	# o layout do HUD que o jogador salvou (ou o de fábrica, se nunca editou)
 	LayoutHud.carregar()
 	_montar_ambiente()
-	# o mapa (o Overview do pacote Military Range): é o cenário, com o chão e as paredes do limite
-	mapa = MapaArena.new()
+	# o mapa é o cenário, com o chão e as paredes do limite: a arena (Military Range) ou a linha de frente (trincheiras)
+	mapa = MapaLinhaDeFrente.new() if mapa_de_guerra else MapaArena.new()
 	add_child(mapa)
 	partida = Partida.new()
 	add_child(partida)
-	# cada time nasce nos seus pontos do mapa: o azul a oeste (o jogador no PlayerStart), o laranja a leste
-	partida.definir_nascimentos(0, MapaArena.nascimentos(0))
-	partida.definir_nascimentos(1, MapaArena.nascimentos(1))
+	# cada time nasce nos seus pontos do mapa: o azul a oeste, o laranja a leste
+	partida.definir_nascimentos(0, _nascimentos(0))
+	partida.definir_nascimentos(1, _nascimentos(1))
 	jogador = Jogador.new()
 	jogador.configurar("Você", 0)
 	add_child(jogador)
@@ -50,7 +52,7 @@ func _ready() -> void:
 	alvo_treino = Bot.new()
 	alvo_treino.configurar("Alvo", 1)
 	add_child(alvo_treino)
-	alvo_treino.colocar_de_treino(POSICAO_ALVO_TREINO, PI * 0.5)
+	alvo_treino.colocar_de_treino(_posicao_alvo_treino(), _giro_alvo_treino())
 	bodycam = BodycamVisual.new()
 	add_child(bodycam)
 	bodycam.seguir(jogador.camera, jogador)
@@ -128,6 +130,18 @@ func _criar_bot(nome_bot: String, time: int, indice: int) -> void:
 	bots.append(b)
 
 
+func _nascimentos(time: int) -> Array[Vector3]:
+	return MapaLinhaDeFrente.nascimentos(time) if mapa_de_guerra else MapaArena.nascimentos(time)
+
+
+func _posicao_alvo_treino() -> Vector3:
+	return MapaLinhaDeFrente.POSICAO_ALVO_TREINO if mapa_de_guerra else POSICAO_ALVO_TREINO
+
+
+func _giro_alvo_treino() -> float:
+	return MapaLinhaDeFrente.GIRO_ALVO_TREINO if mapa_de_guerra else PI * 0.5
+
+
 func _texto_menu() -> String:
 	var linhas := PackedStringArray(["COMPRA", ""])
 	for i in Partida.ITENS_COMPRA.size():
@@ -176,6 +190,12 @@ func _montar_ambiente() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.05
 	env.adjustment_saturation = 1.0
+	if mapa_de_guerra:
+		# uma névoa leve: o fundo do campo esmaece um pouco, e a distância se lê pela cor
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.78, 0.72, 0.6)
+		env.fog_density = 0.006
+		env.fog_sky_affect = 0.3
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = env
 	add_child(ambiente)

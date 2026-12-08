@@ -7,7 +7,7 @@ config_version=5
 config/name="Bodycam"
 config/icon="res://assets/icone/icone.png"
 config/features=PackedStringArray("4.6", "Mobile")
-run/main_scene="res://scenes/principal.tscn"
+run/main_scene="res://scenes/linha_de_frente.tscn"
 
 [display]
 

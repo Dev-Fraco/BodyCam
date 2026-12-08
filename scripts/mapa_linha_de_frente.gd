@@ -1,0 +1,592 @@
+class_name MapaLinhaDeFrente
+extends Node3D
+## O cenário "Linha de frente": uma região devastada por bombardeio, com as trincheiras das duas frentes, o bunker de comando
+## de cada retaguarda, a granja em ruínas no meio da terra de ninguém, crateras, árvores mortas e tábuas no chão das
+## trincheiras. Tudo vem do pacote de trincheiras (assets/trincheiras/, CC0), em metros, com o chão em y = 0.
+## O desenho é feito em retângulos do chão (x e z): cada trecho de parede é dividido em peças do pacote, esticadas até 10%
+## para fechar o retângulo sem frestas, e cada peça é girada para o eixo do trecho. O lado laranja é o espelho do azul em x.
+## As colisões são caixas (e cilindros nas árvores), e o próprio chão, uma malha de altura com as crateras, tem colisão.
+## Os números de cada peça estão em scripts/pecas_trincheiras.gd (gerados por tools/gerar_pecas_trincheiras.py).
+
+const PASTA := "res://assets/trincheiras/"
+## O retângulo do chão. As paredes invisíveis ficam logo fora dele.
+const LIMITE_X := Vector2(-60.0, 60.0)
+const LIMITE_Z := Vector2(-40.0, 40.0)
+const ALTURA_LIMITE := 6.0
+## O chão é uma malha com um ponto a cada 0,5 m (as crateras pedem mais que o piso de 4 m do pacote).
+const PASSO_TERRENO := 0.5
+## Trincheira: a folga entre as paredes é a largura das tábuas (1,83 m), e cada saco de areia tem 1,08 m de espessura.
+const COMPRIMENTO_SACOS := 2.21
+const COMPRIMENTO_TABUAS := 3.88
+## Meia largura de uma porta de 2,22 m (o DoorWay do pacote) e da passagem da trincheira para o bunker (2,30 m).
+const MEIA_PORTA := 1.11
+const MEIA_PORTA_TRINCHEIRA := 1.15
+## Os pontos de nascimento de cada time (no chão, em metros), um por combatente. O azul nasce no fundo da trincheira de
+## acesso, a oeste, olhando para o norte; o laranja é o espelho em x, olhando para o sul.
+const NASCIMENTOS := [
+	[Vector3(-40.0, 0.0, 0.0), Vector3(-40.0, 0.0, -5.0), Vector3(-40.0, 0.0, 5.0), Vector3(-40.0, 0.0, -10.0), Vector3(-40.0, 0.0, 10.0)],
+	[Vector3(40.0, 0.0, 0.0), Vector3(40.0, 0.0, -5.0), Vector3(40.0, 0.0, 5.0), Vector3(40.0, 0.0, -10.0), Vector3(40.0, 0.0, 10.0)],
+]
+## O giro ao nascer do azul: para +X (o lado laranja), como no arena (-PI/2 é +X).
+const GIRO_AZUL := -PI * 0.5
+## O alvo de treino: no campo entre a trincheira de acesso e a frente azul, de frente para a base azul (para -X).
+const POSICAO_ALVO_TREINO := Vector3(-31.0, 0.0, 0.0)
+const GIRO_ALVO_TREINO := PI * 0.5
+## Lugares já ocupados por peças do campo: as crateras não entram a menos de 7,5 m deles.
+const OCUPADOS := [
+	Vector2(-14.0, -9.5), Vector2(-12.0, 16.0), Vector2(14.0, -9.5), Vector2(12.0, 16.0),
+	Vector2(-18.6, 2.3), Vector2(-18.6, -2.4), Vector2(18.6, 2.3), Vector2(18.6, -2.4),
+	Vector2(-8.0, -24.5), Vector2(10.5, 25.0), Vector2(-11.0, 22.0), Vector2(-3.5, -21.0),
+	Vector2(4.5, 24.0), Vector2(-10.0, 28.5), Vector2(-13.5, -15.0), Vector2(13.5, -15.0),
+]
+
+var _espelho := false
+var _sementes := RandomNumberGenerator.new()
+## Instâncias por peça: nome -> Array de Transform3D (já com a transformação de cada nó da cena importada).
+var _multi: Dictionary = {}
+## Colisores: caixas {"t": Transform3D, "tam": Vector3} e cilindros {"pos": Vector3, "raio": float} (as árvores).
+var _caixas: Array = []
+var _cilindros: Array = []
+## Cache por peça: {"malha", "pre", "lo", "hi"}, com lo e hi na caixa da cena (depois da transformação do nó).
+var _malhas: Dictionary = {}
+var _crateras: Array = []
+var _corpo: StaticBody3D
+
+
+## Os pontos de nascimento de um time, como o Partida pede (Array[Vector3]).
+static func nascimentos(time: int) -> Array[Vector3]:
+	var lista: Array[Vector3] = []
+	lista.assign(NASCIMENTOS[time])
+	return lista
+
+
+## Os colisores do mapa, para o teste conferir a folga e a conexão das trincheiras.
+func caixas_de_colisao() -> Array:
+	return _caixas
+
+
+func cilindros_de_colisao() -> Array:
+	return _cilindros
+
+
+func crateras() -> Array:
+	return _crateras
+
+
+func _ready() -> void:
+	_sementes.seed = 20261208
+	_corpo = StaticBody3D.new()
+	add_child(_corpo)
+	_escolher_crateras()
+	_terreno()
+	_lado_do_mapa(false)
+	_lado_do_mapa(true)
+	_centro()
+	_campo_central()
+	_arvores()
+	_limites()
+	_montar_instancias()
+	_montar_colisores()
+
+
+## Um lado do mapa (azul com x < 0; laranja é o espelho em x): as trincheiras, o bunker de comando e o campo da frente.
+func _lado_do_mapa(espelho: bool) -> void:
+	_espelho = espelho
+	_trincheiras()
+	_bunker_de_comando()
+	_campo_do_lado()
+	_espelho = false
+
+
+## Trincheira de acesso (x = -40, da retaguarda), duas de comunicação (z = -16 e z = 16) e a da frente (x = -22). Cada parede
+## tem a espessura do saco (1,08 m) e a folga de 1,83 m entre elas. Os cruzamentos são aberturas de 1,83 m nas paredes.
+func _trincheiras() -> void:
+	# trincheira de acesso, norte-sul: a porta para o bunker fica na parede oeste, em z = 0; as tampas fecham as pontas
+	_sacos(_ret(-41.995, -22.0, -40.915, -MEIA_PORTA_TRINCHEIRA))
+	_sacos(_ret(-41.995, MEIA_PORTA_TRINCHEIRA, -40.915, 22.0))
+	_sacos(_ret(-39.085, -22.0, -38.005, -16.915))
+	_sacos(_ret(-39.085, -15.085, -38.005, 15.085))
+	_sacos(_ret(-39.085, 16.915, -38.005, 22.0))
+	_sacos(_ret(-41.995, -23.08, -38.005, -22.0))
+	_sacos(_ret(-41.995, 22.0, -38.005, 23.08))
+	_tabuas(_ret(-40.915, -22.0, -39.085, 22.0))
+	# comunicação norte (z = -16): liga a trincheira de acesso à frente
+	_sacos(_ret(-38.005, -17.995, -23.995, -16.915))
+	_sacos(_ret(-38.005, -15.085, -23.995, -14.005))
+	_tabuas(_ret(-38.005, -16.915, -23.995, -15.085))
+	# comunicação sul (z = 16)
+	_sacos(_ret(-38.005, 14.005, -23.995, 15.085))
+	_sacos(_ret(-38.005, 16.915, -23.995, 17.995))
+	_tabuas(_ret(-38.005, 15.085, -23.995, 16.915))
+	# trincheira da frente, norte-sul: a parede oeste tem os cruzamentos; a leste (voltada para a terra de ninguém) tem três
+	# saídas (z = -26, 0 e 26) e um buraco de granada entre z = 9 e 11
+	_sacos(_ret(-23.995, -32.0, -22.915, -16.915))
+	_sacos(_ret(-23.995, -15.085, -22.915, 15.085))
+	_sacos(_ret(-23.995, 16.915, -22.915, 32.0))
+	_sacos(_ret(-21.085, -32.0, -20.005, -26.915))
+	_sacos(_ret(-21.085, -25.085, -20.005, -0.915))
+	_sacos(_ret(-21.085, 0.915, -20.005, 9.0))
+	_sacos(_ret(-21.085, 11.0, -20.005, 25.085))
+	_sacos(_ret(-21.085, 26.915, -20.005, 32.0))
+	_sacos(_ret(-23.995, -33.08, -20.005, -32.0))
+	_sacos(_ret(-23.995, 32.0, -20.005, 33.08))
+	_tabuas(_ret(-22.915, -32.0, -21.085, 32.0))
+
+
+## O bunker de comando da retaguarda: paredes finas de 0,07 m (do pacote de bunker), um buraco no norte, a porta da trincheira
+## em z = 0 e uma parede interna com porta. Dentro, as camas, a mesa com a cozinha, as estantes e os caixotes.
+func _bunker_de_comando() -> void:
+	# as paredes de cada canto encostam na face da outra (sem sobrepor): a oeste e a leste cobrem as pontas
+	_parede_fina(_ret(-56.0, -12.0, -55.93, 12.0))
+	_parede_fina(_ret(-55.93, -12.0, -53.0, -11.93))
+	_parede_fina(_ret(-50.0, -12.0, -42.07, -11.93))
+	_parede_fina(_ret(-55.93, 11.93, -42.07, 12.0))
+	_parede_fina(_ret(-42.07, -12.0, -42.0, -MEIA_PORTA_TRINCHEIRA))
+	_parede_fina(_ret(-42.07, MEIA_PORTA_TRINCHEIRA, -42.0, 12.0))
+	_parede_grossa(_ret(-49.32, -11.93, -48.68, -MEIA_PORTA))
+	_parede_grossa(_ret(-49.32, MEIA_PORTA, -48.68, 11.93))
+	_porta(_ret(-49.285, -MEIA_PORTA, -48.715, MEIA_PORTA), "bunker_porta")
+	_porta(_ret(-42.0, -MEIA_PORTA_TRINCHEIRA, -41.42, MEIA_PORTA_TRINCHEIRA), "porta_trincheira")
+	# os pilares dos cantos oeste (os do lado leste ficam dentro da parede de sacos da trincheira, então não entram)
+	for p in [Vector2(-56.0, -12.0), Vector2(-56.0, 12.0)]:
+		_mobilia("bunker_pilar", p.x, p.y, 0.0)
+	# sala oeste: duas camas, a mesa com a cozinha em cima, a cadeira, a estante e os caixotes
+	var topo_mesa := _topo("mesa")
+	_mobilia("cama", -55.2, -8.0, 90.0)
+	_mobilia("cama", -55.2, -3.0, 90.0)
+	_mobilia("mesa", -51.6, 0.0, 0.0)
+	_mobilia("fogao", -52.1, -0.3, 0.0, topo_mesa, false)
+	_mobilia("panela", -51.2, 0.25, 30.0, topo_mesa, false)
+	_mobilia("chaleira", -51.9, 0.35, 0.0, topo_mesa, false)
+	_mobilia("cadeira", -50.2, 0.0, -90.0)
+	_mobilia("estante", -54.6, -11.3, 0.0)
+	_mobilia("caixotes", -54.2, 8.8, 15.0)
+	_mobilia("caixote", -50.6, 9.6, 40.0)
+	# sala leste: uma cama junto da parede, a estante, os caixotes
+	_mobilia("cama", -43.2, 6.0, 90.0)
+	_mobilia("estante", -45.5, -11.3, 0.0)
+	_mobilia("caixotes", -46.5, 8.0, 0.0)
+	# o que a granada derrubou do lado de fora do buraco no norte
+	_mobilia("saco_b", -51.5, -14.2, 10.0)
+	_mobilia("saco_a", -54.0, -14.6, -20.0)
+	_chapa_no_chao(-49.0, -14.8, 35.0)
+
+
+## O campo do lado: abrigos de chapa, barricadas de sacos e os sacos nas saídas da frente e no buraco.
+func _campo_do_lado() -> void:
+	_encaixar("cobertura", _ret(-16.0, -10.5, -12.0, -8.5), false, 0.0, true)
+	_encaixar("cobertura", _ret(-13.0, 14.0, -11.0, 18.0), false, 0.0, true)
+	_sacos(_ret(-14.5, -21.0, -13.42, -17.0))
+	_sacos(_ret(-14.5, 17.0, -13.42, 21.0))
+	_mobilia("saco_b", -18.4, -28.6, 15.0)
+	_mobilia("saco_a", -18.9, -23.2, -10.0)
+	_mobilia("saco_c", -18.6, 2.3, 0.0)
+	_mobilia("saco_c", -18.6, -2.4, 0.0)
+	_mobilia("saco_b", -18.5, 28.6, -15.0)
+	_mobilia("saco_a", -18.9, 23.4, 10.0)
+	_mobilia("saco_a", -19.0, 12.8, 40.0)
+	_mobilia("saco_b", -17.6, 9.2, 80.0)
+	_chapa_no_chao(-16.0, 11.0, 60.0)
+	_chapa_no_chao(-10.0, -20.0, 30.0)
+
+
+## A granja em ruínas, no centro: x de -7 a 7 e z de -5 a 5. Portas em x = -7, x = 7 e z = 5, e uma parede interna com porta.
+## A parede norte tem uma janela estourada, e a leste tem um buraco entre z = 2 e 4. Não é espelhada: é o ponto de disputa.
+func _centro() -> void:
+	# as paredes leste e oeste param na face das paredes norte e sul (sem sobrepor)
+	_parede_fina(_ret(-7.035, -4.965, -6.965, -MEIA_PORTA))
+	_parede_fina(_ret(-7.035, MEIA_PORTA, -6.965, 4.965))
+	_parede_fina(_ret(6.965, -4.965, 7.035, -MEIA_PORTA))
+	_parede_fina(_ret(6.965, MEIA_PORTA, 7.035, 2.0))
+	_parede_fina(_ret(6.965, 4.0, 7.035, 4.965))
+	_parede_fina(_ret(-7.0, -5.035, -1.0, -4.965))
+	_parede_fina(_ret(1.0, -5.035, 7.0, -4.965))
+	_parede_fina(_ret(-7.0, 4.965, -MEIA_PORTA, 5.035))
+	_parede_fina(_ret(MEIA_PORTA, 4.965, 7.0, 5.035))
+	_parede_grossa(_ret(-0.32, -5.0, 0.32, -MEIA_PORTA))
+	# a parede termina na face da porta do sul (z = 4,715), para não entrar na abertura
+	_parede_grossa(_ret(-0.32, MEIA_PORTA, 0.32, 4.715))
+	_porta(_ret(-7.285, -MEIA_PORTA, -6.715, MEIA_PORTA), "bunker_porta")
+	_porta(_ret(6.715, -MEIA_PORTA, 7.285, MEIA_PORTA), "bunker_porta")
+	_porta(_ret(-MEIA_PORTA, 4.715, MEIA_PORTA, 5.285), "bunker_porta")
+	_porta(_ret(-0.285, -MEIA_PORTA, 0.285, MEIA_PORTA), "bunker_porta")
+	for p in [Vector2(-7.0, -5.0), Vector2(7.0, -5.0), Vector2(-7.0, 5.0), Vector2(7.0, 5.0)]:
+		_mobilia("bunker_pilar", p.x, p.y, 0.0)
+
+
+func _campo_central() -> void:
+	# sala oeste da granja
+	var topo_mesa := _topo("mesa")
+	_mobilia("cama", -5.6, -3.2, 90.0)
+	_mobilia("mesa", -3.2, 2.2, 0.0)
+	_mobilia("panela", -3.6, 2.0, 0.0, topo_mesa, false)
+	_mobilia("chaleira", -2.8, 2.5, 0.0, topo_mesa, false)
+	_mobilia("cadeira", -3.2, 3.7, 180.0)
+	_mobilia("caixotes", -5.4, 3.7, 30.0)
+	# sala leste da granja
+	_mobilia("estante", 3.4, -4.3, 0.0)
+	_mobilia("cama", 5.6, -2.8, 90.0)
+	_mobilia("mesa", 4.2, 2.3, 0.0)
+	_mobilia("fogao", 3.8, 2.0, 0.0, topo_mesa, false)
+	_mobilia("frigideira", 4.6, 2.6, 60.0, topo_mesa, false)
+	_mobilia("caixote", 5.8, 3.9, 0.0)
+	# o entulho em volta da granja
+	_mobilia("saco_c", -9.6, 0.0, 0.0)
+	_mobilia("saco_b", -10.0, -2.5, 20.0)
+	_mobilia("saco_a", 9.2, 0.6, -30.0)
+	_mobilia("saco_b", 10.4, -2.4, 15.0)
+	_chapa_no_chao(9.5, -6.0, 45.0)
+	_chapa_no_chao(-10.4, 6.5, 100.0)
+
+
+## As árvores mortas: uma faixa de cada lado do mapa, na beira do campo (z = ±36,5), e as árvores quebradas, caídas e tocos
+## espalhados na terra de ninguém.
+func _arvores() -> void:
+	var nomes := ["arvore_a", "arvore_b", "arvore_c", "arvore_d", "arvore_e"]
+	for faixa in [-36.5, 36.5]:
+		var x := -56.0
+		while x < 58.0:
+			var nome: String = nomes[_sementes.randi() % nomes.size()]
+			var px := x + _sementes.randf_range(-1.2, 1.2)
+			var pz: float = faixa + _sementes.randf_range(-1.5, 1.5)
+			_arvore(nome, px, pz, _sementes.randf_range(0.0, 360.0), 0.5)
+			x += _sementes.randf_range(4.5, 7.0)
+	_arvore("quebrada_a", -8.0, -24.5, 40.0, 0.4)
+	_arvore("toco", 10.5, 25.0, 0.0, 0.7)
+	_arvore("quebrada_b", -11.0, 22.0, 110.0, 0.4)
+	_tombada("tombada_a", -3.5, -21.0, 25.0)
+	_tombada("tombada_b", 4.5, 24.0, -35.0)
+	_tombada("tombada_c", -10.0, 28.5, 70.0)
+
+
+## As paredes externas do mapa, invisíveis, e a altura do limite.
+func _limites() -> void:
+	var cx := (LIMITE_X.x + LIMITE_X.y) * 0.5
+	var cz := (LIMITE_Z.x + LIMITE_Z.y) * 0.5
+	var lx := LIMITE_X.y - LIMITE_X.x
+	var lz := LIMITE_Z.y - LIMITE_Z.x
+	# as paredes norte e sul têm o comprimento do mapa; as leste e oeste são mais longas e fecham os cantos
+	_caixas.append({"t": Transform3D(Basis(), Vector3(cx, ALTURA_LIMITE * 0.5, LIMITE_Z.x - 0.5)), "tam": Vector3(lx, ALTURA_LIMITE, 1.0), "nome": "limite"})
+	_caixas.append({"t": Transform3D(Basis(), Vector3(cx, ALTURA_LIMITE * 0.5, LIMITE_Z.y + 0.5)), "tam": Vector3(lx, ALTURA_LIMITE, 1.0), "nome": "limite"})
+	_caixas.append({"t": Transform3D(Basis(), Vector3(LIMITE_X.x - 0.5, ALTURA_LIMITE * 0.5, cz)), "tam": Vector3(1.0, ALTURA_LIMITE, lz + 2.0), "nome": "limite"})
+	_caixas.append({"t": Transform3D(Basis(), Vector3(LIMITE_X.y + 0.5, ALTURA_LIMITE * 0.5, cz)), "tam": Vector3(1.0, ALTURA_LIMITE, lz + 2.0), "nome": "limite"})
+
+
+# --- o chão e as crateras -------------------------------------------------------------------------------------------------
+
+## As crateras: sorteadas com semente fixa, na terra de ninguém (fora da granja e longe das peças e das trincheiras).
+func _escolher_crateras() -> void:
+	var tentativas := 0
+	while _crateras.size() < 9 and tentativas < 600:
+		tentativas += 1
+		var c := Vector2(_sementes.randf_range(-13.0, 13.0), _sementes.randf_range(-31.0, 31.0))
+		if absf(c.x) < 11.0 and absf(c.y) < 9.0:
+			continue
+		var livre := true
+		for ocupado in OCUPADOS:
+			if c.distance_to(ocupado) < 7.5:
+				livre = false
+		for outra in _crateras:
+			if c.distance_to(outra["c"]) < 6.5:
+				livre = false
+		if not livre:
+			continue
+		_crateras.append({"c": c, "raio": _sementes.randf_range(1.8, 3.2), "fundo": _sementes.randf_range(0.45, 0.8)})
+
+
+## A altura do chão num ponto: zero, exceto nas crateras (um buraco com a borda de terra solta em volta).
+func _altura_do_chao(x: float, z: float) -> float:
+	var h := 0.0
+	for cr in _crateras:
+		var d := Vector2(x, z).distance_to(cr["c"])
+		var raio: float = cr["raio"]
+		var fundo: float = cr["fundo"]
+		if d < raio:
+			var q := d / raio
+			h -= fundo * (1.0 - q * q)
+		elif d < raio * 1.35:
+			h += fundo * 0.25 * sin(PI * (d - raio) / (raio * 0.35))
+	return h
+
+
+## O chão inteiro: uma malha de altura (um ponto a cada 0,5 m), com o material de terra do pacote, e a colisão dela mesma.
+func _terreno() -> void:
+	var nx := int(roundf((LIMITE_X.y - LIMITE_X.x) / PASSO_TERRENO)) + 1
+	var nz := int(roundf((LIMITE_Z.y - LIMITE_Z.x) / PASSO_TERRENO)) + 1
+	var alturas := PackedFloat32Array()
+	alturas.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			alturas[j * nx + i] = _altura_do_chao(LIMITE_X.x + PASSO_TERRENO * i, LIMITE_Z.x + PASSO_TERRENO * j)
+	var vertices := PackedVector3Array()
+	var normais := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for j in nz:
+		for i in nx:
+			var x := LIMITE_X.x + PASSO_TERRENO * i
+			var z := LIMITE_Z.x + PASSO_TERRENO * j
+			var h := alturas[j * nx + i]
+			var ie := mini(i + 1, nx - 1)
+			var io := maxi(i - 1, 0)
+			var je := mini(j + 1, nz - 1)
+			var jo := maxi(j - 1, 0)
+			var dx := (alturas[j * nx + ie] - alturas[j * nx + io]) / (PASSO_TERRENO * float(ie - io))
+			var dz := (alturas[je * nx + i] - alturas[jo * nx + i]) / (PASSO_TERRENO * float(je - jo))
+			vertices.append(Vector3(x, h, z))
+			normais.append(Vector3(-dx, 1.0, -dz).normalized())
+			uvs.append(Vector2(x * 0.25, z * 0.25))
+	for j in nz - 1:
+		for i in nx - 1:
+			var a := j * nx + i
+			var b := a + 1
+			var c := a + nx
+			var d := c + 1
+			# o Godot vê a face de frente no sentido horário (visto de cima, para o chão): a ordem é essa
+			indices.append_array([a, b, c, b, d, c])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normais
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	malha.surface_set_material(0, (_malha("piso_4x4")["malha"] as Mesh).surface_get_material(0))
+	var no := MeshInstance3D.new()
+	no.name = "Terreno"
+	no.mesh = malha
+	add_child(no)
+	var forma := CollisionShape3D.new()
+	forma.shape = malha.create_trimesh_shape()
+	_corpo.add_child(forma)
+
+
+# --- as peças -------------------------------------------------------------------------------------------------------------
+
+## Um retângulo do chão, em x0 a x1 e z0 a z1, espelhado em x no lado laranja.
+func _ret(x0: float, z0: float, x1: float, z1: float) -> Rect2:
+	var a := -x1 if _espelho else x0
+	var b := -x0 if _espelho else x1
+	return Rect2(a, z0, b - a, z1 - z0)
+
+
+func _px(x: float) -> float:
+	return -x if _espelho else x
+
+
+func _gira(graus: float) -> float:
+	return -graus if _espelho else graus
+
+
+## Parede de sacos: cada trecho é dividido em peças de 2,21 m, alternando os três modelos de sacos.
+func _sacos(r: Rect2) -> void:
+	_trecho(r, ["parede_2m_a", "parede_2m_b", "parede_2m_e"], COMPRIMENTO_SACOS, 0.0, true)
+
+
+## Parede fina de bunker (0,07 m de espessura). A colisão tem a espessura real: a cápsula do jogador tem 0,7 m de largura, e a
+## varredura dela não atravessa uma parede tão fina; assim as junções encostam sem se sobrepor.
+func _parede_fina(r: Rect2) -> void:
+	_trecho(r, ["bunker_2m_a"], 2.0, 0.0, true)
+
+
+## Parede grossa de bunker (0,64 m de espessura).
+func _parede_grossa(r: Rect2) -> void:
+	_trecho(r, ["bunker_2m_b"], 2.0, 0.0, true)
+
+
+## Tábuas do chão da trincheira (sem colisão: é só o piso, que já está em y = 0).
+func _tabuas(r: Rect2) -> void:
+	_trecho(r, ["tabuas"], COMPRIMENTO_TABUAS, 0.0, false)
+
+
+## Porta ou abertura de bunker, encaixada no retângulo dela.
+func _porta(r: Rect2, nome: String) -> void:
+	_encaixar(nome, r, false, 0.0, true)
+
+
+## Um trecho de parede ou de chão: a peça é repetida ao longo do comprimento, em partes iguais, e cada parte é encaixada.
+func _trecho(r: Rect2, modelos: Array, comprimento_peca: float, espessura_min: float, colisor: bool) -> void:
+	var compr := maxf(r.size.x, r.size.y)
+	if compr < 0.2:
+		return
+	var longo_x := r.size.x >= r.size.y
+	var n := maxi(1, roundi(compr / comprimento_peca))
+	for k in n:
+		var a := compr * float(k) / float(n)
+		var b := compr * float(k + 1) / float(n)
+		var sub: Rect2
+		if longo_x:
+			sub = Rect2(r.position.x + a, r.position.y, b - a, r.size.y)
+		else:
+			sub = Rect2(r.position.x, r.position.y + a, r.size.x, b - a)
+		var nome: String = modelos[_sementes.randi() % modelos.size()]
+		_encaixar(nome, sub, _sementes.randi() % 2 == 1, espessura_min, colisor)
+
+
+## Encaixa a peça no retângulo do chão: o comprimento da peça vai para o lado longo do retângulo, e a peça é esticada nesses
+## dois eixos (até 10%) para que o contorno dela caia exatamente no retângulo. Depois, a base da peça vai para y = 0.
+func _encaixar(nome: String, r: Rect2, virar: bool, espessura_min: float, colisor: bool) -> void:
+	var m := _malha(nome)
+	var lo: Vector3 = m["lo"]
+	var hi: Vector3 = m["hi"]
+	var ex := hi.x - lo.x
+	var ez := hi.z - lo.z
+	var giro := 0.0
+	var sx := r.size.x / ex
+	var sz := r.size.y / ez
+	if (r.size.x >= r.size.y) != (ex >= ez):
+		giro = PI * 0.5
+		sx = r.size.y / ex
+		sz = r.size.x / ez
+	if virar:
+		giro += PI
+	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(sx, 1.0, sz))
+	var e := _envolvente(Transform3D(base, Vector3.ZERO), lo, hi)
+	var origem := Vector3(r.position.x - e.position.x, -e.position.y, r.position.y - e.position.z)
+	_colocar(nome, Transform3D(base, origem), colisor, espessura_min)
+
+
+## Põe a peça no ponto (x, z), com o centro do contorno nele, girada em graus (em torno de y), com a base em y_base.
+func _mobilia(nome: String, x: float, z: float, giro_graus: float, y_base: float = 0.0, colisor: bool = true) -> void:
+	var t := _pose(nome, Basis(Vector3.UP, deg_to_rad(_gira(giro_graus))), _px(x), z, y_base)
+	_colocar(nome, t, colisor, 0.0)
+
+
+## Uma chapa de zinco caída no chão: ela vem em pé na cena, então é deitada antes de girar.
+func _chapa_no_chao(x: float, z: float, giro_graus: float) -> void:
+	var base := Basis(Vector3.UP, deg_to_rad(_gira(giro_graus))) * Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5)
+	_colocar("chapa", _pose("chapa", base, _px(x), z, 0.0), true, 0.0)
+
+
+## Uma árvore: a base dela no ponto (x, z), com um cilindro de colisão do tronco.
+func _arvore(nome: String, x: float, z: float, giro_graus: float, raio: float) -> void:
+	var t := _pose(nome, Basis(Vector3.UP, deg_to_rad(giro_graus)), x, z, 0.0)
+	_colocar(nome, t, false, 0.0)
+	_cilindros.append({"pos": Vector3(x, 0.0, z), "raio": raio})
+
+
+## Um tronco caído: a caixa dele é o colisor.
+func _tombada(nome: String, x: float, z: float, giro_graus: float) -> void:
+	_colocar(nome, _pose(nome, Basis(Vector3.UP, deg_to_rad(giro_graus)), x, z, 0.0), true, 0.0)
+
+
+## A altura do topo da peça (a coluna onde se põem os objetos, como a cozinha em cima da mesa).
+func _topo(nome: String) -> float:
+	return float((_malha(nome)["hi"] as Vector3).y)
+
+
+## A posição da peça com o centro do contorno em (x, z) e a base em y_base, depois do giro.
+func _pose(nome: String, base: Basis, x: float, z: float, y_base: float) -> Transform3D:
+	var m := _malha(nome)
+	var e := _envolvente(Transform3D(base, Vector3.ZERO), m["lo"], m["hi"])
+	var centro := e.position + e.size * 0.5
+	return Transform3D(base, Vector3(x - centro.x, y_base - e.position.y, z - centro.z))
+
+
+## Guarda uma instância da peça (com a transformação do nó dela) e, se for o caso, o colisor dela.
+func _colocar(nome: String, t: Transform3D, colisor: bool, espessura_min: float) -> void:
+	var m := _malha(nome)
+	if not _multi.has(nome):
+		_multi[nome] = []
+	(_multi[nome] as Array).append(t * (m["pre"] as Transform3D))
+	if colisor:
+		_caixa_da_peca(nome, m, t, espessura_min)
+
+
+## O colisor em caixa de uma peça: a caixa da cena (lo e hi), depois do encaixe (t), com a espessura mínima pedida. A caixa
+## guarda o nome da peça (o teste usa para dizer onde está uma sobreposição).
+func _caixa_da_peca(nome: String, m: Dictionary, t: Transform3D, espessura_min: float) -> void:
+	var lo: Vector3 = m["lo"]
+	var hi: Vector3 = m["hi"]
+	var escala := Vector3(t.basis.x.length(), t.basis.y.length(), t.basis.z.length())
+	var tam := (hi - lo) * escala
+	if tam.x < espessura_min:
+		tam.x = espessura_min
+	if tam.y < espessura_min:
+		tam.y = espessura_min
+	if tam.z < espessura_min:
+		tam.z = espessura_min
+	var centro := t * ((lo + hi) * 0.5)
+	_caixas.append({"t": Transform3D(t.basis.orthonormalized(), centro), "tam": tam, "nome": nome})
+
+
+## A caixa que envolve a peça depois de uma transformação (oito cantos, cada um transformado).
+func _envolvente(t: Transform3D, lo: Vector3, hi: Vector3) -> AABB:
+	var mn := Vector3(INF, INF, INF)
+	var mx := Vector3(-INF, -INF, -INF)
+	for i in 8:
+		var c := Vector3(hi.x if (i & 1) != 0 else lo.x, hi.y if (i & 2) != 0 else lo.y, hi.z if (i & 4) != 0 else lo.z)
+		var w := t * c
+		mn = mn.min(w)
+		mx = mx.max(w)
+	return AABB(mn, mx - mn)
+
+
+## A peça carregada uma vez: a malha, a transformação do nó dela na cena (pre) e a caixa na cena (lo e hi). A caixa vem de
+## scripts/pecas_trincheiras.gd, que o teste confere com a malha importada.
+func _malha(nome: String) -> Dictionary:
+	if _malhas.has(nome):
+		return _malhas[nome]
+	var cena := load(PASTA + nome + ".glb") as PackedScene
+	var raiz := cena.instantiate()
+	var no := _achar_malha(raiz)
+	var pre := Transform3D.IDENTITY
+	var n: Node = no
+	while n != null and n != raiz:
+		pre = (n as Node3D).transform * pre
+		n = n.get_parent()
+	var caixa: Dictionary = PecasTrincheiras.CAIXAS[nome]
+	var env := _envolvente(pre, caixa["min"], caixa["max"])
+	var d := {"malha": no.mesh, "pre": pre, "lo": env.position, "hi": env.position + env.size}
+	raiz.free()
+	_malhas[nome] = d
+	return d
+
+
+func _achar_malha(n: Node) -> MeshInstance3D:
+	if n is MeshInstance3D:
+		return n
+	for f in n.get_children():
+		var achada := _achar_malha(f)
+		if achada != null:
+			return achada
+	return null
+
+
+# --- montagem -------------------------------------------------------------------------------------------------------------
+
+## Uma malha por peça: todas as instâncias de cada peça saem numa chamada só (MultiMesh), para o celular não gastar chamadas.
+func _montar_instancias() -> void:
+	for nome in _multi.keys():
+		var lista: Array = _multi[nome]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _malha(nome)["malha"]
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			mm.set_instance_transform(i, lista[i] as Transform3D)
+		var no := MultiMeshInstance3D.new()
+		no.name = "Malhas_" + nome
+		no.multimesh = mm
+		add_child(no)
+
+
+## Os colisores: as caixas e os cilindros das árvores, todos num corpo estático do mapa.
+func _montar_colisores() -> void:
+	for c in _caixas:
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		caixa.size = c["tam"]
+		forma.shape = caixa
+		forma.transform = c["t"]
+		_corpo.add_child(forma)
+	for c in _cilindros:
+		var forma := CollisionShape3D.new()
+		var cil := CylinderShape3D.new()
+		cil.radius = c["raio"]
+		cil.height = 10.0
+		forma.shape = cil
+		var p: Vector3 = c["pos"]
+		forma.transform = Transform3D(Basis(), Vector3(p.x, 5.0, p.z))
+		_corpo.add_child(forma)
