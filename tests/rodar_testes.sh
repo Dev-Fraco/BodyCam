@@ -35,6 +35,7 @@ TESTES=(
 	teste_corpo_bot
 	teste_galeria_animacoes
 	teste_movimento_arma
+	teste_bodyframe_realismo
 )
 
 FALHAS=0
