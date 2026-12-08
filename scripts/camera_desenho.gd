@@ -25,6 +25,11 @@ const COR_HALO := Color(1.0, 1.0, 1.0, 0.75)
 const COR_LUZ := Color(1.0, 1.0, 1.0, 1.0)
 const COR_REC := Color(1.0, 0.16, 0.14, 1.0)
 const COR_AVISO := Color(1.0, 0.82, 0.12, 1.0)
+## A moldura escura de GoPro (os cantos pretos, no shader do filtro): o raio do arco, o recuo do centro e a borda macia,
+## em alturas de 720 px. O shader faz a mesma conta (ver shaders/bodycam.gdshader).
+const MOLDURA_RAIO := 0.265
+const MOLDURA_RECUO := 0.02
+const MOLDURA_SUAVE := 0.012
 
 
 ## Os oito braços da moldura, cada um como [início, fim] (pontos da tela lógica).
@@ -40,6 +45,23 @@ static func segmentos_moldura(tela: Vector2) -> Array:
 
 static func desenhar_moldura(c: CanvasItem, tela: Vector2) -> void:
 	_tracos(c, segmentos_moldura(tela), TRACO)
+
+
+## A distância de um ponto às bordas, em alturas de 720 px da tela lógica: o uv (0 a 1) espelhado para os quatro cantos.
+## É a entrada da máscara de cantos, a mesma conta do shader.
+static func perto_da_borda(uv: Vector2, tela: Vector2) -> Vector2:
+	return Vector2(minf(uv.x, 1.0 - uv.x), minf(uv.y, 1.0 - uv.y)) * tela / 720.0
+
+
+## Quanto de preto (0 a 1) cai num ponto, pela distância `perto` (ver perto_da_borda). Espelho do shader: zero nas bordas
+## retas e dentro do arco; cresce até 1 para fora do arco, com a borda macia de MOLDURA_SUAVE.
+static func mascara_moldura(perto: Vector2) -> float:
+	var centro := MOLDURA_RAIO - MOLDURA_RECUO
+	if perto.x > centro or perto.y > centro:
+		return 0.0
+	var distancia := (perto - Vector2(centro, centro)).length()
+	var t := clampf((distancia - (MOLDURA_RAIO - MOLDURA_SUAVE)) / (2.0 * MOLDURA_SUAVE), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
 
 ## Traços de pontas redondas. Primeiro os halos de todos e depois os pretos: assim o halo de um braço não cobre o preto
 ## do outro no canto.

@@ -1,6 +1,6 @@
 class_name BodycamVisual
 extends CanvasLayer
-## Câmera corporal, como no mockup: o filtro (granulado, vinheta, aberração e visão noturna), a moldura de cantos, o REC,
+## Câmera corporal, como no mockup: o filtro (granulado, vinheta, aberração, visão noturna e os cantos pretos da moldura de GoPro), os colchetes da moldura de cantos, o REC,
 ## o nome da câmera, o ID, a data e a hora com o fuso, a bateria e o HUD mínimo (vida, colete, munição,
 ## dinheiro, rodada, placar e feed). Não decide nada: mostra o que a partida manda. O que se mexe sozinho com o tempo
 ## está em CameraAnimacao; o desenho dos traços e do aviso, em CameraDesenho.
@@ -154,7 +154,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_tempo += delta
 	_filtro_mat.set_shader_parameter("tempo", _tempo)
-	_atualizar_desfoque(delta)
+	# a tela lógica vai para o filtro: a lente, o desfoque e os cantos pretos seguem a proporção da tela, sem câmera também
+	var tela := get_viewport().get_visible_rect().size
+	var aspecto := tela.x / maxf(tela.y, 1.0)
+	_filtro_mat.set_shader_parameter("tamanho_logico", tela)
+	_filtro_mat.set_shader_parameter("aspecto", aspecto)
+	_atualizar_desfoque(delta, aspecto)
 	_atualizar_bordas(delta)
 	_atualizar_camera()
 	if _aviso_t > 0.0:
@@ -191,16 +196,13 @@ func seguir(camera: Camera3D, jogador: Jogador = null) -> void:
 
 
 ## Manda para o filtro o arrasto da imagem, medido na câmera do jogador. Parado, a imagem fica nítida.
-func _atualizar_desfoque(delta: float) -> void:
+func _atualizar_desfoque(delta: float, aspecto: float) -> void:
 	if not is_instance_valid(_camera) or not _camera.is_inside_tree():
 		return
-	var tela := get_viewport().get_visible_rect().size
-	var aspecto := tela.x / maxf(tela.y, 1.0)
 	_desfoque.atualizar(_camera, delta, aspecto)
 	_filtro_mat.set_shader_parameter("arrasto", _desfoque.arrasto)
 	_filtro_mat.set_shader_parameter("zoom_arrasto", _desfoque.zoom)
 	_filtro_mat.set_shader_parameter("giro_arrasto", _desfoque.giro)
-	_filtro_mat.set_shader_parameter("aspecto", aspecto)
 
 
 ## As bordas escuras: parado, levemente; andando, um pouco mais; correndo, mais forte e com a oscilação da passada; no
@@ -294,16 +296,6 @@ func _montar() -> void:
 	_filtro_mat.shader = load("res://shaders/bodycam.gdshader") as Shader
 	filtro.material = _filtro_mat
 	add_child(filtro)
-
-	# a moldura escura de GoPro: as bordas pretas arredondadas do mockup, sobre a lente e sob o HUD
-	var moldura := TextureRect.new()
-	moldura.texture = load("res://assets/hud/moldura_gopro.png") as Texture2D
-	moldura.set_anchors_preset(Control.PRESET_FULL_RECT)
-	moldura.stretch_mode = TextureRect.STRETCH_SCALE
-	# sem isso, o tamanho mínimo da textura (1672 x 941) estica a moldura para fora da tela: só o canto de cima à esquerda aparecia
-	moldura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(moldura)
 
 	_enquadro = Enquadro.new()
 	_enquadro.set_anchors_preset(Control.PRESET_FULL_RECT)

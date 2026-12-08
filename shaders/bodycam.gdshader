@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 // Filtro da câmera corporal: lente olho de peixe (GoPro), granulado do sensor, vinheta, aberração cromática leve,
-// dessaturação, visão noturna, desfoque de movimento e bordas escuras nos quatro lados. Tudo num passe só, para caber no celular.
+// dessaturação, visão noturna, desfoque de movimento e bordas escuras nos quatro lados e os cantos pretos da moldura de GoPro. Tudo num passe só, para caber no celular.
 uniform float fisheye : hint_range(0.0, 1.0) = 0.35;
 uniform float grao : hint_range(0.0, 0.3) = 0.07;
 uniform float vinheta : hint_range(0.0, 1.0) = 0.75;
@@ -27,11 +27,20 @@ uniform float giro_arrasto = 0.0;
 // No centro ele fica como está; nas laterais ele é este tanto a mais (1,0 = o dobro)
 uniform float desfoque_laterais : hint_range(0.0, 3.0) = 1.0;
 uniform float aspecto = 1.7777;
+// a tela lógica em px: a moldura de cantos mede 720 px de altura, em qualquer proporção (ver MOLDURA_RAIO)
+uniform vec2 tamanho_logico = vec2(1280.0, 720.0);
 uniform sampler2D tela : hint_screen_texture, filter_linear_mipmap;
 
 // o arrasto de um pixel nunca passa disso (em UV): uma virada muito brusca borra, mas não apaga a tela
 const float ARRASTO_MAX = 0.06;
 const int AMOSTRAS = 8;
+
+// a moldura escura de GoPro: cantos pretos com arco redondo, medidos em alturas de 720 px. O arco tem raio MOLDURA_RAIO e o
+// centro a MOLDURA_RAIO - MOLDURA_RECUO das bordas (a margem deixa as bordas retas claras); a borda macia tem MOLDURA_SUAVE
+// de meia largura. O espelho em CPU, para o teste, é CameraDesenho.mascara_moldura
+const float MOLDURA_RAIO = 0.265;
+const float MOLDURA_RECUO = 0.02;
+const float MOLDURA_SUAVE = 0.012;
 
 float ruido(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -110,5 +119,12 @@ void fragment() {
 	cor += borda * halo * vec3(1.0, 0.35, 1.0);
 	float g = ruido(uv * vec2(1280.0, 720.0) + vec2(fract(tempo) * 97.0, tempo));
 	cor += (g - 0.5) * grao;
+	// os cantos pretos: a distância de cada pixel às bordas (espelhada para os quatro cantos), em alturas de 720 px. Dentro
+	// do quadrado do canto, o preto cresce para fora do arco; nas bordas retas ele é zero, e o corte do quadrado não deixa linha
+	vec2 perto = min(uv, 1.0 - uv) * tamanho_logico / 720.0;
+	float centro = MOLDURA_RAIO - MOLDURA_RECUO;
+	float no_quadrado = step(perto.x, centro) * step(perto.y, centro);
+	float fora_do_arco = smoothstep(MOLDURA_RAIO - MOLDURA_SUAVE, MOLDURA_RAIO + MOLDURA_SUAVE, length(perto - vec2(centro)));
+	cor *= 1.0 - no_quadrado * fora_do_arco;
 	COLOR = vec4(clamp(cor, 0.0, 1.0), 1.0);
 }

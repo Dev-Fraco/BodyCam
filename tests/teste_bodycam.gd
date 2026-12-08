@@ -27,6 +27,16 @@ func _circulo_toca(centro: Vector2, raio: float, r: Rect2) -> bool:
 	return centro.clamp(r.position, r.end).distance_to(centro) < raio
 
 
+## Quantos pixels da tela, na borda de cima a partir do canto, ficam pretos (onde a máscara cruza a metade).
+func _tamanho_do_canto(tela: Vector2) -> float:
+	var x := 0.0
+	while x < 400.0:
+		if CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(Vector2(x / tela.x, 0.0), tela)) < 0.5:
+			return x
+		x += 0.5
+	return 400.0
+
+
 func _run() -> void:
 	await process_frame
 	var bc := BodycamVisual.new()
@@ -75,22 +85,39 @@ func _run() -> void:
 	bc.mostrar_menu(true, "COMPRA\n1   SCAR-H   $0")
 	_check("menu aparece com as opções", bc._menu.visible and bc._menu.text.contains("SCAR-H"))
 
-	# a moldura escura de GoPro: preta e opaca nos cantos, vazada no centro (onde fica a imagem)
-	var borda_gopro: TextureRect = null
-	for filho in bc.get_children():
-		if filho is TextureRect:
-			borda_gopro = filho
-	_check("a câmera tem a moldura escura de GoPro", borda_gopro != null and borda_gopro.texture != null)
-	if borda_gopro != null and borda_gopro.texture != null:
-		var img: Image = borda_gopro.texture.get_image()
-		var canto: Color = img.get_pixel(5, 5)
-		var meio: Color = img.get_pixel(836, 470)
-		_check("a moldura é preta nos cantos e vazada no centro", canto.a > 0.9 and canto.r < 0.05 and meio.a < 0.05,
-			"canto %.2f, centro %.2f" % [canto.a, meio.a])
-		# a moldura ocupa a tela inteira: sem isso, a textura (maior que a tela) deixava só o canto de cima à esquerda
-		_check("a moldura cobre a tela inteira, então os quatro cantos aparecem",
-			borda_gopro.size.is_equal_approx(root.get_visible_rect().size),
-			"moldura %s, tela %s" % [borda_gopro.size, root.get_visible_rect().size])
+	# a moldura escura de GoPro: os cantos pretos são do shader, e o espelho em CPU (CameraDesenho) faz a mesma conta
+	var tela_16 := Vector2(1280.0, 720.0)
+	var tela_celular := Vector2(1560.0, 720.0)
+	var tela_4_3 := Vector2(1280.0, 960.0)
+	var canto: float = CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(Vector2.ZERO, tela_16))
+	var meio: float = CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(Vector2(0.5, 0.5), tela_16))
+	_check("o canto de cima à esquerda é preto, e o centro da tela não", canto > 0.99 and meio == 0.0,
+		"canto %.2f, centro %.2f" % [canto, meio])
+	var retas: float = CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(Vector2(0.5, 0.0), tela_16)) \
+		+ CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(Vector2(0.0, 0.5), tela_16))
+	_check("as bordas retas ficam claras: no meio do topo e da esquerda não há preto", retas == 0.0)
+	var px_16 := _tamanho_do_canto(tela_16)
+	var px_celular := _tamanho_do_canto(tela_celular)
+	var px_4_3 := _tamanho_do_canto(tela_4_3)
+	_check("o canto preto tem o mesmo tamanho em pixels em 16:9, 2,17:1 e 4:3",
+		absf(px_16 - px_celular) < 0.5 and absf(px_16 - px_4_3) < 0.5,
+		"%.1f, %.1f e %.1f px" % [px_16, px_celular, px_4_3])
+	# os colchetes (em px) ficam no branco: o centro de cada braço não cai no preto
+	var pior := 0.0
+	for tela_do_teste in [tela_16, tela_celular, tela_4_3]:
+		for s in CameraDesenho.segmentos_moldura(tela_do_teste):
+			for i in 21:
+				var p: Vector2 = (s[0] as Vector2).lerp(s[1] as Vector2, i / 20.0)
+				pior = maxf(pior, CameraDesenho.mascara_moldura(CameraDesenho.perto_da_borda(p / tela_do_teste, tela_do_teste)))
+	_check("os colchetes ficam no branco, em 16:9, 2,17:1 e 4:3", pior < 0.25, "%.3f" % pior)
+	# o corte de cada canto não deixa degrau: o preto muda aos poucos
+	var degrau := 0.0
+	var corte := CameraDesenho.MOLDURA_RAIO - CameraDesenho.MOLDURA_RECUO
+	for i in 200:
+		var t := i * 0.001
+		degrau = maxf(degrau, absf(CameraDesenho.mascara_moldura(Vector2(corte, t + 0.001)) - CameraDesenho.mascara_moldura(Vector2(corte, t))))
+		degrau = maxf(degrau, absf(CameraDesenho.mascara_moldura(Vector2(t + 0.001, corte)) - CameraDesenho.mascara_moldura(Vector2(t, corte))))
+	_check("o corte de cada canto não deixa degrau: o preto muda aos poucos", degrau < 0.05, "%.3f" % degrau)
 	bc.mostrar_menu(false)
 	_check("menu fecha", not bc._menu.visible)
 
@@ -259,6 +286,9 @@ func _run() -> void:
 	_check("o filtro recebe o arrasto da câmera seguida",
 		bc._filtro_mat.get_shader_parameter("arrasto") == bc._desfoque.arrasto and bc._desfoque.arrasto.x > 0.0,
 		str(bc._filtro_mat.get_shader_parameter("arrasto")))
+	_check("o filtro recebe o tamanho da tela (a lente, o desfoque e os cantos seguem a proporção)",
+		bc._filtro_mat.get_shader_parameter("tamanho_logico") == root.get_visible_rect().size,
+		str(bc._filtro_mat.get_shader_parameter("tamanho_logico")))
 	# o desfoque cresce para as laterais: o filtro tem o reforço (o centro fica igual, conferido na captura da tela)
 	var tem_reforco := false
 	for u in (load("res://shaders/bodycam.gdshader") as Shader).get_shader_uniform_list():
