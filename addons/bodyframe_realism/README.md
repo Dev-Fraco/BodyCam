@@ -31,10 +31,15 @@ addons/bodyframe_realism/
 
 ## Como usar
 
-1. Adicione um nó `BodyframeRealism` à cena (ou crie um pelo código). **Não há nada ligado por padrão na cena do jogo**:
-   o pacote só aparece quando você adiciona o nó.
-2. Em `raiz_alvo`, aponte o nó que contém o **mapa** (não a partida inteira: o controlador troca materiais de todas as
-   superfícies `MeshInstance3D` debaixo dessa raiz).
+**No jogo (linha de frente), já está ligado.** `scripts/principal.gd` cria o nó `Realismo` depois que o mapa entra na cena,
+com os ajustes validados nas capturas, e liga as marcas de bala ao sistema de projéteis. O interruptor é
+`bodyframe_realismo` no nó Principal (padrão: ligado). A arena não recebe o pacote: ela tem os próprios materiais.
+
+Para fazer o nó à mão em outra cena:
+
+1. No editor: Add Child Node → procure `BodyframeRealism` → dê o nome `Realismo`.
+2. Em `raiz_alvo`, aponte o nó do mapa. Isso só funciona se o mapa já estiver no `.tscn`. Se o mapa é criado por código,
+   não use `raiz_alvo`: chame `aplicar_na_cena(mapa)` logo depois de criar o mapa.
 3. Escolha `qualidade` (ou deixe em automático).
 
 Código:
@@ -141,18 +146,32 @@ depende de nenhum deles (isso não foi conferido num aparelho):
 
 Feito, no Godot 4.7:
 
-- Os três shaders principais e os módulos carregam e compilam sem erro, no renderizador Mobile com Vulkan (renderização de teste, com lavapipe).
+- Os shaders e os módulos carregam e compilam sem erro, no renderizador Mobile com Vulkan (renderização de teste, com
+  lavapipe).
 - `tests/teste_bodyframe_realismo.gd` (52 verificações): troca e devolução de materiais, limites, qualidade, marcas de
   bala, LUT, poeira e feixes.
-- Capturas do mapa de linha de frente, antes e depois, com a mesma câmera. Ajustes feitos por elas: a intensidade do
-  feixe, o tamanho e a opacidade da poeira, a suavidade das fissuras e a referência do piso (o chão da trincheira fica
-  a 0,8 m abaixo de y = 0).
+- `tests/teste_bodyframe_jogo.gd` (12 verificações): a cena da linha de frente monta o nó, o mapa recebe os materiais,
+  a poeira fica em uso, o impacto registra a marca, e a arena e o interruptor desligado ficam como estavam.
+- A suíte inteira passa com 28 scripts e nenhum erro de script.
+- Capturas do mapa, antes e depois, com a mesma câmera. Ajustes feitos por elas: a intensidade do feixe, o tamanho e a
+  opacidade da poeira, a suavidade das fissuras e a referência do piso (o chão da trincheira fica a 0,8 m abaixo de y = 0).
+- Luz de contorno: numa esfera com o sol de trás e de lado, a borda iluminada aparece com `aro_luz` em 1 e some em 0.
+  Com a câmera exatamente do lado oposto ao sol, o termo é zero por construção (a borda visível não está de frente para a
+  luz). Na trincheira, com a câmera de lado, aparece como um brilho fino nas arestas voltadas para o sol.
 
-Ainda não feito:
+Ainda não feito, ou com problema conhecido:
 
 - **Desempenho em aparelho Android real não foi medido.** Antes de deixar tudo ligado por padrão, meça o FPS no aparelho
   de entrada e ajuste os perfis.
-- A luz de contorno (`aro_luz`) foi compilada e testada na lógica, mas não foi vista numa captura com luz de trás.
+- **Marcas de bala no chão da trincheira não aparecem.** O impacto cai na altura do colisor do chão (y = -0,8), e nesse
+  trecho o terreno visível (um heightmap) fica até 0,4 m acima. A marca fica fora do raio de 0,08 m. No shader, a marca
+  funciona (confirmado numa esfera isolada). A correção está no mapa: alinhar o colisor do chão com a malha visível, ou
+  aumentar o raio de marcas no chão. Isso não foi feito.
+- **Poças do piso molhado não foram identificadas nas capturas.** A umidade muda o chão, mas não vi uma poça nítida. Falta
+  uma captura dedicada.
+- **O pacote muda a aparência das superfícies da trincheira.** Num A/B com a mesma câmera, o chão claro fica mais claro
+  (brilho médio 99 com o pacote, 83 sem) e o detalhe de pedras da parede some sob a sujeira. É o look pretendido, mas
+  precisa de olho humano. Para voltar ao original, use `bodyframe_realismo = false` no Principal.
 
 ## Limites conhecidos
 

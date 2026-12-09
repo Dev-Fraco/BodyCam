@@ -19,6 +19,10 @@ var bots: Array[Bot] = []
 ## O alvo de treino: um bot parado na faixa do meio, de frente para a base azul (ver Bot.de_treino). Não atira.
 const POSICAO_ALVO_TREINO := Vector3(9.0, 0.0, 0.0)
 var alvo_treino: Bot
+## O BODYFRAME REALISM SHADER na linha de frente: materiais, poeira e marcas de bala. Desligue para ver o mapa como antes.
+## A arena não recebe o pacote: ela tem os próprios materiais, e ficam como estão.
+@export var bodyframe_realismo := true
+var realismo: BodyframeRealism
 
 
 func _ready() -> void:
@@ -38,6 +42,8 @@ func _ready() -> void:
 	jogador.configurar("Você", 0)
 	add_child(jogador)
 	partida.adicionar(jogador)
+	if bodyframe_realismo and mapa_de_guerra:
+		_montar_realismo()
 	# o som dos disparos: a câmera do jogador é quem ouve; cada tiro (do jogador ou dos bots) chega como evento
 	acustica = Acustica.new()
 	add_child(acustica)
@@ -170,6 +176,30 @@ func _texto_vencedor() -> String:
 
 func _ao_terminar(vencedor: int) -> void:
 	bodycam.aviso("Fim de partida  ·  %s" % ("Azul" if vencedor == 0 else "Laranja"), 60.0)
+
+
+## Liga o BODYFRAME REALISM SHADER no mapa: os materiais das superfícies, a poeira no ar e a marca das balas que chegam na
+## parede ou no chão. Os ajustes são os validados nas capturas da linha de frente (ver addons/bodyframe_realism/README.md).
+## Feixes de luz não entram aqui: pedem uma abertura com luz de verdade (janela, buraco no teto), então são colocados à mão.
+func _montar_realismo() -> void:
+	realismo = BodyframeRealism.new()
+	realismo.name = "Realismo"
+	add_child(realismo)
+	realismo.ajustar("piso_molhado", "umidade", 0.4)
+	realismo.ajustar("dano", "fissuras", 0.6)
+	realismo.ajustar("dano", "arranhoes", 0.3)
+	realismo.ajustar("desgaste_sujeira", "desgaste", 0.4)
+	realismo.ajustar("desgaste_sujeira", "sujeira", 0.6)
+	realismo.ajustar("aro_luz", "forca", 0.5)
+	realismo.aplicar_na_cena(mapa)
+	realismo.criar_poeira(mapa, Vector3(0.0, 1.5, 0.0), Vector3(40.0, 3.0, 30.0))
+	Projeteis.da_cena(jogador).impacto.connect(_marca_de_bala)
+
+
+## Uma bala que termina na parede ou no chão deixa a marca. A que acerta combatente não deixa marca aqui.
+func _marca_de_bala(ponto: Vector3, _normal: Vector3, alvo: Combatente) -> void:
+	if alvo == null:
+		realismo.registrar_impacto(ponto)
 
 
 func _montar_ambiente() -> void:
