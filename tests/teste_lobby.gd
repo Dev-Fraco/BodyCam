@@ -1,7 +1,6 @@
 extends SceneTree
-## Teste (headless) do lobby, a tela de entrada: o projeto abre nele; o soldado segura a SCAR-H como fuzil, com as duas mãos
-## nos punhos do rig da própria arma (com as texturas do jogo, sem os braços de primeira pessoa); o arrasto, por toque ou
-## por mouse, gira o soldado; e o COMEÇAR está ligado à ida para a linha de frente.
+## Teste (headless) do lobby, a tela de entrada: o projeto abre nele; o soldado fica parado, na pose de repouso do modelo e
+## sem arma; o arrasto, por toque ou por mouse, gira o soldado; e o COMEÇAR está ligado à ida para a linha de frente.
 
 var _falhas := 0
 
@@ -27,34 +26,11 @@ func _run() -> void:
 
 	var militar := lobby.find_child("Militar", true, false) as Node3D
 	var ap := lobby.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_check("o soldado está na pose de mira", militar != null and ap != null and ap.current_animation == "corpo/mirar_parado",
+	_check("o soldado está na pose de repouso", militar != null and ap != null and ap.current_animation == "Mark_Idle_Pose",
 			"animação: %s" % (ap.current_animation if ap != null else "-"))
-
-	var arma := lobby.find_child("FP_ScarH", true, false) as Node3D
-	_check("a SCAR-H entra na cena", arma != null)
-	if arma != null:
-		var fps := arma.find_children("FPS_Hands", "MeshInstance3D", true, false)
-		var braços_visiveis := 0
-		for m in fps:
-			if (m as MeshInstance3D).visible:
-				braços_visiveis += 1
-		_check("os braços de primeira pessoa da SCAR saem", fps.size() > 0 and braços_visiveis == 0, "malhas: %d" % fps.size())
-		var corpo_do_pente := arma.find_child("BODY_MAG", true, false) as MeshInstance3D
-		_check("a SCAR-H leva as texturas do jogo", corpo_do_pente != null and corpo_do_pente.get_surface_override_material(0) != null)
-
-	var esqueleto: Skeleton3D = null
-	if militar != null:
-		esqueleto = militar.find_child("Skeleton3D", true, false) as Skeleton3D
-	## As mãos do militar vão para os punhos do rig da própria SCAR (o rig que a segura em posição de fuzil).
-	if esqueleto != null and arma != null:
-		var rig_arma := arma.find_child("Skeleton3D", true, false) as Skeleton3D
-		var pares := {"R": ["CC_Base_R_Hand_081", "hand.R"], "L": ["CC_Base_L_Hand_055", "hand.L"]}
-		for lado in pares:
-			var mao_militar := (esqueleto.global_transform * esqueleto.get_bone_global_pose(esqueleto.find_bone(pares[lado][0]))).origin
-			var mao_arma := (rig_arma.global_transform * rig_arma.get_bone_global_pose(rig_arma.find_bone(pares[lado][1]))).origin
-			var distancia := mao_militar.distance_to(mao_arma)
-			_check("a mão %s do soldado segura a SCAR no punho do rig" % ("direita" if lado == "R" else "esquerda"),
-					distancia < 0.03, "distância: %.3f m" % distancia)
+	## Sem arma: não há o rig da SCAR na cena, só o esqueleto do militar.
+	_check("a SCAR não está na cena", lobby.find_child("FP_ScarH", true, false) == null
+			and lobby.find_children("*", "Skeleton3D", true, false).size() == 1)
 
 	var pivo := lobby.get_node("Personagem") as Node3D
 	var sensibilidade: float = (lobby.get_script() as Script).get_script_constant_map()["SENSIBILIDADE"]
