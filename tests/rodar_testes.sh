@@ -37,6 +37,7 @@ TESTES=(
 	teste_movimento_arma
 	teste_bodyframe_realismo
 	teste_bodyframe_jogo
+	teste_lobby
 )
 
 FALHAS=0
