@@ -235,7 +235,7 @@ func _aplicar_qualidade() -> void:
 		PerfisQualidade.aplicar_render(get_viewport(), p)
 
 
-func _aplicar_no(no: MeshInstance3D) -> int:
+func _aplicar_no(no: GeometryInstance3D) -> int:
 	var tipo := tipo_da_superficie(no)
 	var feitos := 0
 	if no.material_override != null:
@@ -243,19 +243,28 @@ func _aplicar_no(no: MeshInstance3D) -> int:
 		if not base.is_empty():
 			_trocar(no, -1, no.material_override, base, tipo)
 			feitos += 1
-	elif no.mesh != null:
-		for s in no.mesh.get_surface_count():
-			var base := _base_do_material(no.get_active_material(s))
+	elif no is MeshInstance3D and (no as MeshInstance3D).mesh != null:
+		var malha := no as MeshInstance3D
+		for s in malha.mesh.get_surface_count():
+			var base := _base_do_material(malha.get_active_material(s))
 			if base.is_empty():
 				continue
-			_trocar(no, s, no.get_surface_override_material(s), base, tipo)
+			_trocar(no, s, malha.get_surface_override_material(s), base, tipo)
 			feitos += 1
+	elif no is MultiMeshInstance3D:
+		# um conjunto de objetos iguais (as tábuas do chão): o material vale para todos, então só entra com uma superfície
+		var conjunto := no as MultiMeshInstance3D
+		if conjunto.multimesh != null and conjunto.multimesh.mesh != null and conjunto.multimesh.mesh.get_surface_count() == 1:
+			var base := _base_do_material(conjunto.multimesh.mesh.surface_get_material(0))
+			if not base.is_empty():
+				_trocar(no, -1, null, base, tipo)
+				feitos += 1
 	if feitos > 0:
 		_nos[no] = true
 	return feitos
 
 
-func _trocar(no: MeshInstance3D, superficie: int, anterior: Material, base: Dictionary, tipo: String) -> void:
+func _trocar(no: GeometryInstance3D, superficie: int, anterior: Material, base: Dictionary, tipo: String) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER_SUPERFICIE
 	var entrada := {"no": no, "superficie": superficie, "anterior": anterior, "material": material, "base": base, "tipo": tipo}
@@ -263,7 +272,7 @@ func _trocar(no: MeshInstance3D, superficie: int, anterior: Material, base: Dict
 	if superficie < 0:
 		no.material_override = material
 	else:
-		no.set_surface_override_material(superficie, material)
+		(no as MeshInstance3D).set_surface_override_material(superficie, material)
 	_escrever_material(entrada)
 
 
@@ -304,7 +313,7 @@ func _desfazer(entrada: Dictionary) -> void:
 	if entrada["superficie"] < 0:
 		no.material_override = entrada["anterior"]
 	else:
-		no.set_surface_override_material(entrada["superficie"], entrada["anterior"])
+		(no as MeshInstance3D).set_surface_override_material(entrada["superficie"], entrada["anterior"])
 	_nos.erase(no)
 
 
@@ -336,13 +345,21 @@ func _base_do_material(mat: Material) -> Dictionary:
 	}
 
 
-## Todos os MeshInstance3D de `raiz`, contando a própria raiz.
-func _malhas(raiz: Node) -> Array[MeshInstance3D]:
-	var achadas: Array[MeshInstance3D] = []
+## Os nós de `raiz` que o controlador troca, contando a própria raiz: todo MeshInstance3D, e os MultiMeshInstance3D que têm
+## META_TIPO. Conjunto sem a marca fica como está, para não trocar sacos, móveis e árvores sem querer.
+func _malhas(raiz: Node) -> Array[GeometryInstance3D]:
+	var candidatos: Array = []
 	if raiz is MeshInstance3D:
-		achadas.append(raiz as MeshInstance3D)
-	for filho in raiz.find_children("*", "MeshInstance3D", true, false):
-		achadas.append(filho as MeshInstance3D)
+		candidatos.append(raiz)
+	candidatos.append_array(raiz.find_children("*", "MeshInstance3D", true, false))
+	if raiz is MultiMeshInstance3D and raiz.has_meta(META_TIPO):
+		candidatos.append(raiz)
+	for conjunto in raiz.find_children("*", "MultiMeshInstance3D", true, false):
+		if conjunto.has_meta(META_TIPO):
+			candidatos.append(conjunto)
+	var achadas: Array[GeometryInstance3D] = []
+	for no in candidatos:
+		achadas.append(no as GeometryInstance3D)
 	return achadas
 
 

@@ -74,6 +74,10 @@ Cada superfície recebe um tipo, que escolhe a predefinição de cor, rugosidade
 
 Para uma peça que o controlador não deve tocar: `no.set_meta(BodyframeRealism.META_IGNORAR, true)`.
 
+Conjuntos de objetos iguais (um `MultiMeshInstance3D`, como as tábuas do chão da trincheira) só entram quando têm
+`META_TIPO`: `no.set_meta(BodyframeRealism.META_TIPO, "madeira")`. Sem a marca, o conjunto fica como está, para não trocar
+sacos, móveis e árvores sem querer. Um conjunto só entra se a malha tem uma superfície.
+
 As predefinições são editáveis: `realismo.pbr.predefinicoes["metal"]["rugosidade"] = 0.2`.
 
 Superfícies com material **transparente**, **emissivo**, **sem sombreamento** ou de **shader próprio** são deixadas como
@@ -163,13 +167,12 @@ Ainda não feito, ou com problema conhecido:
 
 - **Desempenho em aparelho Android real não foi medido.** Antes de deixar tudo ligado por padrão, meça o FPS no aparelho
   de entrada e ajuste os perfis.
-- **Marcas de bala no chão da trincheira não aparecem.** O impacto cai na altura do colisor do chão (y = -0,8), e nesse
-  trecho o terreno visível (um heightmap) fica até 0,4 m acima. A marca fica fora do raio de 0,08 m. No shader, a marca
-  funciona (confirmado numa esfera isolada). A correção está no mapa: alinhar o colisor do chão com a malha visível, ou
-  aumentar o raio de marcas no chão. Isso não foi feito.
+- **Marcas de bala no chão da trincheira: corrigido.** As tábuas do chão não tinham colisor, e a bala parava no chão
+  escondido embaixo delas, 0,053 m abaixo. Agora cada trecho de tábuas tem uma placa fina no topo delas, e a marca cai na
+  madeira que se vê (confirmado numa captura de perto e numa de longe).
 - **Poças do piso molhado não foram identificadas nas capturas.** A umidade muda o chão, mas não vi uma poça nítida. Falta
   uma captura dedicada.
-- **O pacote muda a aparência das superfícies da trincheira.** Num A/B com a mesma câmera, o chão claro fica mais claro
+- **O pacote muda a aparência das superfícies da trincheira.** As tábuas agora usam a predefinição de madeira, e ficam mais escuras que o original. Num A/B com a mesma câmera, o chão claro fica mais claro
   (brilho médio 99 com o pacote, 83 sem) e o detalhe de pedras da parede some sob a sujeira. É o look pretendido, mas
   precisa de olho humano. Para voltar ao original, use `bodyframe_realismo = false` no Principal.
 

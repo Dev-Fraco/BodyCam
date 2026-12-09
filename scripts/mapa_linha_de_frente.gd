@@ -19,6 +19,8 @@ const PASSO_TERRENO := 0.5
 ## Trincheira: a folga entre as paredes é a largura das tábuas (1,83 m), e cada saco de areia tem 1,08 m de espessura.
 const COMPRIMENTO_SACOS := 2.21
 const COMPRIMENTO_TABUAS := 3.88
+## Espessura das tábuas do chão, medida no modelo (hi.y - lo.y, sem escala na vertical): o topo delas fica nessa altura sobre o fundo.
+const ESPESSURA_TABUAS := 0.0527
 ## Meia largura de uma porta de 2,22 m (o DoorWay do pacote) e da passagem da trincheira para o bunker (2,30 m).
 const MEIA_PORTA := 1.11
 const MEIA_PORTA_TRINCHEIRA := 1.15
@@ -488,9 +490,14 @@ func _parede_fina(r: Rect2) -> void:
 	_trecho(r, ["bunker_2m_a"], 2.0, 0.0, true)
 
 
-## Tábuas do chão da trincheira (sem colisão: é só o piso, na altura y0 do fundo dela).
+## Tábuas do chão da trincheira, na altura y0 do fundo dela. As tábuas em si não têm colisão; o que para a bala e os pés é
+## uma placa fina do tamanho do trecho, de y0 até o topo das tábuas. Assim a bala para na madeira que se vê, e não no chão
+## escondido embaixo dela (a marca de bala cai na superfície visível).
 func _tabuas(r: Rect2, y0: float = 0.0) -> void:
 	_trecho(r, ["tabuas"], COMPRIMENTO_TABUAS, 0.0, false, 0.0, y0)
+	var c := r.get_center()
+	_caixas.append({"t": Transform3D(Basis(), Vector3(c.x, y0 + ESPESSURA_TABUAS * 0.5, c.y)),
+		"tam": Vector3(r.size.x, ESPESSURA_TABUAS, r.size.y), "nome": "tabuas"})
 
 
 ## Porta de bunker, encaixada no retângulo dela, com a base em y0 e, se "altura" for dada, esticada até essa altura (a porta de
@@ -728,6 +735,9 @@ func _montar_instancias() -> void:
 		var no := MultiMeshInstance3D.new()
 		no.name = "Malhas_" + nome
 		no.multimesh = mm
+		# as tábuas são madeira: o pacote BODYFRAME troca o material delas (ele só atua nas malhas marcadas assim)
+		if nome == "tabuas":
+			no.set_meta(BodyframeRealism.META_TIPO, "madeira")
 		add_child(no)
 
 

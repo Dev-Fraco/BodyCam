@@ -49,6 +49,16 @@ func _run() -> void:
 	_check("o mapa tem superfícies com o material do pacote", _superficies_com_shader(p.mapa) > 0,
 		str(_superficies_com_shader(p.mapa)))
 	_check("a poeira ambiente está em uso", p.realismo != null and p.realismo.poeira.em_uso())
+
+	# 1b. as tábuas do chão (um MultiMesh marcado) recebem o material, e o raio de bala no chão da trincheira para no topo
+	# delas (y = -0,8 de fundo + 0,0527 de espessura), não no chão escondido embaixo
+	var tabuas := p.mapa.find_child("Malhas_tabuas", true, false) as MultiMeshInstance3D
+	_check("as tábuas do chão recebem o material do pacote", tabuas != null and tabuas.material_override is ShaderMaterial)
+	var espaco: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var hit: Dictionary = espaco.intersect_ray(PhysicsRayQueryParameters3D.create(
+		Vector3(-22.0, 4.0, -15.0), Vector3(-22.0, -5.0, -15.0)))
+	var y_hit: float = (hit["position"] as Vector3).y if hit.has("position") else -99.0
+	_check("o raio de bala no chão da trincheira para no topo da tábua", absf(y_hit - (-0.8 + 0.0527)) < 0.002, str(y_hit))
 	_check("a gradação fica nos padrões do pacote (saturação e contraste)",
 		p.realismo != null and absf(p.realismo.grade.saturacao - 0.96) < 0.001)
 
